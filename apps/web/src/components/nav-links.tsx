@@ -8,15 +8,13 @@ const LINKS = [
   { href: "/workouts/gym", match: "/workouts", label: "Workouts" },
   { href: "/food", match: "/food", label: "Food" },
   { href: "/squad", match: "/squad", label: "Squad" },
-  { href: "/people", match: "/people", label: "People" },
-  { href: "/settings", match: "/settings", label: "Settings" },
 ] as const;
 
 /** Tab-style links; scrolls sideways instead of overflowing on narrow screens. */
 export function NavLinks() {
   const pathname = usePathname();
   return (
-    <ul className="-mx-1 flex gap-1 overflow-x-auto px-1">
+    <ul className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1">
       {LINKS.map((l) => {
         const active = pathname === l.match || pathname.startsWith(`${l.match}/`);
         return (

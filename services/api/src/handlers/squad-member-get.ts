@@ -62,7 +62,7 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
       weeklyTarget: target,
       week: { days: streak.weekDays, target },
       prs,
-      heatmap: { cells: heatmapCells(entries, today) },
+      heatmap: { cells: heatmapCells(entries, today, { withKcal: access.level !== "off" }) },
       nutritionLevel: access.level,
       isYou: access.isYou,
       badges: clubsOf(stats),

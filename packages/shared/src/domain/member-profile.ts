@@ -138,31 +138,39 @@ export function pageTimeline(cards: readonly DayCardData[], cursor: string | nul
 export type HeatLevel = 0 | 1 | 2 | 3 | 4;
 export const HEATMAP_WEEKS = 12;
 
+export interface HeatCell {
+  date: string;
+  level: HeatLevel;
+  minutes: number;
+  /** Burned kcal of the day's workouts; only when the viewer may see the owner's nutrition. */
+  kcal?: number;
+}
+
+/** Level of a day from its active minutes: 0 = no workout, then <20, 20-39, 40-59, 60+ minutes. */
+export function heatLevel(trained: boolean, minutes: number): HeatLevel {
+  if (!trained) return 0;
+  return minutes < 20 ? 1 : minutes < 40 ? 2 : minutes < 60 ? 3 : 4;
+}
+
 /**
- * 12 Monday-aligned weeks up to `today` (research R5). Level 0 = no workout, 1 = trained without volume (activities or
- * cardio), 2-4 = terciles of the member's own working-set volume over the window.
+ * 12 Monday-aligned weeks up to `today` (research R5). Levels come from the day's active minutes (`heatLevel`), so a
+ * long run and a long leg day weigh the same. `withKcal` adds each day's burned calories.
  */
-export function heatmapCells(entries: readonly ProfileEntry[], today: string): { date: string; level: HeatLevel }[] {
+export function heatmapCells(entries: readonly ProfileEntry[], today: string, opts: { withKcal?: boolean } = {}): HeatCell[] {
   const from = addDays(weekStart(today), -7 * (HEATMAP_WEEKS - 1));
-  const trained = new Set<string>();
-  const volume = new Map<string, number>();
+  const days = new Map<string, { minutes: number; kcal: number }>();
   for (const e of entries) {
     if (e.date < from || e.date > today || !isWorkoutEntry(e)) continue;
-    trained.add(e.date);
-    if (e.kind === "gym" && e.exerciseKind !== "cardio") {
-      const v = setsOf(e).filter(isWorkingSet).reduce((t, s) => t + s.reps * tenths(s.weightKg), 0);
-      volume.set(e.date, (volume.get(e.date) ?? 0) + v);
-    }
+    const d = days.get(e.date) ?? { minutes: 0, kcal: 0 };
+    d.minutes += e.minutes;
+    d.kcal += e.calories;
+    days.set(e.date, d);
   }
-  const sorted = [...volume.values()].filter((v) => v > 0).sort((a, b) => a - b);
-  const q = (frac: number) => sorted[Math.max(0, Math.ceil(sorted.length * frac) - 1)] ?? 0;
-  const q1 = q(1 / 3);
-  const q2 = q(2 / 3);
-  const cells: { date: string; level: HeatLevel }[] = [];
-  for (let d = from; d <= today; d = addDays(d, 1)) {
-    const v = volume.get(d) ?? 0;
-    const level: HeatLevel = !trained.has(d) ? 0 : v <= 0 ? 1 : v <= q1 ? 2 : v <= q2 ? 3 : 4;
-    cells.push({ date: d, level });
+  const cells: HeatCell[] = [];
+  for (let date = from; date <= today; date = addDays(date, 1)) {
+    const d = days.get(date);
+    const minutes = Math.round(d?.minutes ?? 0);
+    cells.push({ date, level: heatLevel(d !== undefined, minutes), minutes, ...(opts.withKcal ? { kcal: Math.round(d?.kcal ?? 0) } : {}) });
   }
   return cells;
 }

@@ -5,6 +5,7 @@ import { ProfileForm } from "@/components/profile-form";
 import { SquadSettingsForm } from "@/components/squad-settings-form";
 import { cardClass, noticeWarnClass, secondaryButtonClass } from "@/components/form-bits";
 import { removeAvatar } from "@/server/actions/profile";
+import { signOut } from "@/server/actions/auth";
 import { getMe, requireProfile } from "@/server/session";
 import { HealthSyncStatusSchema } from "@calci/shared";
 import { HealthSyncSection } from "@/components/health-sync-section";
@@ -132,6 +133,11 @@ export default function SettingsPage() {
         </h2>
         <PasswordForm />
       </section>
+      <form action={signOut} className="border-t border-line pt-6">
+        <button type="submit" className={secondaryButtonClass}>
+          Sign out
+        </button>
+      </form>
     </div>
   );
 }

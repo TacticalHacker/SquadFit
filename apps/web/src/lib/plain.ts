@@ -37,6 +37,15 @@ export const monthName = (ym: string) =>
 export const shortDate = (d: string) =>
   new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
 
+/** Heatmap readout: "Mon, Nov 23 · 39 min · ~240 kcal" (burned is always "~"); rest days say so. */
+export function heatDayLine(c: { date: string; level: number; minutes: number; kcal?: number }): string {
+  const day = new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${c.date}T00:00:00Z`));
+  if (c.level === 0) return `${day} · Rest day`;
+  return [day, `${nf.format(c.minutes)} min`, ...(c.kcal !== undefined ? [`~${nf.format(c.kcal)} kcal`] : [])].join(" · ");
+}
+export const heatSummary = (trained: number, weeks: number) => `${trained} workout ${trained === 1 ? "day" : "days"} in ${weeks} weeks`;
+export const HEAT_LEGEND = ["Rest", "Under 20 min", "20–39 min", "40–59 min", "60 min or more"] as const;
+
 // ---------------------------------------------------------------- explanations behind (i)
 
 export const INFO = {

@@ -1,10 +1,8 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { Bell } from "lucide-react";
+import { Bell, Settings } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { NavLinks } from "@/components/nav-links";
-import { secondaryButtonClass } from "@/components/form-bits";
-import { signOut } from "@/server/actions/auth";
 import { NOTIFY_COPY, badgeCount } from "@/lib/plain";
 import { getMe, requireProfile } from "@/server/session";
 import type { OwnProfile } from "@calci/shared";
@@ -38,13 +36,16 @@ function NotificationsLink({ unread }: { unread: number }) {
   );
 }
 
-function SignOut() {
+/** Settings moved out of the tab row to keep the header short; Sign out lives on the Settings page. */
+function SettingsLink() {
   return (
-    <form action={signOut}>
-      <button type="submit" className={`${secondaryButtonClass} px-3 text-sm`}>
-        Sign out
-      </button>
-    </form>
+    <Link
+      href="/settings"
+      aria-label="Settings"
+      className="grid min-h-11 min-w-11 place-items-center rounded-md text-muted transition-colors duration-150 hover:text-ink active:bg-surface-2 active:duration-0"
+    >
+      <Settings aria-hidden size={20} strokeWidth={1.75} />
+    </Link>
   );
 }
 
@@ -60,17 +61,17 @@ async function Shell({ children }: { children: ReactNode }) {
             <Link href="/workouts/gym" className="text-lg font-semibold tracking-[-0.015em]">
               SquadFit
             </Link>
-            <span className="flex items-center gap-3 sm:hidden">
+            <span className="flex items-center gap-1 sm:hidden">
               <NotificationsLink unread={unreadNotifications} />
+              <SettingsLink />
               <ProfileLink userId={userId} profile={profile} />
-              <SignOut />
             </span>
           </div>
           <NavLinks />
-          <span className="ml-auto hidden items-center gap-3 sm:flex">
+          <span className="ml-auto hidden items-center gap-1 sm:flex">
             <NotificationsLink unread={unreadNotifications} />
+            <SettingsLink />
             <ProfileLink userId={userId} profile={profile} />
-            <SignOut />
           </span>
         </nav>
       </header>

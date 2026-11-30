@@ -63,17 +63,18 @@ describe("pageTimeline", () => {
 });
 
 describe("heatmapCells", () => {
-  it("shades trained days and scales volume to the member's own terciles", () => {
+  it("levels days by active minutes and adds kcal only when asked", () => {
     const entries = [
       gym("2026-11-02", "gx-a", [[50, 5]]),
-      gym("2026-11-03", "gx-a", [[100, 5]]),
-      gym("2026-11-04", "gx-a", [[200, 5]]),
+      gym("2026-11-03", "gx-a", [[100, 5]], { minutes: 25 }),
+      gym("2026-11-04", "gx-a", [[200, 5]], { minutes: 45 }),
       activity("2026-11-05", "Run"),
+      gym("2026-11-05", "gx-b", [[60, 5]], { minutes: 30 }),
     ];
-    const cells = new Map(heatmapCells(entries, "2026-11-18").map((c) => [c.date, c.level]));
-    expect([cells.get("2026-11-02"), cells.get("2026-11-03"), cells.get("2026-11-04")]).toEqual([2, 3, 4]);
-    expect(cells.get("2026-11-05")).toBe(1);
-    expect(cells.get("2026-11-06")).toBe(0);
+    const cells = new Map(heatmapCells(entries, "2026-11-18", { withKcal: true }).map((c) => [c.date, c]));
+    expect(["02", "03", "04", "05", "06"].map((d) => cells.get(`2026-11-${d}`)!.level)).toEqual([1, 2, 3, 4, 0]);
+    expect(cells.get("2026-11-05")).toMatchObject({ minutes: 60, kcal: 250 });
     expect(cells.size).toBe(7 * 11 + 3); // 12 Monday-aligned weeks up to Wednesday
+    expect(heatmapCells(entries, "2026-11-18")[0]).not.toHaveProperty("kcal");
   });
 });

@@ -93,7 +93,17 @@ export const MemberProfileSchema = z.strictObject({
   weeklyTarget: z.number().int(),
   week: z.strictObject({ days: z.number().int(), target: z.number().int() }),
   prs: z.array(z.strictObject({ exerciseId: z.string(), exerciseName: z.string(), best: LiftSetSchema.nullable(), bestE1rm: LiftSetSchema.nullable() })),
-  heatmap: z.strictObject({ cells: z.array(z.strictObject({ date: DateSchema, level: z.number().int().min(0).max(4) })) }),
+  heatmap: z.strictObject({
+    cells: z.array(
+      z.strictObject({
+        date: DateSchema,
+        level: z.number().int().min(0).max(4),
+        minutes: z.number().int().min(0),
+        /** Burned kcal; absent unless the viewer may see the owner's nutrition (feature 011 level not `off`). */
+        kcal: z.number().int().min(0).optional(),
+      }),
+    ),
+  }),
   nutritionLevel: NutritionLevelSchema,
   isYou: z.boolean(),
   /** Feature 013: total weight lifted (reps × weight) this week so far and all of last week; profile only, never ranked. */

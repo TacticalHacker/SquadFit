@@ -105,12 +105,7 @@ export function MemberProfileView({ profile }: { profile: Profile }) {
       </section>
 
       <section aria-labelledby="heat-heading" className="flex flex-col gap-2">
-        <h2 id="heat-heading" className="text-xl font-semibold">
-          Last 12 weeks
-        </h2>
-        <div className={`${cardClass} p-3`}>
-          <Heatmap cells={profile.heatmap.cells} />
-        </div>
+        <Heatmap cells={profile.heatmap.cells} headingId="heat-heading" title="Last 12 weeks" />
       </section>
 
       {profile.steps ? (
