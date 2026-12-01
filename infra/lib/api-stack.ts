@@ -206,7 +206,10 @@ export class ApiStack extends Stack {
     // raid routes (the stack is near CloudFormation's 500-resource limit); each route's logic has its own handler file.
     // Members: GET /squad/raid writes only to repair a missing sticker.
     const squadRaidsFn = route("squad-raids", HttpMethod.GET, "/squad/raid", { write: true, avatars: "read" });
-    this.api.addRoutes({ path: "/squad/raids", methods: [HttpMethod.GET], integration: new HttpLambdaIntegration("squadRaidsHistoryIntegration", squadRaidsFn), authorizer });
+    const squadRaidsMore = new HttpLambdaIntegration("squadRaidsHistoryIntegration", squadRaidsFn);
+    this.api.addRoutes({ path: "/squad/raids", methods: [HttpMethod.GET], integration: squadRaidsMore, authorizer });
+    // Feature 023: the Workouts squad strip rides on the same function and integration (no new Lambda).
+    this.api.addRoutes({ path: "/squad/pulse", methods: [HttpMethod.GET], integration: squadRaidsMore, authorizer });
     // Admins (each handler checks the group): create/edit recount members through the stats rebuild when a raid starts now.
     const adminRaidsFn = route("admin-raids", HttpMethod.GET, "/admin/raids", { write: true, timeoutSeconds: 60, sharePhotos: "delete" });
     const adminRaidsIntegration = new HttpLambdaIntegration("adminRaidsMoreIntegration", adminRaidsFn);

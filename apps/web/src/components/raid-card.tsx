@@ -6,15 +6,20 @@ import { Plus, Settings2, Swords, Trophy } from "lucide-react";
 import type { RaidCard as RaidCardData, RaidCardResponse } from "@calci/shared";
 import { prHaptic } from "@/lib/haptics";
 import {
+  PULSE_COPY,
   RAID_COPY,
+  contributorLine,
   raidCancelled,
   raidDaysLeft,
   raidEnded,
   raidNext,
+  raidOthers,
+  raidTodayLine,
   raidTotalLine,
   raidYou,
-  raidYouShare,
+  stillToContributeLine,
 } from "@/lib/plain";
+import { Avatar } from "./avatar";
 import { cardClass, linkClass, secondaryButtonClass } from "./form-bits";
 import { InfoTip } from "./info-tip";
 import { RaidSplitBar } from "./raid-split-bar";
@@ -37,7 +42,7 @@ export function RaidCard({ data, timezone }: { data: RaidCardResponse; timezone:
     );
   }
   return (
-    <section aria-labelledby="raid-heading" className={`${cardClass} flex flex-col gap-3 p-4`}>
+    <section id="raid" aria-labelledby="raid-heading" className={`${cardClass} flex scroll-mt-20 flex-col gap-3 p-4`}>
       <RaidCardBody card={card} timezone={timezone} headingId="raid-heading" />
       {next && card.status !== "scheduled" ? <p className="text-sm text-muted">{raidNext(next.name, next.startsAt, timezone)}</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -102,8 +107,13 @@ export function RaidCardBody({ card, timezone, headingId, preview = false }: { c
       {progress ? (
         <div className="flex flex-col gap-1.5">
           <p className="text-base font-semibold tabular-nums">{raidTotalLine(card.totalKg, card.targetKg, card.pct)}</p>
+          {card.today ? (
+            <p className={`text-sm tabular-nums ${card.today.done ? "font-medium text-accent" : "text-ink-2"}`}>
+              {card.today.done ? PULSE_COPY.shareDone : raidTodayLine(card.today.kg, card.today.targetKg, card.today.daysLeft)}
+            </p>
+          ) : null}
           {card.split ? (
-            <RaidSplitBar card={{ ...card, split: card.split }} />
+            <RaidSplitBar split={card.split} totalKg={card.totalKg} targetKg={card.targetKg} pct={card.pct} pace={card.pace} />
           ) : (
             <div
               role="progressbar"
@@ -119,7 +129,7 @@ export function RaidCardBody({ card, timezone, headingId, preview = false }: { c
               ) : null}
             </div>
           )}
-          <p className="text-sm tabular-nums text-ink-2">{youLine(card)}</p>
+          {card.split && !preview ? <Contributors card={{ ...card, split: card.split }} /> : <p className="text-sm tabular-nums text-ink-2">{youLine(card)}</p>}
         </div>
       ) : null}
 
@@ -133,12 +143,48 @@ export function RaidCardBody({ card, timezone, headingId, preview = false }: { c
   );
 }
 
-/** "You: 1,200 kg · 20% of the squad" with the split bar, "You: 6,200 kg (22%)" (of target) without. */
+/** Without the split bar: "You: 6,200 kg (22%)" of the target. */
 function youLine(card: RaidCardData): string {
   if (card.you.kg <= 0) return RAID_COPY.zeroYou;
-  if (!card.split) return raidYou(card.you.kg, card.you.pct, card.you.capped);
-  const share = card.totalKg > 0 ? Math.round((card.you.kg / card.totalKg) * 100) : 0;
-  return raidYouShare(card.you.kg, share, card.you.capped);
+  return raidYou(card.you.kg, card.you.pct, card.you.capped);
+}
+
+/**
+ * Feature 023: who is carrying the raid, in the order they first contributed (the bar's order, never by size, no rank
+ * or share), then hidden and former members as one unnamed "Others" row and a count of who is still to contribute.
+ */
+function Contributors({ card }: { card: RaidCardData & { split: NonNullable<RaidCardData["split"]> } }) {
+  const { segments, othersKg } = card.split;
+  const still = card.stillToContribute !== null ? stillToContributeLine(card.stillToContribute) : null;
+  return (
+    <div className="flex flex-col gap-1">
+      {segments.length === 0 && othersKg <= 0 ? <p className="text-sm text-ink-2">{RAID_COPY.zeroYou}</p> : null}
+      {segments.length > 0 || othersKg > 0 ? (
+        <ul aria-label="Contributors" className="flex flex-col">
+          {segments.map((s) => (
+            <li key={s.userId}>
+              <Link href={`/squad/${s.userId}`} className="flex min-h-11 items-center gap-3 rounded-md px-1 active:bg-surface-2">
+                <Avatar displayName={s.displayName} avatarUrl={s.avatarUrl} size={24} />
+                <span className="min-w-0 flex-1 truncate text-sm text-ink">
+                  {s.displayName}
+                  {s.isYou ? <span className="text-muted"> (you){card.you.capped ? " · capped" : ""}</span> : null}
+                </span>
+                <span className="shrink-0 text-sm tabular-nums text-ink-2">{contributorLine(s.kg, s.todayKg)}</span>
+              </Link>
+            </li>
+          ))}
+          {othersKg > 0 ? (
+            <li className="flex min-h-11 items-center gap-3 px-1">
+              <span aria-hidden className="size-6 shrink-0 rounded-full bg-line-strong" />
+              <span className="flex-1 text-sm text-ink-2">{raidOthers}</span>
+              <span className="shrink-0 text-sm tabular-nums text-ink-2">{contributorLine(othersKg, 0)}</span>
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
+      {still ? <p className="text-sm text-muted">{still}</p> : null}
+    </div>
+  );
 }
 
 const noSubscribe = () => () => {};

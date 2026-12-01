@@ -84,11 +84,13 @@ export class InMemoryProfileRepo implements ProfileRepo {
   async setSquadSettings(userId: string, settings: SquadSettingsInput, nowIso: string) {
     const existing = this.items.get(userId);
     if (!existing) return null;
-    const { dismissPrompt, nutritionSharing, ...rest } = settings;
+    const { dismissPrompt, nutritionSharing, showTrainingNow, trainingPromptAnswered, ...rest } = settings;
     const next: ProfileItem = {
       ...existing,
       ...rest,
       ...(nutritionSharing ? { nutritionSharing } : {}),
+      ...(showTrainingNow !== undefined ? { showTrainingNow } : {}),
+      ...(trainingPromptAnswered ? { trainingPromptAnswered } : {}),
       ...(nutritionSharing || dismissPrompt ? { nutritionPromptSeen: true } : {}),
       updatedAt: nowIso,
     };

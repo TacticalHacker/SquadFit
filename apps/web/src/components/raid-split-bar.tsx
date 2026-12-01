@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { RaidCard, RaidSegment } from "@calci/shared";
+import type { RaidSegment, RaidSplit } from "@calci/shared";
 import { raidOthers, raidSegment } from "@/lib/plain";
 import { Avatar } from "./avatar";
 
@@ -9,6 +9,8 @@ const SHADES = ["bg-raid-1", "bg-raid-2", "bg-raid-3"] as const;
 const AVATAR = 24;
 /** A segment narrower than this (px) has no room for its own avatar and joins a "+N" chip. */
 const MIN_AVATAR_PX = AVATAR + 4;
+/** Feature 023: every visible segment is at least this wide, so a small contribution still shows. */
+const MIN_SEGMENT = "4px";
 
 type Placed = { seg: RaidSegment; left: number; width: number; shade: string };
 type Mark = { kind: "avatar"; seg: RaidSegment; centre: number } | { kind: "group"; segs: RaidSegment[]; centre: number };
@@ -16,11 +18,26 @@ type Mark = { kind: "avatar"; seg: RaidSegment; centre: number } | { kind: "grou
 /**
  * Feature 021 split bar: one segment per member sized to their counted kg, in the order they first contributed (never
  * sorted, so there is no #1). Hidden members are one grey "Others" segment that can't be opened. The pace tick sits
- * on top. Positions are % of max(total, target), so overkill fills the bar.
+ * on top. Positions are % of max(total, target), so overkill fills the bar. `compact` (the Workouts strip, feature 023)
+ * is the bar alone: no avatars, no tap readout.
  */
-export function RaidSplitBar({ card }: { card: RaidCard & { split: NonNullable<RaidCard["split"]> } }) {
-  const { segments, othersKg } = card.split;
-  const scale = Math.max(card.totalKg, card.targetKg);
+export function RaidSplitBar({
+  split,
+  totalKg,
+  targetKg,
+  pct,
+  pace,
+  compact = false,
+}: {
+  split: RaidSplit;
+  totalKg: number;
+  targetKg: number;
+  pct: number;
+  pace: number | null;
+  compact?: boolean;
+}) {
+  const { segments, othersKg } = split;
+  const scale = Math.max(totalKg, targetKg);
   const [open, setOpen] = useState<string | null>(null);
   const [row, setRow] = useState<HTMLUListElement | null>(null);
   const px = useWidth(row);
@@ -39,10 +56,18 @@ export function RaidSplitBar({ card }: { card: RaidCard & { split: NonNullable<R
         aria-label="Squad progress"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.min(100, card.pct)}
-        className="relative h-3 overflow-hidden rounded-md bg-surface-2"
+        aria-valuenow={Math.min(100, pct)}
+        className={`relative ${compact ? "h-2" : "h-3"} overflow-hidden rounded-md bg-surface-2`}
       >
-        {placed.map((p) => (
+        {placed.map((p) =>
+          compact ? (
+            <div
+              key={p.seg.userId}
+              aria-hidden
+              className={`absolute inset-y-0 transition-[width] duration-500 ${p.shade} ${p.seg.isYou ? "ring-1 ring-inset ring-ink" : ""}`}
+              style={{ left: `${p.left}%`, width: `max(${MIN_SEGMENT}, calc(${p.width}% - 2px))` }}
+            />
+          ) : (
           <button
             key={p.seg.userId}
             type="button"
@@ -50,27 +75,28 @@ export function RaidSplitBar({ card }: { card: RaidCard & { split: NonNullable<R
             aria-pressed={open === p.seg.userId}
             onClick={() => toggle(p.seg.userId)}
             className={`absolute inset-y-0 ${p.shade} ${p.seg.isYou ? "ring-2 ring-inset ring-ink" : ""}`}
-            style={{ left: `${p.left}%`, width: `max(1px, calc(${p.width}% - 2px))` }}
+            style={{ left: `${p.left}%`, width: `max(${MIN_SEGMENT}, calc(${p.width}% - 2px))` }}
           />
-        ))}
+          ),
+        )}
         {others ? (
           <div
             aria-label={raidOthers}
             className="absolute inset-y-0 bg-line-strong"
-            style={{ left: `${others.left}%`, width: `max(1px, calc(${others.width}% - 2px))` }}
+            style={{ left: `${others.left}%`, width: `max(${MIN_SEGMENT}, calc(${others.width}% - 2px))` }}
           />
         ) : null}
-        {card.pace !== null ? (
+        {pace !== null ? (
           <div
             aria-hidden
             className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-ink"
-            style={{ left: `calc(${(card.pace * card.targetKg * 100) / scale}% - 1px)` }}
+            style={{ left: `calc(${(pace * targetKg * 100) / scale}% - 1px)` }}
             title="Where the squad should be by now"
           />
         ) : null}
       </div>
 
-      {segments.length > 0 ? (
+      {segments.length > 0 && !compact ? (
         <ul ref={setRow} aria-label="Who took part" className="relative h-7">
           {marks.map((m) => (
             <li
@@ -102,9 +128,11 @@ export function RaidSplitBar({ card }: { card: RaidCard & { split: NonNullable<R
         </ul>
       ) : null}
 
-      <p aria-live="polite" className="min-h-5 text-sm tabular-nums text-ink-2">
-        {selected ? raidSegment(selected.isYou ? "You" : selected.displayName, selected.kg, selected.sessions) : ""}
-      </p>
+      {compact ? null : (
+        <p aria-live="polite" className="min-h-5 text-sm tabular-nums text-ink-2">
+          {selected ? raidSegment(selected.isYou ? "You" : selected.displayName, selected.kg, selected.sessions) : ""}
+        </p>
+      )}
     </div>
   );
 }

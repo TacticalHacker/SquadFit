@@ -29,7 +29,7 @@ describe("upsert_workout_log", () => {
     await callTool(deps, token, "upsert_workout_log", { date: "2026-11-11", exercise: "gx-bench-press", sets: [{ reps: 5, weightKg: 80, completed: false }] });
     const after = await workouts.listEntriesForDay("user-1", "2026-11-11");
     expect(after).toHaveLength(1);
-    expect(after[0]).toMatchObject({ calories: 15, volumeKg: 400 });
+    expect(after[0]).toMatchObject({ calories: 15, volumeKg: 0 }); // unticked: no volume (feature 023)
     expect(after[0]!.aiNote).toBeUndefined();
     expect(after[0]!.sets![0]!.completed).toBe(false);
   });

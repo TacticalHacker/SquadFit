@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { CoachPulseResponseSchema, DateSchema, GymViewSchema, SummaryRangeResponseSchema, addDays } from "@calci/shared";
+import { CoachPulseResponseSchema, DateSchema, SquadPulseSchema, GymViewSchema, SummaryRangeResponseSchema, addDays } from "@calci/shared";
 import { DayNav } from "@/components/day-nav";
 import { DayStrip } from "@/components/day-strip";
 import { PulseBar } from "@/components/pulse-bar";
+import { SquadStrip } from "@/components/squad-strip";
 import { GymScreen } from "@/components/gym-screen";
 import { WorkoutsTabs } from "@/components/workouts-tabs";
 import { ApiRequestError, apiFetch } from "@/server/api";
@@ -27,10 +28,12 @@ async function GymContent({ searchParams }: { searchParams: PageProps<"/workouts
   });
   // Same strip and weekly streak as the Activities tab (FR-021).
   const stripFrom = addDays(view.date, -6);
-  const [strip, pulse] = await Promise.all([
+  const [strip, pulse, squad] = await Promise.all([
     apiFetch(`/workouts/summary?from=${stripFrom}&to=${view.date}`, { schema: SummaryRangeResponseSchema }),
     // The coach note is decoration: a failed fetch must never break the screen (feature 007).
     apiFetch(`/coach-note?date=${view.date}`, { schema: CoachPulseResponseSchema }).catch(() => null),
+    // Feature 023: the squad strip, today only. Decoration too: a failure hides it.
+    view.date === view.today ? apiFetch("/squad/pulse", { schema: SquadPulseSchema }).catch(() => null) : null,
   ]);
   const streak = strip.weeklyStreak;
 
@@ -38,6 +41,7 @@ async function GymContent({ searchParams }: { searchParams: PageProps<"/workouts
     <div className="flex flex-col gap-5">
       <DayNav date={view.date} today={view.today} basePath="/workouts/gym" streak={streak} />
       <DayStrip days={strip.days} current={view.date} today={view.today} basePath="/workouts/gym" />
+      {squad ? <SquadStrip initial={squad} /> : null}
       {pulse?.note && pulse.metrics ? (
         <PulseBar key={pulse.note.updatedAt} note={pulse.note} metrics={pulse.metrics} proteinTarget={profile.dailyProteinTarget} />
       ) : null}

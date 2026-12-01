@@ -92,6 +92,8 @@ export function RaidForm({ timezone, defaultStartsAt, raid }: { timezone: string
       cancelReason: null,
       you: { kg: 0, rawKg: 0, pct: 0, capped: false, sticker: false },
       split: showContributors ? { segments: [], othersKg: 0 } : null,
+      stillToContribute: null,
+      today: null,
     };
   }, [name, tagline, startsAt, endsAt, target, showContributors, raid]);
 

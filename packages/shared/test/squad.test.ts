@@ -264,3 +264,23 @@ describe("rankRows", () => {
     ]);
   });
 });
+
+describe("today's pulse fields (feature 023)", () => {
+  const tz = "Asia/Kolkata";
+  it("lastWorkoutDate is the latest workout day; lastDone counts only times on the entry's own date", () => {
+    const entries = [
+      lift("2026-11-17", [[60, 8]], "gx-bench-press", { sets: [{ weightKg: 60, reps: 8, completed: true, doneAt: "2026-11-18T04:00:00.000Z" }] }), // backfill: not on its date
+      lift(TODAY, [[60, 8]], "gx-squat", { sets: [{ weightKg: 60, reps: 8, completed: true, doneAt: "2026-11-18T03:00:00.000Z" }] }),
+      { ...activity(TODAY), createdAt: "2026-11-18T03:30:00.000Z" },
+      lift(TODAY, [[60, 8, false]], "gx-row"),
+    ];
+    const { stats } = build(entries, null, { timezone: tz });
+    expect(stats.lastWorkoutDate).toBe(TODAY);
+    expect(stats.lastDone).toEqual({ at: "2026-11-18T03:30:00.000Z", date: TODAY });
+  });
+  it("no workouts → nulls", () => {
+    const { stats } = build([lift(TODAY, [[60, 8, false]])], null, { timezone: tz });
+    expect(stats.lastWorkoutDate).toBeNull();
+    expect(stats.lastDone).toBeNull();
+  });
+});

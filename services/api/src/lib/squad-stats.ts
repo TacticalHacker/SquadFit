@@ -37,6 +37,7 @@ export async function refreshSquadStats(userId: string, deps: StatsDeps, opts: {
       weeklyTarget,
       today,
       nowIso,
+      timezone: profile.timezone,
       ...(opts.seed ? { trustedBefore: prev?.trustedBefore ?? nowIso } : {}),
     });
     if (opts.seed) {

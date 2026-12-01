@@ -9,12 +9,14 @@ import {
   ReactionResultSchema,
   ReactionTypeSchema,
   ReactorsSchema,
+  SquadPulseSchema,
   SquadSettingsSchema,
   TimelineSchema,
   type DayLog,
   type ReactionType,
   type Reactions,
   type Reactors,
+  type SquadPulse,
   type Timeline,
 } from "@calci/shared";
 import { requireProfile } from "../session";
@@ -46,6 +48,7 @@ export async function saveSquadSettings(_prev: ActionState, formData: FormData):
     leaderboardVisible: formData.get("leaderboardVisible") === "on",
     shareBodyWeight: formData.get("shareBodyWeight") === "on",
     nutritionSharing: formData.get("nutritionSharing") ?? "off",
+    showTrainingNow: formData.get("showTrainingNow") === "on",
   });
   if (!parsed.success) return { error: "Choose a weekly target from 1 to 7" };
   const r = await call(() => apiFetch("/me/squad", { method: "PUT", body: parsed.data, schema: SquadSettingsSchema }));
@@ -126,4 +129,31 @@ export async function loadTimeline(memberId: string, cursor: string): Promise<{ 
   if (!MEMBER_ID.test(memberId) || !DateSchema.safeParse(cursor).success) return { ok: false, error: GENERIC };
   const r = await call(() => apiFetch(`/squad/members/${memberId}/timeline?cursor=${cursor}`, { schema: TimelineSchema }));
   return r.ok ? { ok: true, data: r.value } : { ok: false, error: r.error };
+}
+
+/** Feature 023: the Workouts squad strip (polled every 60 s while the tab is visible). Null on any failure. */
+export async function loadSquadPulse(): Promise<SquadPulse | null> {
+  try {
+    return await apiFetch("/squad/pulse", { schema: SquadPulseSchema });
+  } catch (err) {
+    if (err instanceof UnauthorizedError) redirect("/sign-in");
+    return null;
+  }
+}
+
+/** Feature 023: the one-time "Let your squad see when you're training?" answer; also editable in Settings. */
+export async function answerTrainingPrompt(on: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (typeof on !== "boolean") return { ok: false, error: GENERIC };
+  const { profile } = await requireProfile();
+  const { weeklyTarget, leaderboardVisible, shareBodyWeight } = profile.squad;
+  const r = await call(() =>
+    apiFetch("/me/squad", {
+      method: "PUT",
+      body: { weeklyTarget, leaderboardVisible, shareBodyWeight, showTrainingNow: on, trainingPromptAnswered: true },
+      schema: SquadSettingsSchema,
+    }),
+  );
+  if (!r.ok) return r;
+  revalidatePath("/settings");
+  return { ok: true };
 }

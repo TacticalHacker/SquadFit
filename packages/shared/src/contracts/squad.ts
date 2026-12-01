@@ -23,14 +23,19 @@ export const SquadSettingsSchema = z.strictObject({
   /** Feature 011: what food other members may see. Default off. */
   // Defaults to off so a web app that is ahead of the API (or the reverse during a deploy) still parses.
   nutritionSharing: NutritionSharingSchema.default("off"),
+  /** Feature 023: "Show squad when I'm training". Default off (opt-in). */
+  showTrainingNow: z.boolean().default(false),
 });
 export type SquadSettings = z.infer<typeof SquadSettingsSchema>;
-export const DEFAULT_SQUAD_SETTINGS: SquadSettings = { weeklyTarget: 3, leaderboardVisible: true, shareBodyWeight: false, nutritionSharing: "off" };
+export const DEFAULT_SQUAD_SETTINGS: SquadSettings = { weeklyTarget: 3, leaderboardVisible: true, shareBodyWeight: false, nutritionSharing: "off", showTrainingNow: false };
 
 /** PUT /me/squad body. `nutritionSharing` may be left out (keeps the current level); `dismissPrompt` only hides the one-time card. */
 export const SquadSettingsInputSchema = SquadSettingsSchema.extend({
   nutritionSharing: NutritionSharingSchema.optional(),
   dismissPrompt: z.boolean().optional(),
+  /** Feature 023: absent leaves it unchanged; `trainingPromptAnswered` hides the one-time prompt. */
+  showTrainingNow: z.boolean().optional(),
+  trainingPromptAnswered: z.boolean().optional(),
 });
 export type SquadSettingsInput = z.infer<typeof SquadSettingsInputSchema>;
 

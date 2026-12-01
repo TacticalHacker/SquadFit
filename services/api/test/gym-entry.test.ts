@@ -66,7 +66,7 @@ describe("PUT gym entry", () => {
     await gym.updateOwnExercise("user-1", "gc-1", { name: "Barbell Hip Thrust", group: "legs" }, "t2");
     setNow("2026-11-11T11:00:00.000Z");
     const r = await gymPut(deps, "2026-11-11", "gc-1", { sets: sets(1, 100, 5) });
-    expect(r.body.entry).toMatchObject({ name: "Barbell Hip Thrust", volumeKg: 500, minutes: 3, calories: 15 });
+    expect(r.body.entry).toMatchObject({ name: "Barbell Hip Thrust", volumeKg: 0, minutes: 3, calories: 15 }); // unticked: no volume (feature 023)
     const after = await workouts.getEntry("user-1", "2026-11-11", "gc-1");
     expect(after?.createdAt).toBe(first?.createdAt);
     expect(after?.sets).toHaveLength(1);

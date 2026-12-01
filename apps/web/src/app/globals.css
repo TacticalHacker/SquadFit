@@ -215,6 +215,20 @@ dialog::backdrop {
   animation: sf-fade-in 700ms ease-out;
 }
 
+/* Feature 023: a member training now has an accent ring that breathes (opacity only; static with reduced motion). */
+@keyframes sf-ring {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.training-ring {
+  animation: sf-ring 1.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

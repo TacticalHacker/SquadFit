@@ -136,7 +136,7 @@ describe("body and totals", () => {
   it("strength body numbers sets 1..n; totals match gymTotals", () => {
     const s = initDrawer({ exercise: strength, last: { sets: saved(80, 8) } });
     expect(drawerToBody(s)).toEqual({ sets: saved(80, 8, 3, false) });
-    expect(drawerTotals(s, strength)).toEqual({ volumeKg: 1920, minutes: 8, calories: 45 });
+    expect(drawerTotals(s, strength)).toEqual({ volumeKg: 0, minutes: 8, calories: 45 });
   });
 
   it("cardio body is minutes; totals use the rate", () => {

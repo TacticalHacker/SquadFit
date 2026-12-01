@@ -11,6 +11,7 @@
  *   pnpm admin squad timezone <IANA> [--stage dev|prod]            (feature 013: month boundaries for the boards)
  *   pnpm admin squad migrate-reactions [--stage dev|prod]          (feature 013: high-fives become 💪, safe to re-run)
  *   pnpm admin gym merge <gx-id> <gc-id>... [--dry-run] [--stage dev|prod]  (members' own exercises → a library exercise, history kept)
+ *   pnpm admin gym volume-backfill [--stage dev|prod]              (feature 023: stored volume from ticked sets only, safe to re-run)
  *   pnpm admin admins add|remove <username> [--stage dev|prod]     (feature 015: the Cognito group "admin" manages the exercise library)
  *   pnpm admin admins list [--stage dev|prod]
  *
@@ -41,6 +42,7 @@ import { DynamoWorkoutRepo } from "../../services/api/src/lib/workout-repo";
 import { AWS_REGION } from "../lib/config";
 import { formatSnippets, parseAiKeySubcommand } from "./ai-key";
 import { mergeOwnExercises } from "./gym-merge";
+import { backfillGymVolume } from "./gym-volume";
 import { generateTempPassword } from "./temp-password";
 
 const USAGE = `Usage:
@@ -54,6 +56,7 @@ const USAGE = `Usage:
   pnpm admin squad timezone <IANA> [--stage dev|prod]
   pnpm admin squad migrate-reactions [--stage dev|prod]
   pnpm admin gym merge <gx-id> <gc-id>... [--dry-run] [--stage dev|prod]
+  pnpm admin gym volume-backfill [--stage dev|prod]
   pnpm admin admins add|remove <username> [--stage dev|prod]
   pnpm admin admins list [--stage dev|prod]`;
 
@@ -183,6 +186,11 @@ async function main() {
 
   // Own exercises folded into a built-in; squad stats are rebuilt like the backfill (no new feed items).
   if (command === "gym") {
+    if (username === "volume-backfill") {
+      const r = await backfillGymVolume(ddb, await stackOutput("Data", "TableName", stage, region));
+      // Counts only (constitution VI).
+      return void console.log(`members: ${r.members}, gym entries checked: ${r.checked}, volumes fixed: ${r.updated}`);
+    }
     if (username !== "merge" || !third) fail(USAGE);
     const dryRun = rest.includes("--dry-run");
     const sources = rest.filter((a) => a !== "--dry-run");

@@ -145,6 +145,26 @@ export interface GymSet {
   reps: number;
   weightKg: number;
   completed: boolean;
+  /** Feature 023: when the set was first ticked (server-set, kept while ticked). Absent on older sets. */
+  doneAt?: string;
+}
+
+/**
+ * Feature 023 (research R2): the server stamps when a set is newly ticked. Matched by index: still ticked keeps its
+ * time, newly ticked gets `nowIso`, unticked loses it. Edits therefore never restart "training now".
+ */
+export function stampDoneAt<S extends { completed: boolean; doneAt?: string }>(
+  prev: readonly { completed: boolean; doneAt?: string }[],
+  next: readonly S[],
+  nowIso: string,
+): (Omit<S, "doneAt"> & { doneAt?: string })[] {
+  return next.map((s, i) => {
+    const { doneAt: _d, ...rest } = s;
+    if (!s.completed) return rest;
+    const before = prev[i];
+    if (before?.completed) return before.doneAt ? { ...rest, doneAt: before.doneAt } : rest;
+    return { ...rest, doneAt: nowIso };
+  });
 }
 
 export interface GymTotals {
@@ -181,10 +201,13 @@ export function cardioEntryTotals(input: {
   return cardioTotals(input.rateMinutes, input.rateCalories, input.minutes);
 }
 
-/** FR-013. Counts every set, completed or not (clarification 1). Volume is summed in tenths of a kg to avoid float drift. */
-export function gymTotals(sets: readonly { reps: number; weightKg: number }[]): GymTotals {
+/**
+ * FR-013. Minutes and calories count every set, completed or not (clarification 1); volume counts ticked sets only
+ * (feature 023). Volume is summed in tenths of a kg to avoid float drift.
+ */
+export function gymTotals(sets: readonly { reps: number; weightKg: number; completed: boolean }[]): GymTotals {
   let tenths = 0;
-  for (const s of sets) tenths += s.reps * Math.round(s.weightKg * 10);
+  for (const s of sets) if (s.completed) tenths += s.reps * Math.round(s.weightKg * 10);
   return {
     volumeKg: tenths / 10,
     minutes: Math.round(sets.length * MINUTES_PER_SET),

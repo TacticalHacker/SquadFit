@@ -1,5 +1,5 @@
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyHandlerV2WithJWTAuthorizer } from "aws-lambda";
-import { RAID_LIMITS, pickRaidCard, raidStatus, type RaidCardResponse } from "@calci/shared";
+import { RAID_LIMITS, SQUAD_ID, pickRaidCard, raidStatus, type RaidCardResponse } from "@calci/shared";
 import { getCaller } from "../lib/auth";
 import { getDeps, type Deps } from "../lib/deps";
 import { ok } from "../lib/http";
@@ -21,7 +21,11 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
     canCreate: caller.isAdmin && scheduled < RAID_LIMITS.maxScheduled,
   };
   if (card) {
-    const [contributions, profiles] = await Promise.all([deps.raids.listContributions(card.raidId), deps.profiles.listCommunity()]);
+    const [contributions, profiles, settings] = await Promise.all([
+      deps.raids.listContributions(card.raidId),
+      deps.profiles.listCommunity(),
+      deps.squad.getSquadSettings(SQUAD_ID),
+    ]);
     const own = contributions.find((c) => c.userId === caller.userId);
     const earned = Boolean(card.wonAt && own && own.setCount > 0);
     // Repair: a contributor to a won raid always holds the sticker, even if the award after the win failed (R5).
@@ -34,6 +38,7 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
       avatars: deps.avatars,
       now,
       hasSticker: earned,
+      timezone: settings.timezone,
     });
   }
   return ok(body);

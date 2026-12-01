@@ -6,6 +6,8 @@ import {
   lockedChanges,
   pickRaidCard,
   raidContribution,
+  raidDayTarget,
+  raidToday,
   raidSplit,
   raidDays,
   raidStatus,
@@ -82,20 +84,35 @@ describe("raidContribution", () => {
       gym("2026-12-03", "gx-treadmill", [], "cardio", "cardio"),
       gym("2026-11-30", "gx-bench-press", [set(100, 5)]),
     ];
-    expect(raidContribution(entries, raid(), ctx)).toEqual({ rawKg: 1920, setCount: 4, sessions: 2 });
+    expect(raidContribution(entries, raid(), ctx)).toEqual({ rawKg: 1920, setCount: 4, sessions: 2, dayKg: { "2026-12-02": 1920, "2026-12-03": 0 } });
   });
 
   it("skips held sets, filtered exercises and excluded late joiners", () => {
     const entries = [gym("2026-12-02", "gx-bench-press", [set(80, 8), set(140, 3)]), gym("2026-12-02", "gx-squat", [set(100, 5)], "legs")];
     expect(raidContribution(entries, raid(), { ...ctx, held: { "2026-12-02|gx-bench-press": [1] } }).rawKg).toBe(1140);
     expect(raidContribution(entries, raid({ filter: { groups: ["legs"], exerciseIds: [] } }), ctx).rawKg).toBe(500);
-    expect(raidContribution(entries, raid({ lateJoiners: false }), { ...ctx, memberCreatedAt: "2026-12-02T00:00:00Z" })).toEqual({ rawKg: 0, setCount: 0, sessions: 0 });
+    expect(raidContribution(entries, raid({ lateJoiners: false }), { ...ctx, memberCreatedAt: "2026-12-02T00:00:00Z" })).toEqual({ rawKg: 0, setCount: 0, sessions: 0, dayKg: {} });
   });
 
   it("caps what fills the bar", () => {
     expect(capKg(raid())).toBe(16_000);
     expect(countedKg(18_000, raid())).toBe(16_000);
     expect(countedKg(6_200, raid())).toBe(6_200);
+  });
+});
+
+describe("raid today (feature 023)", () => {
+  const c = (rawKg: number, dayKg: Record<string, number>) => ({ rawKg, dayKg });
+  it("splits counted kg into today and before, capping from the end", () => {
+    // cap 16,000: 15,000 before + 3,000 today counts only 1,000 today.
+    expect(raidToday([c(18_000, { "2026-12-03": 3_000 }), c(2_000, { "2026-12-01": 2_000 })], raid(), "2026-12-03")).toEqual({ todayKg: 1_000, beforeKg: 17_000 });
+    expect(raidToday([c(500, {})], raid(), "2026-12-03")).toEqual({ todayKg: 0, beforeKg: 500 });
+  });
+  it("today's target = what's left before today ÷ days left including today", () => {
+    // 1–7 Dec; on 3 Dec 5 days are left.
+    expect(raidDayTarget(raid(), { todayKg: 0, beforeKg: 5_000 }, "2026-12-03", TZ)).toEqual({ daysLeft: 5, targetKg: 7_000, done: false });
+    expect(raidDayTarget(raid(), { todayKg: 7_000, beforeKg: 5_000 }, "2026-12-03", TZ).done).toBe(true);
+    expect(raidDayTarget(raid(), { todayKg: 0, beforeKg: 41_000 }, "2026-12-07", TZ)).toEqual({ daysLeft: 1, targetKg: 0, done: true });
   });
 });
 

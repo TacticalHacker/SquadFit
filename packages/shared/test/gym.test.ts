@@ -15,11 +15,12 @@ import {
   dayGymVolume,
   findGymExerciseByName,
   treadmillCalories,
+  stampDoneAt,
 } from "../src/domain/gym";
 import { normalizeWorkoutName } from "../src/domain/workouts";
 
-const sets = (n: number, weightKg: number, reps: number) =>
-  Array.from({ length: n }, (_, i) => ({ setNumber: i + 1, weightKg, reps, completed: false }));
+const sets = (n: number, weightKg: number, reps: number, completed = true) =>
+  Array.from({ length: n }, (_, i) => ({ setNumber: i + 1, weightKg, reps, completed }));
 
 describe("GYM_EXERCISES", () => {
   it("has the 54 built-in exercises in their groups", () => {
@@ -68,9 +69,15 @@ describe("gymTotals (FR-013 worked examples)", () => {
   });
 
   it("keeps one decimal of volume without float drift", () => {
-    expect(gymTotals([{ weightKg: 0.5, reps: 3 }, { weightKg: 22.5, reps: 7 }]).volumeKg).toBe(159);
-    expect(gymTotals([{ weightKg: 2.5, reps: 1 }, { weightKg: 0.5, reps: 1 }]).volumeKg).toBe(3);
-    expect(gymTotals([{ weightKg: 0.5, reps: 1 }]).volumeKg).toBe(0.5);
+    const t = (weightKg: number, reps: number) => ({ weightKg, reps, completed: true });
+    expect(gymTotals([t(0.5, 3), t(22.5, 7)]).volumeKg).toBe(159);
+    expect(gymTotals([t(2.5, 1), t(0.5, 1)]).volumeKg).toBe(3);
+    expect(gymTotals([t(0.5, 1)]).volumeKg).toBe(0.5);
+  });
+
+  it("counts volume from ticked sets only; minutes and calories count every set (feature 023)", () => {
+    expect(gymTotals(sets(6, 75, 8, false))).toEqual({ volumeKg: 0, minutes: 15, calories: 90 });
+    expect(gymTotals([...sets(2, 60, 10), ...sets(4, 60, 10, false)])).toEqual({ volumeKg: 1200, minutes: 15, calories: 90 });
   });
 
   it("cardio uses the 002 rate rule", () => {
@@ -167,5 +174,14 @@ describe("treadmillCalories (ACSM)", () => {
     expect(treadmillCalories({ minutes: 30, inclinePct: 0, speedKmh: 5, bodyWeightKg: 75 })).toBe(133);
     expect(treadmillCalories({ minutes: 30, inclinePct: 12, speedKmh: 5, bodyWeightKg: 90 })).toBe(403);
     expect(treadmillCalories({ minutes: 30, inclinePct: 1, speedKmh: 10, bodyWeightKg: 75 })).toBe(431);
+  });
+});
+
+describe("stampDoneAt (feature 023)", () => {
+  const set = (completed: boolean, doneAt?: string) => ({ setNumber: 1, weightKg: 50, reps: 10, completed, ...(doneAt ? { doneAt } : {}) });
+  it("keeps the first tick time, stamps new ticks and drops unticked", () => {
+    const prev = [set(true, "T1"), set(false), set(true, "T2"), set(true)];
+    const next = [set(true), set(true), set(false), set(true), set(true)];
+    expect(stampDoneAt(prev, next, "NOW").map((s) => s.doneAt)).toEqual(["T1", "NOW", undefined, undefined, "NOW"]);
   });
 });

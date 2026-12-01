@@ -36,7 +36,7 @@ describe("GET /workouts/gym", () => {
     await gymPut(deps, "2026-11-11", "gx-barbell-squat", { sets: sets(1, 90, 3) });
 
     const today = exercise(await gymGet(deps, "2026-11-11"), "gx-barbell-squat")!;
-    expect(today.entry).toMatchObject({ volumeKg: 270 });
+    expect(today.entry).toMatchObject({ volumeKg: 0 }); // unticked sets add no volume (feature 023)
     expect(today.last).toMatchObject({ date: "2026-11-09", minutes: 8, top: { weightKg: 80, reps: 8 } });
     expect((today.last as { sets: unknown[] }).sets).toHaveLength(3);
     expect(gym.lastQueries).toBe(0); // served from the GYMLAST index, no per-exercise queries

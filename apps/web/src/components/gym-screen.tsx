@@ -27,6 +27,7 @@ import { MusclePills } from "./muscle-pills";
 import { ShareButton } from "./share-button";
 import { Toast } from "./toast";
 import { prToast } from "@/lib/plain";
+import { emitSaved } from "@/lib/saved-event";
 
 const CHECK_EVERY_MS = 60_000;
 const noSubscribe = () => () => {};
@@ -99,6 +100,7 @@ export function GymScreen({ initialView, username, openId: initialOpenId }: { in
     (r: GymSaveResult) => {
       // Feature 019: the after-save toast leads with the server's PR count (a held big jump isn't counted).
       if (r.entry) setToast(prToast({ prs: r.prs, volumeKg: r.entry.volumeKg, streakWeeks: r.streakWeeks, raidKg: r.raidKg }) || null);
+      emitSaved({ raidKg: r.raidKg }); // feature 023: "+x kg" on the squad strip's raid bar
       // Keep every `last`; replace this exercise's entry and the day totals with server truth (SC-006).
       setView((v) => ({
         ...v,

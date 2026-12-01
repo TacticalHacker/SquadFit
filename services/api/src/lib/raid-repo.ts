@@ -20,6 +20,8 @@ export interface RaidContribution {
   firstCountedAt: string | null;
   /** Last rebuild that added kg or sets (avatar order, newest first). */
   lastCountedAt: string | null;
+  /** Feature 023: raw kg per raid day (the entry's own date); absent on older items. */
+  dayKg?: Record<string, number>;
   /** SQUADSTATS version the entries were read for; writes only move forward (research R4). */
   statsVersion: number;
   updatedAt: string;
@@ -95,6 +97,7 @@ function toContribution(i: Record<string, unknown>): RaidContribution {
     // Items written before the split bar have no first time; their last one is the closest guess.
     firstCountedAt: typeof i.firstCountedAt === "string" ? i.firstCountedAt : typeof i.lastCountedAt === "string" ? i.lastCountedAt : null,
     lastCountedAt: typeof i.lastCountedAt === "string" ? i.lastCountedAt : null,
+    ...(i.dayKg && typeof i.dayKg === "object" ? { dayKg: i.dayKg as Record<string, number> } : {}),
     statsVersion: i.statsVersion as number,
     updatedAt: i.updatedAt as string,
   };
