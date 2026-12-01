@@ -405,8 +405,7 @@ export const RAID_COPY = {
 
 export const raidTotalLine = (totalKg: number, targetKg: number, pct: number) => `${num(totalKg)} / ${kg(targetKg)} · ${pct}%`;
 export const raidYou = (youKg: number, pct: number, capped: boolean) => `You: ${kg(youKg)} (${pct}%)${capped ? " · capped" : ""}`;
-/** Split bar (feature 021): your share of the squad total, and one member's tapped segment. */
-export const raidYouShare = (youKg: number, sharePct: number, capped: boolean) => `You: ${kg(youKg)} · ${sharePct}% of the squad${capped ? " · capped" : ""}`;
+/** Split bar (feature 021): one member's tapped segment. */
 export const raidSegment = (name: string, segKg: number, sessions: number) => `${name} · ${kg(segKg)} · ${sessions} ${sessions === 1 ? "session" : "sessions"}`;
 export const raidOthers = "Others";
 export const raidDaysLeft = (n: number) => (n <= 1 ? "Last day" : `${n} days left`);
@@ -417,6 +416,36 @@ export const raidDates = (startsAt: string, endsAt: string, timeZone: string) =>
   `${raidDay(startsAt, timeZone)} – ${raidDay(new Date(Date.parse(endsAt) - 1).toISOString(), timeZone)}`;
 export const raidsClearedLabel = (n: number) => (n > 1 ? `${RAID_COPY.sticker} ×${n}` : RAID_COPY.sticker);
 export const raidStatusLabel = { draft: "Draft", scheduled: "Scheduled", live: "Live", won: "Cleared", ended: "Ended", cancelled: "Cancelled" } as const;
+
+// ---------------------------------------------------------------- squad on Workouts (feature 023)
+
+export const PULSE_COPY = {
+  shareDone: "Today's share done",
+  prompt: "Let your squad see when you're training?",
+  promptHint: "For 45 minutes after you tick a set or add an activity. You can change it in Settings.",
+  turnOn: "Turn on",
+  notNow: "Not now",
+  setting: "Show squad when I'm training",
+  settingHint: "Your squad sees \"training now\" for 45 minutes after you tick a set. Off: they only see that you trained today.",
+} as const;
+
+const tonnes = (n: number) => nf.format(Math.round(n / 100) / 10);
+export const trainedTodayLine = (trained: number, total: number) => (trained >= total ? "Whole squad trained today" : `${nf.format(trained)} of ${nf.format(total)} trained today`);
+/** Never includes the viewer (the caller leaves them out). */
+export function trainingNowLine(names: readonly string[]): string | null {
+  const [a, b] = names;
+  if (!a) return null;
+  if (names.length === 1) return `${a} is training now`;
+  if (names.length === 2) return `${a} and ${b} are training now`;
+  return `${a} +${names.length - 1} are training now`;
+}
+export const raidTonnesLine = (totalKg: number, targetKg: number) => `${tonnes(totalKg)} / ${tonnes(targetKg)} t`;
+export const raidTodayLine = (todayKg: number, targetKg: number, daysLeft: number) =>
+  `Today ${tonnes(todayKg)} / ${tonnes(targetKg)} t · ${daysLeft <= 1 ? "last day" : `${nf.format(daysLeft)} days left`}`;
+export const raidGainLabel = (n: number) => `+${kg(n)}`;
+export const stillToContributeLine = (n: number) => (n > 0 ? `${plural(n, "member")} still to contribute` : null);
+/** A contributor row: "1,500 kg · +500 kg today". */
+export const contributorLine = (totalKg: number, todayKg: number) => (todayKg > 0 ? `${kg(totalKg)} · +${kg(todayKg)} today` : kg(totalKg));
 
 // ---------------------------------------------------------------- reaction notifications (feature 022)
 

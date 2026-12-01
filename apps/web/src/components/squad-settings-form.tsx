@@ -4,12 +4,13 @@ import { useActionState, useState } from "react";
 import { SQUAD_MAX_TARGET, SQUAD_MIN_TARGET, type SquadSettings } from "@calci/shared";
 import { saveSquadSettings } from "@/server/actions/squad";
 import type { ActionState } from "@/server/actions/state";
+import { PULSE_COPY } from "@/lib/plain";
 import { FormMessage, buttonClass } from "./form-bits";
 import { Stepper } from "./stepper";
 
 const initialState: ActionState = {};
 
-/** Weekly target, leaderboard visibility, weight trend and nutrition sharing (features 010, 011, 017). */
+/** Weekly target, leaderboard visibility, weight trend, training now and nutrition sharing (features 010, 011, 017, 023). */
 export function SquadSettingsForm({ initial }: { initial: SquadSettings }) {
   const [state, action, pending] = useActionState(saveSquadSettings, initialState);
   const [target, setTarget] = useState(initial.weeklyTarget);
@@ -48,6 +49,14 @@ export function SquadSettingsForm({ initial }: { initial: SquadSettings }) {
         <span className="flex flex-col">
           <span className="text-sm font-medium text-ink">Share my weight trend with the squad</span>
           <span className="text-sm text-muted">Others see only how many kg you&apos;ve gained or lost over a period, never your actual weight.</span>
+        </span>
+      </label>
+
+      <label className="flex min-h-11 items-start gap-3">
+        <input type="checkbox" name="showTrainingNow" defaultChecked={initial.showTrainingNow} className="mt-1 size-5 shrink-0 accent-accent" />
+        <span className="flex flex-col">
+          <span className="text-sm font-medium text-ink">{PULSE_COPY.setting}</span>
+          <span className="text-sm text-muted">{PULSE_COPY.settingHint}</span>
         </span>
       </label>
 

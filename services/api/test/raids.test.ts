@@ -68,6 +68,19 @@ describe("raid counting (feature 021)", () => {
     expect(JSON.stringify(seen.split)).not.toContain("user-3");
     expect((await card(deps, "user-3")).body.card.split.segments.some((s: { isYou: boolean }) => s.isYou)).toBe(true);
   });
+
+  it("lists today's kg, today's share and an unnamed count of who is still to contribute (feature 023)", async () => {
+    const { deps, profiles } = await liveRaid();
+    await gymPut(deps, "2026-12-02", "gx-bench-press", { sets: sets(1, 100, 10, true) }, "user-2");
+    await gymPut(deps, "2026-12-03", "gx-bench-press", { sets: sets(1, 100, 5, true) }, "user-2");
+    const c = (await card(deps, "user-1")).body.card;
+    expect(c.split.segments.map((s: { userId: string; kg: number; todayKg: number }) => [s.userId, s.kg, s.todayKg])).toEqual([["user-2", 1500, 500]]);
+    // 3–7 Dec = 5 days left; (40,000 − 1,000) ÷ 5.
+    expect(c.today).toEqual({ kg: 500, targetKg: 7_800, done: false, daysLeft: 5 });
+    expect(c.stillToContribute).toBe(2);
+    profiles.items.set("user-3", { ...profiles.items.get("user-3")!, leaderboardVisible: false });
+    expect((await card(deps, "user-1")).body.card.stillToContribute).toBe(1); // hidden members are never counted
+  });
 });
 
 describe("raid win (feature 021)", () => {

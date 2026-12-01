@@ -1,4 +1,4 @@
-import { localDate } from "./day";
+import { daysBetween, localDate } from "./day";
 import type { MuscleGroup } from "./gym";
 
 /**
@@ -141,23 +141,58 @@ export function raidContribution(
   entries: readonly RaidEntry[],
   raid: Pick<Raid, "startsAt" | "endsAt" | "filter" | "lateJoiners">,
   ctx: { timezone: string; held: Readonly<Record<string, readonly number[]>>; memberCreatedAt: string },
-): { rawKg: number; setCount: number; sessions: number } {
-  if (!raid.lateJoiners && ms(ctx.memberCreatedAt) > ms(raid.startsAt)) return { rawKg: 0, setCount: 0, sessions: 0 };
+): { rawKg: number; setCount: number; sessions: number; dayKg: Record<string, number> } {
+  if (!raid.lateJoiners && ms(ctx.memberCreatedAt) > ms(raid.startsAt)) return { rawKg: 0, setCount: 0, sessions: 0, dayKg: {} };
   const { from, to } = raidDays(raid, ctx.timezone);
   let tenths = 0;
   let setCount = 0;
   const days = new Set<string>();
+  const dayTenths: Record<string, number> = {};
   for (const e of entries) {
     if (e.kind !== "gym" || e.exerciseKind === "cardio" || e.date < from || e.date > to || !inRaidFilter(raid.filter, e)) continue;
     const held = ctx.held[heldKey(e.date, e.workoutId)] ?? [];
     (e.sets ?? []).forEach((s, i) => {
       if (!s.completed || s.reps < 1 || held.includes(i)) return;
-      tenths += s.reps * Math.round(s.weightKg * 10);
+      const t = s.reps * Math.round(s.weightKg * 10);
+      tenths += t;
+      dayTenths[e.date] = (dayTenths[e.date] ?? 0) + t;
       setCount++;
       days.add(e.date);
     });
   }
-  return { rawKg: tenths / 10, setCount, sessions: days.size };
+  const dayKg = Object.fromEntries(Object.entries(dayTenths).map(([d, t]) => [d, t / 10]));
+  return { rawKg: tenths / 10, setCount, sessions: days.size, dayKg };
+}
+
+/**
+ * Feature 023 (research R5): the squad's counted kg on `today` (squad timezone) and before it. The cap applies from the
+ * end, so kg over a member's cap never counts today.
+ */
+export function raidToday(
+  contributions: readonly { rawKg: number; dayKg?: Readonly<Record<string, number>> }[],
+  raid: Pick<Raid, "targetKg" | "capPct">,
+  today: string,
+): { todayKg: number; beforeKg: number } {
+  let todayKg = 0;
+  let beforeKg = 0;
+  for (const c of contributions) {
+    const before = countedKg(Math.max(0, c.rawKg - (c.dayKg?.[today] ?? 0)), raid);
+    beforeKg += before;
+    todayKg += countedKg(c.rawKg, raid) - before;
+  }
+  return { todayKg: Math.round(todayKg * 10) / 10, beforeKg: Math.round(beforeKg * 10) / 10 };
+}
+
+/** Feature 023: today's share = what was left before today ÷ raid days left including today. */
+export function raidDayTarget(
+  raid: Pick<Raid, "startsAt" | "endsAt" | "targetKg">,
+  figures: { todayKg: number; beforeKg: number },
+  today: string,
+  timezone: string,
+): { daysLeft: number; targetKg: number; done: boolean } {
+  const daysLeft = Math.max(1, daysBetween(today, raidDays(raid, timezone).to) + 1);
+  const targetKg = Math.round((Math.max(0, raid.targetKg - figures.beforeKg) / daysLeft) * 10) / 10;
+  return { daysLeft, targetKg, done: figures.todayKg >= targetKg };
 }
 
 export const capKg = (r: Pick<Raid, "targetKg" | "capPct">) => (r.targetKg * r.capPct) / 100;

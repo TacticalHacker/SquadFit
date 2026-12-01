@@ -4,6 +4,7 @@ import {
   effectiveBodyWeight,
   findGymExercise,
   gymTotals,
+  stampDoneAt,
   type ApiErrorCode,
   type ExerciseKind,
   type GymEntryPut,
@@ -98,7 +99,9 @@ export async function saveGymEntry(
   let entry: GymEntryItem;
   if ("sets" in data) {
     const totals = gymTotals(data.sets);
-    entry = { ...common, sets: data.sets, volumeKg: totals.volumeKg, minutes: totals.minutes, calories: totals.calories };
+    // Feature 023: the server stamps when each set was first ticked ("training now"); edits keep the first time.
+    const sets = stampDoneAt(existingGym?.sets ?? [], data.sets, nowIso);
+    entry = { ...common, sets, volumeKg: totals.volumeKg, minutes: totals.minutes, calories: totals.calories };
   } else {
     // Treadmill with incline and speed: the ACSM equation at the member's body weight; otherwise minutes × rate.
     const detailed = target.treadmill && data.inclinePct !== undefined && data.speedKmh !== undefined;

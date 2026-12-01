@@ -19,6 +19,9 @@ export interface ProfileItem {
   /** Feature 011; absent = off / prompt not seen. */
   nutritionSharing?: NutritionSharing;
   nutritionPromptSeen?: boolean;
+  /** Feature 023: "Show squad when I'm training" (absent = off) and whether the one-time prompt was answered. */
+  showTrainingNow?: boolean;
+  trainingPromptAnswered?: boolean;
   /** Feature 012; absent = 8,000 / sharing on. */
   dailyStepGoal?: number;
   shareSteps?: boolean;
@@ -36,12 +39,13 @@ export function stepSettingsOf(p: Pick<ProfileItem, "dailyStepGoal" | "shareStep
 }
 
 /** A member's squad settings with defaults applied. */
-export function squadSettingsOf(p: Pick<ProfileItem, "weeklyTarget" | "leaderboardVisible" | "shareBodyWeight" | "nutritionSharing">): SquadSettings {
+export function squadSettingsOf(p: Pick<ProfileItem, "weeklyTarget" | "leaderboardVisible" | "shareBodyWeight" | "nutritionSharing" | "showTrainingNow">): SquadSettings {
   return {
     weeklyTarget: p.weeklyTarget ?? DEFAULT_SQUAD_SETTINGS.weeklyTarget,
     leaderboardVisible: p.leaderboardVisible ?? DEFAULT_SQUAD_SETTINGS.leaderboardVisible,
     shareBodyWeight: p.shareBodyWeight ?? DEFAULT_SQUAD_SETTINGS.shareBodyWeight,
     nutritionSharing: p.nutritionSharing ?? DEFAULT_SQUAD_SETTINGS.nutritionSharing,
+    showTrainingNow: p.showTrainingNow ?? DEFAULT_SQUAD_SETTINGS.showTrainingNow,
   };
 }
 
@@ -91,6 +95,8 @@ function fromItem(item: Record<string, unknown>): ProfileItem {
     ...(typeof item.shareBodyWeight === "boolean" ? { shareBodyWeight: item.shareBodyWeight } : {}),
     ...(item.nutritionSharing === "totals" || item.nutritionSharing === "meals" || item.nutritionSharing === "off" ? { nutritionSharing: item.nutritionSharing } : {}),
     ...(typeof item.nutritionPromptSeen === "boolean" ? { nutritionPromptSeen: item.nutritionPromptSeen } : {}),
+    ...(typeof item.showTrainingNow === "boolean" ? { showTrainingNow: item.showTrainingNow } : {}),
+    ...(typeof item.trainingPromptAnswered === "boolean" ? { trainingPromptAnswered: item.trainingPromptAnswered } : {}),
     ...(typeof item.dailyStepGoal === "number" ? { dailyStepGoal: item.dailyStepGoal } : {}),
     ...(typeof item.shareSteps === "boolean" ? { shareSteps: item.shareSteps } : {}),
     ...(typeof item.targetsConfirmedAt === "string" ? { targetsConfirmedAt: item.targetsConfirmedAt } : {}),
@@ -218,7 +224,9 @@ export class DynamoProfileRepo implements ProfileRepo {
           UpdateExpression:
             "SET weeklyTarget = :w, leaderboardVisible = :v, shareBodyWeight = :s, updatedAt = :now" +
             (settings.nutritionSharing ? ", nutritionSharing = :n" : "") +
-            (settings.nutritionSharing || settings.dismissPrompt ? ", nutritionPromptSeen = :t" : ""),
+            (settings.nutritionSharing || settings.dismissPrompt ? ", nutritionPromptSeen = :t" : "") +
+            (settings.showTrainingNow !== undefined ? ", showTrainingNow = :tn" : "") +
+            (settings.trainingPromptAnswered ? ", trainingPromptAnswered = :ta" : ""),
           ExpressionAttributeValues: {
             ":w": settings.weeklyTarget,
             ":v": settings.leaderboardVisible,
@@ -226,6 +234,8 @@ export class DynamoProfileRepo implements ProfileRepo {
             ":now": nowIso,
             ...(settings.nutritionSharing ? { ":n": settings.nutritionSharing } : {}),
             ...(settings.nutritionSharing || settings.dismissPrompt ? { ":t": true } : {}),
+            ...(settings.showTrainingNow !== undefined ? { ":tn": settings.showTrainingNow } : {}),
+            ...(settings.trainingPromptAnswered ? { ":ta": true } : {}),
           },
           ReturnValues: "ALL_NEW",
         }),

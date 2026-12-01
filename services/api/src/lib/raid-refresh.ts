@@ -22,7 +22,7 @@ export async function refreshRaids(
     const prev = await deps.raids.getContribution(raid.raidId, args.userId);
     const next = raidContribution(args.entries, raid, { timezone, held: args.held, memberCreatedAt: args.profile.createdAt });
     if (!prev && next.setCount === 0) continue;
-    if (prev && prev.rawKg === next.rawKg && prev.setCount === next.setCount && prev.sessions === next.sessions) {
+    if (prev && prev.rawKg === next.rawKg && prev.setCount === next.setCount && prev.sessions === next.sessions && sameDays(prev.dayKg, next.dayKg)) {
       // Nothing changed, but a won raid may still owe this contributor a sticker (best effort repair).
       if (raid.wonAt && next.setCount > 0) await awardSticker(raid, args.userId, deps, nowIso);
       continue;
@@ -34,6 +34,7 @@ export async function refreshRaids(
       rawKg: next.rawKg,
       setCount: next.setCount,
       sessions: next.sessions,
+      dayKg: next.dayKg,
       firstCountedAt: prev?.firstCountedAt ?? (next.setCount > 0 ? nowIso : null),
       lastCountedAt: grew ? nowIso : (prev?.lastCountedAt ?? null),
       statsVersion: args.statsVersion,
@@ -65,3 +66,10 @@ export async function settleRaid(raid: Raid, deps: Pick<Deps, "raids">, nowIso: 
 
 export const awardSticker = (raid: Raid, userId: string, deps: Pick<Deps, "raids">, nowIso: string) =>
   deps.raids.putSticker(userId, { raidId: raid.raidId, stickerId: raid.stickerId, awardedAt: nowIso });
+
+/** Feature 023: a contribution written before `dayKg` existed is rewritten once so today's kg is right. */
+function sameDays(a: Readonly<Record<string, number>> | undefined, b: Readonly<Record<string, number>>): boolean {
+  if (!a) return false;
+  const ka = Object.keys(a);
+  return ka.length === Object.keys(b).length && ka.every((d) => a[d] === b[d]);
+}

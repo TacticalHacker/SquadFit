@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isDumbbell, setSummary, weekCompare, weeksInARow } from "./plain";
+import { isDumbbell, raidTodayLine, raidTonnesLine, setSummary, stillToContributeLine, trainedTodayLine, trainingNowLine, weekCompare, weeksInARow } from "./plain";
 
 const s = (weightKg: number, reps: number, completed = true) => ({ weightKg, reps, completed });
 
@@ -25,5 +25,22 @@ describe("plain wording", () => {
     expect(isDumbbell("gx-incline-dumbbell-press", "Incline Dumbbell Press")).toBe(true);
     expect(isDumbbell("gx-hammer-curl", "Hammer Curl")).toBe(true);
     expect(isDumbbell("gx-bench-press", "Bench Press")).toBe(false);
+  });
+});
+
+describe("squad strip wording (feature 023)", () => {
+  it("reads naturally", () => {
+    expect(trainedTodayLine(3, 5)).toBe("3 of 5 trained today");
+    expect(trainedTodayLine(5, 5)).toBe("Whole squad trained today");
+    expect([[], ["Amit"], ["Amit", "Nikhil"], ["Amit", "Nikhil", "Ravi"]].map(trainingNowLine)).toEqual([
+      null,
+      "Amit is training now",
+      "Amit and Nikhil are training now",
+      "Amit +2 are training now",
+    ]);
+    expect(raidTonnesLine(6_500, 120_000)).toBe("6.5 / 120 t");
+    expect(raidTodayLine(6_500, 7_600, 15)).toBe("Today 6.5 / 7.6 t · 15 days left");
+    expect(stillToContributeLine(1)).toBe("1 member still to contribute");
+    expect(stillToContributeLine(0)).toBeNull();
   });
 });

@@ -80,6 +80,8 @@ export const RaidSegmentSchema = z.strictObject({
   kg: z.number(),
   sessions: z.number().int(),
   isYou: z.boolean(),
+  /** Feature 023: counted kg today (squad timezone); 0 when none or the raid is not live. */
+  todayKg: z.number().default(0),
 });
 export type RaidSegment = z.infer<typeof RaidSegmentSchema>;
 /** Hidden members' kg merged into one unnamed segment. */
@@ -104,6 +106,10 @@ export const RaidCardSchema = z.strictObject({
   you: z.strictObject({ kg: z.number(), rawKg: z.number(), pct: z.number().int(), capped: z.boolean(), sticker: z.boolean() }),
   /** The split bar; null when "Show contributors" is off (one plain bar). */
   split: RaidSplitSchema.nullable(),
+  /** Feature 023: visible members who can still contribute and have 0 counted kg; null when "Show contributors" is off. */
+  stillToContribute: z.number().int().nullable().default(null),
+  /** Feature 023: today's squad share (live raids only). */
+  today: z.strictObject({ kg: z.number(), targetKg: z.number(), done: z.boolean(), daysLeft: z.number().int() }).nullable().default(null),
 });
 export type RaidCard = z.infer<typeof RaidCardSchema>;
 

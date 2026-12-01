@@ -1,4 +1,4 @@
-import { addDays } from "./day";
+import { addDays, localDate } from "./day";
 import { GYM_LAST_KEEP } from "./gym";
 import { addToBests, comparePr, classifySet, e1rm, EMPTY_BESTS, isSuspicious, type PrBase, type PrBests, type PrHit, type PrType } from "./pr";
 import { isWeekEnded, weekStart } from "./week";
@@ -33,9 +33,11 @@ export interface SquadEntry {
   name: string;
   kind?: "gym";
   exerciseKind?: "strength" | "cardio";
-  sets?: readonly { reps: number; weightKg: number; completed: boolean }[];
+  sets?: readonly { reps: number; weightKg: number; completed: boolean; doneAt?: string }[];
   jumpConfirmedAt?: string;
   updatedAt?: string;
+  /** Feature 023: when the entry was first saved (cardio and activity "training now"). */
+  createdAt?: string;
 }
 
 export interface LiftSet {
@@ -105,6 +107,10 @@ export interface SquadStats {
   badges: Partial<Record<ClubId, string>>;
   /** Feature 019: set once stats carry `prBase` and Rep PRs. */
   prRules?: 1;
+  /** Feature 023: the latest workout day (any date). Absent on old stats. */
+  lastWorkoutDate?: string | null;
+  /** Feature 023: the latest qualifying save whose time falls on the entry's own local date. Never sent to others. */
+  lastDone?: { at: string; date: string } | null;
 }
 
 export type SquadEventKind = "pr" | "streak_week" | "first_workout" | "workout_day" | "protein_streak" | "step_streak" | "badge";
@@ -120,6 +126,8 @@ export interface BuildOptions {
   today: string;
   nowIso: string;
   trustedBefore?: string;
+  /** Feature 023: the member's timezone, to tell a save on the entry's own day from a backfill. */
+  timezone?: string;
 }
 
 // ---------------------------------------------------------------- lift math
@@ -261,6 +269,24 @@ function clubDates(steps: readonly (readonly { date: string; e1rm: number }[])[]
 // ---------------------------------------------------------------- stats rebuild
 
 /**
+ * Feature 023 (research R2): the latest ticked-set `doneAt`, or cardio/activity `createdAt`, that falls on the entry's
+ * own local date (a backfill for an earlier day never counts).
+ */
+export function latestQualifyingSave(entries: readonly SquadEntry[], timezone: string | undefined): { at: string; date: string } | null {
+  if (!timezone) return null;
+  let best: { at: string; date: string } | null = null;
+  const consider = (at: string | undefined, date: string) => {
+    if (!at || Number.isNaN(Date.parse(at)) || localDate(new Date(at), timezone) !== date) return;
+    if (!best || at > best.at) best = { at, date };
+  };
+  for (const e of entries) {
+    if (isGymStrength(e)) for (const s of e.sets ?? []) if (s.completed) consider(s.doneAt, e.date);
+    if (!isGymStrength(e)) consider(e.createdAt, e.date);
+  }
+  return best;
+}
+
+/**
  * Rebuild one member's stats and feed events from all of their entries (research R1).
  * `events` are every event derivable now, minus those already seeded at launch (FR-031).
  */
@@ -282,6 +308,8 @@ export function buildMemberStats(
     weeks[ws] = { days: count, target: stored && isWeekEnded(ws, today) ? stored.target : weeklyTarget };
   }
   const firstWorkoutDate = dayset.size ? [...dayset].sort()[0]! : null;
+  const lastWorkoutDate = dayset.size ? [...dayset].sort().at(-1)! : null;
+  const lastDone = latestQualifyingSave(entries, opts.timezone);
 
   // Months (feature 013): workout days per month of the entry date; lifts improved are added below.
   const months: Record<string, MonthRecord> = {};
@@ -361,6 +389,8 @@ export function buildMemberStats(
     ...(trustedBefore ? { trustedBefore } : {}),
     seededEventIds: prev?.seededEventIds ?? [],
     firstWorkoutDate,
+    lastWorkoutDate,
+    lastDone,
     weeks,
     months,
     lifts,
