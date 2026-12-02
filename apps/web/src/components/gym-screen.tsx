@@ -19,13 +19,14 @@ import {
   type MuscleRegion,
 } from "@calci/shared";
 import { browserStorage, listDraftExerciseIds, loadDraft, pruneDrafts, saveDraft, subscribeDrafts } from "@/lib/gym-draft";
-import { pickRepeatSession, recentChips } from "@/lib/gym-recent";
+import { pickRepeatSession } from "@/lib/gym-repeat";
 import { hasDayChanged } from "@/lib/rollover";
 import { CustomExerciseSheet } from "./custom-exercise-form";
 import { ExerciseList } from "./exercise-list";
 import { ExerciseSearch } from "./exercise-search";
 import { GymDrawer } from "./gym-drawer";
-import { chipClass, noticeWarnClass, secondaryButtonClass } from "./form-bits";
+import { BottomSheet, SheetClose } from "./bottom-sheet";
+import { buttonClass, chipClass, noticeWarnClass } from "./form-bits";
 import { MuscleHeatmap } from "./muscle-heatmap";
 import { MusclePills } from "./muscle-pills";
 import { ShareButton } from "./share-button";
@@ -70,7 +71,7 @@ const shortDay = (d: string) => {
 };
 
 /**
- * Gym tab (feature 006): mode tabs + today's stats, the muscle map, Repeat / Recent (today only), search + muscle tabs
+ * Gym tab (feature 006): mode tabs + today's stats (+ Repeat and Share icons), the muscle map, search + muscle tabs
  * + list, a drawer per exercise, own-exercise sheet.
  */
 export function GymScreen({
@@ -150,13 +151,13 @@ export function GymScreen({
   const mapOpen = mapChoice === "open";
 
   const isToday = date === today;
-  const recent = useMemo(() => (isToday ? recentChips(view.exercises, date) : []), [isToday, view.exercises, date]);
   const loggedToday = view.exercises.some((e) => e.entry !== null);
   const repeat = useMemo(
     () => (isToday && editable && !loggedToday ? pickRepeatSession(view.exercises, today) : null),
     [isToday, editable, loggedToday, view.exercises, today],
   );
   const repeatPending = repeat !== null && repeat.exercises.every((e) => drafts.has(e.exerciseId));
+  const [repeatOpen, setRepeatOpen] = useState(false);
 
   /** Pre-fills last session's sets as unticked drafts (browser only): nothing counts until a set is ticked and saved. */
   const onRepeat = () => {
@@ -223,6 +224,16 @@ export function GymScreen({
             {isToday ? "Today" : "This day"} <span className="font-semibold text-ink">{view.summary.totalMinutes}m</span> ·{" "}
             <span className="font-semibold text-ink">{view.summary.totalCalories}</span> kcal
           </p>
+          {repeat && !repeatPending ? (
+            <button
+              type="button"
+              aria-label="Repeat last session"
+              onClick={() => setRepeatOpen(true)}
+              className={`grid min-h-11 min-w-11 shrink-0 place-items-center rounded-md text-ink-2 transition-colors duration-150 hover:bg-press active:bg-press active:duration-0 ${trained ? "" : "-mr-3"}`}
+            >
+              <RotateCcw aria-hidden size={18} strokeWidth={1.75} />
+            </button>
+          ) : null}
           {trained ? <ShareButton key={date} date={date} iconOnly className="-mr-3" /> : null}
         </div>
 
@@ -271,37 +282,6 @@ export function GymScreen({
         <p role="status" className={noticeWarnClass}>
           This day can no longer be edited
         </p>
-      ) : null}
-
-      {(repeat && !repeatPending) || recent.length > 0 ? (
-        <div className="flex flex-col gap-2">
-      {repeat && !repeatPending ? (
-        <button type="button" onClick={onRepeat} className={`${secondaryButtonClass} justify-start border-0 bg-surface-1 text-sm hover:bg-press`}>
-          <RotateCcw aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
-          <span className="truncate">{repeatLabel(MUSCLE_GROUP_LABELS[repeat.group], shortDay(repeat.date), repeat.exercises.length)}</span>
-        </button>
-      ) : null}
-
-      {recent.length > 0 ? (
-        <section aria-label="Recent" className="flex flex-col gap-0.5">
-          <h2 className="eyebrow">Recent</h2>
-          <ul className="no-scrollbar fade-right -mx-4 flex gap-2 overflow-x-auto px-4">
-            {recent.map((c) => (
-              <li key={c.exerciseId} className="shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setOpenId(c.exerciseId)}
-                  className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface-1 px-3.5 text-sm text-ink transition-colors duration-150 hover:bg-press active:bg-press active:duration-0"
-                >
-                  <span className="max-w-40 truncate font-medium">{c.name}</span>
-                  {c.detail ? <span className="text-muted tabular-nums">· {c.detail}</span> : null}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-        </div>
       ) : null}
 
       <div className="sticky top-0 z-10 -mx-4 flex flex-col bg-paper px-4">
@@ -355,6 +335,49 @@ export function GymScreen({
       ) : null}
 
       <Toast message={toast} onDone={clearToast} />
+
+      {repeat ? (
+        <BottomSheet
+          open={repeatOpen}
+          onClose={() => setRepeatOpen(false)}
+          label="Repeat last session"
+          header={
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="min-w-0 truncate text-base font-semibold">
+                {repeatLabel(MUSCLE_GROUP_LABELS[repeat.group], shortDay(repeat.date), repeat.exercises.length)}
+              </h2>
+              <SheetClose />
+            </div>
+          }
+          footer={
+            <div className="flex flex-col gap-2">
+              <p className="text-xs text-muted">Sets are filled in but not ticked. Nothing counts until you tick a set.</p>
+              <button
+                type="button"
+                className={`${buttonClass} w-full`}
+                onClick={() => {
+                  onRepeat();
+                  setRepeatOpen(false);
+                }}
+              >
+                Add
+              </button>
+            </div>
+          }
+        >
+          <ul className="divide-y divide-hairline px-1">
+            {repeat.exercises.map((e) => (
+              <li key={e.exerciseId} className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                <span className="min-w-0 truncate font-medium">{e.name}</span>
+                <span className="shrink-0 text-muted tabular-nums">
+                  {e.last?.sets ? `${e.last.sets.length} ${e.last.sets.length === 1 ? "set" : "sets"}` : e.last ? `${e.last.minutes} min` : ""}
+                  {e.last?.top ? ` · ${e.last.top.weightKg}×${e.last.top.reps}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </BottomSheet>
+      ) : null}
 
       {sheet ? (
         <CustomExerciseSheet
