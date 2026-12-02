@@ -29,20 +29,29 @@ const lift = (date: string, sets: [number, number, boolean?][], id = "gx-bench-p
 /** `n` activity days starting on the Monday `ws`. */
 const days = (ws: string, n: number) => Array.from({ length: n }, (_, i) => activity(addDays(ws, i)));
 
-describe("weekly streak", () => {
-  it("counts consecutive hit weeks and keeps an unfinished week from breaking it", () => {
-    const { stats } = build([...days("2026-10-26", 3), ...days("2026-11-02", 3), ...days("2026-11-09", 3), ...days("2026-11-16", 1)]);
-    expect(streakFigures(stats.weeks, TODAY, 3)).toEqual({ current: 3, best: 3, weekDays: 1, target: 3 });
+describe("streak in workout days", () => {
+  // Spec examples, target 4: weeks 2026-11-02 and 2026-11-09 ended, 2026-11-16 in progress (today = Wednesday).
+  const streakOf = (w1: number, w2: number, w3: number, target = 4) =>
+    streakFigures(build([...days("2026-11-02", w1), ...days("2026-11-09", w2), ...days("2026-11-16", w3)], null, { weeklyTarget: target }).stats.weeks, TODAY, target);
+
+  it("counts every workout day of the unbroken run plus this week so far", () => {
+    expect(streakOf(4, 4, 1)).toMatchObject({ currentDays: 9, bestDays: 9, weekDays: 1, target: 4 });
+    expect(streakOf(5, 4, 0).currentDays).toBe(9);
   });
 
-  it("adds the current week once it is hit", () => {
-    const { stats } = build([...days("2026-11-09", 3), ...days("2026-11-16", 3)]);
-    expect(streakFigures(stats.weeks, TODAY, 3).current).toBe(2);
+  it("a week ending below target resets it; this week starts again", () => {
+    expect(streakOf(4, 3, 2)).toMatchObject({ currentDays: 2, bestDays: 7 });
   });
 
-  it("a missed ended week resets the current streak but keeps the best", () => {
-    const { stats } = build([...days("2026-10-12", 3), ...days("2026-10-19", 3), ...days("2026-10-26", 3), ...days("2026-11-09", 3)]);
-    expect(streakFigures(stats.weeks, TODAY, 3)).toMatchObject({ current: 1, best: 3 });
+  it("reports where a broken streak ended until the member logs again", () => {
+    expect(streakOf(4, 3, 0)).toMatchObject({ currentDays: 0, endedAtDays: 7 });
+    expect(streakOf(4, 0, 0)).toMatchObject({ currentDays: 0, endedAtDays: 4 });
+    expect(streakOf(4, 3, 1).endedAtDays).toBeUndefined();
+  });
+
+  it("is at risk when the days left, today included, are no more than the days still needed", () => {
+    expect(streakOf(4, 4, 0).atRisk).toBe(false); // Wednesday: 5 days left, 4 needed
+    expect(streakFigures(build([...days("2026-11-09", 4), activity("2026-11-16")], null, { weeklyTarget: 4 }).stats.weeks, "2026-11-20", 4).atRisk).toBe(true); // Friday: 3 left, 3 needed
   });
 
   it("counts several entries on one day once", () => {
@@ -60,7 +69,7 @@ describe("weekly streak", () => {
     const first = build(days("2026-11-09", 3)).stats;
     const { stats } = build(days("2026-11-09", 3), first, { weeklyTarget: 4 });
     expect(stats.weeks["2026-11-09"]).toEqual({ days: 3, target: 3 });
-    expect(streakFigures(stats.weeks, TODAY, 4).current).toBe(1);
+    expect(streakFigures(stats.weeks, TODAY, 4).currentDays).toBe(3);
   });
 });
 

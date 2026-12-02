@@ -1,12 +1,11 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { inputClass } from "./form-bits";
 
-/** Compact search across every group (FR-004). 16 px text so iOS never zooms. */
+/** Slim 36 px search across every group (FR-004), inside a 44 px tap row. 16 px text so iOS never zooms. */
 export function ExerciseSearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <div className="relative">
+    <div className="relative py-1">
       <Search
         aria-hidden="true"
         size={18}
@@ -21,7 +20,7 @@ export function ExerciseSearch({ value, onChange }: { value: string; onChange: (
         aria-label="Search exercises"
         enterKeyHint="search"
         autoComplete="off"
-        className={`${inputClass} pr-12 pl-10 [&::-webkit-search-cancel-button]:hidden`}
+        className="h-9 w-full rounded-md bg-surface-1 pr-11 pl-10 text-base text-ink transition-colors duration-150 placeholder:text-faint [&::-webkit-search-cancel-button]:hidden"
       />
       {value ? (
         <button

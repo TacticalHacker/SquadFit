@@ -6,7 +6,6 @@ import type { CoachStatus, OverallNote, PulseMetrics } from "@calci/shared";
 import { setCoachAction } from "@/server/actions/coach";
 import { ChevronDown, NotebookPen } from "lucide-react";
 import { BottomSheet, SheetClose } from "./bottom-sheet";
-import { cardClass } from "./form-bits";
 
 /** Accent per status; the `label` is also read out, so colour is never the only signal (research R10). */
 const STATUS: Record<CoachStatus, { label: string; dot: string }> = {
@@ -50,7 +49,7 @@ export function PulseBar({
         onClick={toggle}
         aria-expanded={open !== null}
         aria-controls={panelId}
-        className={`flex h-14 w-full min-w-0 items-center gap-3 px-4 text-left transition-colors duration-150 hover:bg-surface-2 ${cardClass}`}
+        className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] min-w-0 items-center gap-2.5 rounded-md px-2 text-left transition-colors duration-150 hover:bg-press active:bg-press active:duration-0"
       >
         <NotebookPen aria-hidden="true" size={18} strokeWidth={1.75} className="shrink-0 text-accent" />
         <span className="sr-only">AI coach, {s.label}:</span>
@@ -70,7 +69,7 @@ export function PulseBar({
         aria-hidden={open !== "inline"}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className={`mt-2 p-4 ${cardClass}`}>{body}</div>
+          <div className="mt-1 rounded-lg bg-surface-1 p-4 shadow-soft">{body}</div>
         </div>
       </div>
 

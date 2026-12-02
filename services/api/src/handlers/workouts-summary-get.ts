@@ -4,7 +4,7 @@ import { getCaller } from "../lib/auth";
 import { loadDayContext, resolveReadDate } from "../lib/day-context";
 import { getDeps, type Deps } from "../lib/deps";
 import { apiError, ok } from "../lib/http";
-import { weeklyStreakOf } from "../lib/squad-view";
+import { streakOf } from "../lib/squad-view";
 
 const MAX_DAYS = 62;
 
@@ -38,7 +38,7 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
   const body: SummaryRangeResponse = {
     days: dateRange(from.date, to.date).map((date) => ({ date, ...summarize(byDate.get(date) ?? []) })),
     // Feature 010: the weekly streak replaces the daily one on the Workouts screens (FR-032).
-    weeklyStreak: profile ? weeklyStreakOf(profile, stats, c.ctx.today) : null,
+    streak: profile ? streakOf(profile, stats, c.ctx.today) : null,
   };
   return ok(body);
 }

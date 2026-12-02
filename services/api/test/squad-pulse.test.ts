@@ -44,7 +44,7 @@ describe("GET /squad/pulse (feature 023)", () => {
     expect((await pulse(deps, "user-2")).body.you.askTrainingNow).toBe(true);
     await optIn(deps, "user-2", { showTrainingNow: true, trainingPromptAnswered: true });
     expect(await now("user-2")).toBe(true);
-    expect((await pulse(deps, "user-2")).body.you).toEqual({ askTrainingNow: false, showTrainingNow: true });
+    expect((await pulse(deps, "user-2")).body.you).toMatchObject({ askTrainingNow: false, showTrainingNow: true, streak: { atRisk: false } });
 
     setNow("2026-12-01T04:40:00.000Z");
     await gymPut(deps, "2026-12-01", "gx-bench-press", { sets: [...sets(1, 65, 10, true), ...sets(1, 60, 10, true)] }, "user-2"); // edit only

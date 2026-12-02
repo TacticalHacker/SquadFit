@@ -86,7 +86,7 @@ export function MuscleFigure({
   const filler = side === "front" ? FRONT_FILLER : BACK_FILLER;
   return (
     <figure className="flex flex-col items-center gap-1">
-      <svg viewBox="16 4 68 196" className="h-48 w-auto overflow-visible" role="group" aria-label={side === "front" ? "Front" : "Back"}>
+      <svg viewBox="16 4 68 196" className="h-32 w-auto overflow-visible" role="group" aria-label={side === "front" ? "Front" : "Back"}>
         <g aria-hidden className="fill-heat-0 stroke-line" strokeWidth={0.75} strokeLinejoin="round">
           <path d={head} />
           <path d={toPath(filler)} />

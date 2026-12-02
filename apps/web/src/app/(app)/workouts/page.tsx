@@ -35,7 +35,7 @@ async function WorkoutsContent({ searchParams }: { searchParams: PageProps<"/wor
     // Feature 023: the squad strip, today only. Decoration too: a failure hides it.
     view.date === view.today ? apiFetch("/squad/pulse", { schema: SquadPulseSchema }).catch(() => null) : null,
   ]);
-  const streak = strip.weeklyStreak;
+  const streak = strip.streak;
 
   return (
     <div className="flex flex-col gap-6">

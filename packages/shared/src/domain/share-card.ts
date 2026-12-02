@@ -37,7 +37,7 @@ export interface ShareFigures {
   rows: ShareRow[];
   moreCount: number;
   prs: SharePr[];
-  streak: { weeks: number; weekDays: number; target: number };
+  streak: { days: number; weekDays: number; target: number };
   steps: number | null;
 }
 
@@ -105,7 +105,7 @@ export function buildShareSummary(args: {
     rows: rows.slice(0, SHARE_MAX_ROWS),
     moreCount: Math.max(0, rows.length - SHARE_MAX_ROWS),
     prs,
-    streak: { weeks: streak.current, weekDays: streak.weekDays, target: streak.target },
+    streak: { days: streak.currentDays, weekDays: streak.weekDays, target: streak.target },
     steps: args.steps,
   };
 }

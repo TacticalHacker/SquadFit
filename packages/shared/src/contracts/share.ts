@@ -42,7 +42,7 @@ const workoutFields = {
 export const ShareSummarySchema = z.strictObject({
   date: DateSchema,
   ...workoutFields,
-  streak: z.strictObject({ weeks: z.number().int(), weekDays: z.number().int(), target: z.number().int() }),
+  streak: z.strictObject({ days: z.number().int(), weekDays: z.number().int(), target: z.number().int() }),
   steps: z.number().int().nullable(),
   post: SharePostStateSchema,
 });

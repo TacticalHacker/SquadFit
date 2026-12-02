@@ -403,32 +403,72 @@ export function buildMemberStats(
 
 // ---------------------------------------------------------------- read-time figures
 
+/**
+ * The streak in workout days (feature 024). A run of weeks that each met their target keeps the streak alive; the number
+ * shown is every workout day in that run (days beyond the target count too) plus this week's days so far.
+ */
 export interface StreakFigures {
-  current: number;
-  best: number;
+  currentDays: number;
+  bestDays: number;
   weekDays: number;
   target: number;
+  /** The days left this week, today included, are no more than the workout days still needed. */
+  atRisk: boolean;
+  /** Last week ended below target and nothing is logged this week yet: the streak it ended at. */
+  endedAtDays?: number;
 }
 
-/** FR-009/FR-010. The current week counts only once hit; an unfinished week never breaks the streak. */
-export function streakFigures(weeks: Record<string, WeekRecord>, today: string, weeklyTarget: number): StreakFigures {
+/**
+ * Walks the stored weeks. Ended weeks are judged by the target they were stored with (the one in place when they ended);
+ * the current week by `weeklyTarget` and never breaks the streak before Sunday ends. `bestDate` is when the best was
+ * first shown: the end of that week (capped at today).
+ */
+function walkStreak(weeks: Record<string, WeekRecord>, today: string, weeklyTarget: number): StreakFigures & { bestDate: string | null } {
   const current = weekStart(today);
-  const hit = (ws: string) => {
-    const rec = weeks[ws];
-    return rec !== undefined && rec.days >= (ws === current ? weeklyTarget : rec.target);
-  };
-  let best = 0;
+  const lastWeek = addDays(current, -7);
   let run = 0;
-  let last: string | null = null;
-  for (const ws of Object.keys(weeks).sort()) {
-    if (!hit(ws)) continue;
-    run = last !== null && addDays(last, 7) === ws ? run + 1 : 1;
-    last = ws;
-    best = Math.max(best, run);
+  let best = 0;
+  let bestDate: string | null = null;
+  let endedAt = 0;
+  let prev: string | null = null;
+  for (const ws of Object.keys(weeks).filter((w) => w < current).sort()) {
+    if (prev !== null && addDays(prev, 7) !== ws) run = 0; // a week with no workout days in between ended below target
+    const rec = weeks[ws]!;
+    const shown = run + rec.days;
+    if (shown > best) [best, bestDate] = [shown, addDays(ws, 6)];
+    run = rec.days >= rec.target ? shown : 0;
+    if (ws === lastWeek && run === 0) endedAt = shown;
+    prev = ws;
   }
-  let streak = 0;
-  for (let ws = hit(current) ? current : addDays(current, -7); hit(ws); ws = addDays(ws, -7)) streak++;
-  return { current: streak, best, weekDays: weeks[current]?.days ?? 0, target: weeklyTarget };
+  if (prev !== lastWeek) {
+    if (prev === addDays(lastWeek, -7)) endedAt = run; // last week had no workout days
+    run = 0;
+  }
+  const weekDays = weeks[current]?.days ?? 0;
+  const currentDays = run + weekDays;
+  if (currentDays > best) [best, bestDate] = [currentDays, today];
+  const daysLeft = 7 - Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${current}T00:00:00Z`)) / 86_400_000);
+  const needed = Math.max(0, weeklyTarget - weekDays);
+  return {
+    currentDays,
+    bestDays: best,
+    weekDays,
+    target: weeklyTarget,
+    atRisk: currentDays > 0 && needed > 0 && daysLeft <= needed,
+    ...(endedAt > 0 && weekDays === 0 ? { endedAtDays: endedAt } : {}),
+    bestDate,
+  };
+}
+
+export function streakFigures(weeks: Record<string, WeekRecord>, today: string, weeklyTarget: number): StreakFigures {
+  const { bestDate: _, ...figures } = walkStreak(weeks, today, weeklyTarget);
+  return figures;
+}
+
+/** Hall of Fame: the best streak in days and the day it was first reached; null without one. */
+export function longestStreak(weeks: Record<string, WeekRecord>, today: string, weeklyTarget: number): { days: number; date: string } | null {
+  const { bestDays, bestDate } = walkStreak(weeks, today, weeklyTarget);
+  return bestDays > 0 && bestDate ? { days: bestDays, date: bestDate < today ? bestDate : today } : null;
 }
 
 /**

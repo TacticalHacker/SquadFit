@@ -1,11 +1,11 @@
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyHandlerV2WithJWTAuthorizer } from "aws-lambda";
-import { SQUAD_ID, SquadPulseSchema, memberPulse, orderPulse, raidSplit, raidStatus, raidTotal, type SquadPulse } from "@calci/shared";
+import { SQUAD_ID, SquadPulseSchema, localDate, memberPulse, orderPulse, raidSplit, raidPace, raidStatus, raidTotal, type SquadPulse } from "@calci/shared";
 import { getCaller } from "../lib/auth";
 import { getDeps, type Deps } from "../lib/deps";
 import { apiError, ok } from "../lib/http";
 import { listSquadRaids } from "../lib/raid-admin";
 import { memberTodayKg, raidTodayFigures } from "../lib/raid-view";
-import { visibleTo } from "../lib/squad-view";
+import { streakOf, visibleTo } from "../lib/squad-view";
 import { avatarUrl } from "../lib/views";
 
 /**
@@ -61,6 +61,7 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
       targetTodayKg: t.targetKg,
       todayDone: t.done,
       daysLeft: t.daysLeft,
+      pace: raidPace(live, now),
       split,
     };
   }
@@ -79,6 +80,7 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
     you: {
       askTrainingNow: mine.trainedToday && me.showTrainingNow !== true && me.trainingPromptAnswered !== true,
       showTrainingNow: me.showTrainingNow === true,
+      streak: streakOf(me, stats.get(me.userId) ?? null, localDate(now, me.timezone)),
     },
     raid,
   };

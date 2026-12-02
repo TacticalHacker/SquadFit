@@ -8,17 +8,20 @@ import { useState } from "react";
 const ShareSheet = dynamic(() => import("./share-sheet").then((m) => m.ShareSheet), { ssr: false });
 
 /** Feature 016: opens the share sheet for one of the member's own workout days. */
-export function ShareButton({ date, className }: { date: string; className?: string }) {
+export function ShareButton({ date, className, iconOnly = false }: { date: string; className?: string; iconOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-accent hover:bg-surface-2 active:bg-line active:duration-0 ${className ?? ""}`}
+        {...(iconOnly ? { "aria-label": "Share" } : {})}
+        className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-md text-sm font-medium transition-colors duration-150 active:duration-0 ${
+          iconOnly ? "min-w-11 text-ink-2 hover:bg-press active:bg-press" : "px-3 text-accent hover:bg-surface-2 active:bg-line"
+        } ${className ?? ""}`}
       >
         <Share aria-hidden size={18} strokeWidth={1.75} />
-        Share
+        {iconOnly ? null : "Share"}
       </button>
       {open ? <ShareSheet date={date} onClose={() => setOpen(false)} /> : null}
     </>

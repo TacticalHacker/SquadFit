@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { RaidSplitSchema } from "./raids";
+import { StreakSchema } from "./squad";
 
 /**
  * GET /squad/pulse (feature 023): the Workouts squad strip. Members come in strip order; save times are used for that
@@ -24,13 +25,15 @@ export const PulseRaidSchema = z.strictObject({
   targetTodayKg: z.number(),
   todayDone: z.boolean(),
   daysLeft: z.number().int(),
+  /** Share of the raid's time passed (0–1): the pace tick. Default covers an API deployed before it. */
+  pace: z.number().nullable().default(null),
   split: RaidSplitSchema.nullable(),
 });
 export type PulseRaid = z.infer<typeof PulseRaidSchema>;
 
 export const SquadPulseSchema = z.strictObject({
   members: z.array(PulseMemberSchema),
-  you: z.strictObject({ askTrainingNow: z.boolean(), showTrainingNow: z.boolean() }),
+  you: z.strictObject({ askTrainingNow: z.boolean(), showTrainingNow: z.boolean(), streak: StreakSchema.optional() }),
   raid: PulseRaidSchema.nullable(),
 });
 export type SquadPulse = z.infer<typeof SquadPulseSchema>;

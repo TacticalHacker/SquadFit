@@ -47,7 +47,7 @@ describe("get_full_context", () => {
     expect(out.timezone).toBe("Asia/Kolkata");
     expect(out.profile).toEqual({ bodyWeightKg: 75, bodyWeightIsDefault: true, calorieTarget: 2200, proteinTarget: null });
     expect(out.editableFrom).toBe("2026-11-09");
-    expect(out.streak).toEqual({ current: 1, best: 1, weekDays: 3, target: 3 });
+    expect(out.streak).toEqual({ currentDays: 3, bestDays: 3, weekDays: 3, target: 3, atRisk: false });
     expect(out.leaderboard).toBeNull();
     expect(out.leaderboardNote).toMatch(/not available/);
     expect(out.days.map((d: { date: string }) => d.date)).toEqual([

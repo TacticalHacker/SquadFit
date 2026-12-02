@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Settings, Trophy } from "lucide-react";
 import type { MemberProfile as Profile } from "@calci/shared";
-import { INFO, bestWeeks, estMax, heaviestLift, kg, raidsClearedLabel, weekCompare, weeksInARow, workoutsThisWeek } from "@/lib/plain";
+import { INFO, estMax, heaviestLift, kg, raidsClearedLabel, streakDaysValue, weekCompare, workoutsThisWeek } from "@/lib/plain";
 import { Avatar } from "./avatar";
 import { ClubBadge } from "./club-badge";
 import { InfoTip } from "./info-tip";
@@ -34,8 +34,8 @@ export function MemberProfileView({ profile }: { profile: Profile }) {
         </div>
         <dl className="grid grid-cols-2 gap-4">
           <Stat label="This week" value={workoutsThisWeek(profile.week.days, profile.week.target)} />
-          {profile.streak.current > 0 ? <Stat label="Streak" value={weeksInARow(profile.streak.current)} /> : null}
-          {profile.streak.best > 0 ? <Stat label="Longest streak" value={bestWeeks(profile.streak.best).replace("Best: ", "")} /> : null}
+          {profile.streak.currentDays > 0 ? <Stat label="Streak" value={streakDaysValue(profile.streak.currentDays)} /> : null}
+          {profile.streak.bestDays > 0 ? <Stat label="Longest streak" value={streakDaysValue(profile.streak.bestDays)} /> : null}
         </dl>
         {profile.weightLifted.thisWeek > 0 || profile.weightLifted.lastWeek > 0 ? (
           <div className="flex flex-col">

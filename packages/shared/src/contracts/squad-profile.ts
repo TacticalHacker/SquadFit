@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { DateSchema } from "../domain/day";
 import { MealSchema } from "../domain/nutrition";
-import { SquadMemberSchema } from "./squad";
+import { SquadMemberSchema, StreakSchema } from "./squad";
 import { ClubSchema, ReactionsSchema } from "./squad-boards";
 import { StepsDaySchema } from "./activity";
 
@@ -89,7 +89,7 @@ export const NutritionLevelSchema = z.enum(["off", "totals", "meals"]);
 export const MemberProfileSchema = z.strictObject({
   member: SquadMemberSchema,
   memberSince: DateSchema,
-  streak: z.strictObject({ current: z.number().int(), best: z.number().int() }),
+  streak: StreakSchema,
   weeklyTarget: z.number().int(),
   week: z.strictObject({ days: z.number().int(), target: z.number().int() }),
   prs: z.array(z.strictObject({ exerciseId: z.string(), exerciseName: z.string(), best: LiftSetSchema.nullable(), bestE1rm: LiftSetSchema.nullable() })),

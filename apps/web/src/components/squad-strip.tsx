@@ -57,7 +57,7 @@ export function SquadStrip({ initial }: { initial: SquadPulse }) {
   if (!showMembers && !pulse.raid && !pulse.you.askTrainingNow) return null;
 
   return (
-    <section aria-label="Your squad today" className="flex flex-col gap-3 border-y border-line py-3">
+    <section aria-label="Your squad today" className="flex flex-col gap-2">
       {showMembers ? <Members members={pulse.members} /> : null}
       {pulse.you.askTrainingNow ? <TrainingPrompt onAnswered={() => loadSquadPulse().then((p) => p && setPulse(p))} /> : null}
       {pulse.raid ? <RaidPace raid={pulse.raid} gainKg={gain?.kg ?? null} /> : null}
@@ -73,19 +73,24 @@ function Members({ members }: { members: readonly PulseMember[] }) {
   const nowLine = trainingNowLine(now.map((m) => m.displayName));
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-3">
-        <ul aria-label="Squad members" className="flex items-center -space-x-1">
+        <ul aria-label="Squad members" className="flex items-center -space-x-2">
           {shown.map((m) => (
             <li key={m.userId}>
-              <Link href={todayHref(m.userId)} aria-label={memberLabel(m)} className="relative block rounded-full p-0.5">
-                <span
-                  aria-hidden
-                  className={`absolute inset-0 rounded-full border-2 transition-colors duration-500 ${
-                    m.trainingNow ? "training-ring border-accent" : m.trainedToday ? "border-accent" : "border-line"
-                  }`}
-                />
-                <span className={m.trainedToday ? "" : "opacity-60"}>
+              <Link
+                href={todayHref(m.userId)}
+                aria-label={memberLabel(m)}
+                className="relative grid min-h-11 min-w-11 place-items-center rounded-full"
+              >
+                {/* Trained: a full-strength turmeric ring. Not yet: no ring, faded and grey. */}
+                {m.trainedToday || m.trainingNow ? (
+                  <span
+                    aria-hidden
+                    className={`absolute inset-[3px] rounded-full border-[2.5px] border-accent-fill ${m.trainingNow ? "training-ring" : ""}`}
+                  />
+                ) : null}
+                <span className={m.trainedToday || m.trainingNow ? "" : "opacity-45 grayscale"}>
                   <Avatar displayName={m.displayName} avatarUrl={m.avatarUrl} size={AVATAR} />
                 </span>
               </Link>
@@ -96,19 +101,19 @@ function Members({ members }: { members: readonly PulseMember[] }) {
               <Link
                 href="/squad/today"
                 aria-label={`${more} more`}
-                className="ml-1.5 flex h-9 min-w-9 items-center justify-center rounded-full border border-line bg-surface-2 px-1.5 text-xs font-medium text-ink-2"
+                className="ml-3 flex min-h-11 min-w-11 items-center justify-center rounded-full text-xs font-medium text-ink-2"
               >
                 +{more}
               </Link>
             </li>
           ) : null}
         </ul>
-        <Link href="/squad" className={`${linkClass} inline-flex min-h-11 shrink-0 items-center text-sm tabular-nums`}>
+        <Link href="/squad" className="inline-flex min-h-11 shrink-0 items-center text-xs text-muted tabular-nums hover:text-ink">
           {trainedTodayLine(trained, members.length)}
         </Link>
       </div>
       {nowLine ? (
-        <Link href={todayHref(now[0]!.userId)} className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-medium text-ink">
+        <Link href={todayHref(now[0]!.userId)} className="inline-flex min-h-8 items-center gap-2 self-start text-xs font-medium text-ink">
           <span aria-hidden className="training-ring size-2 rounded-full bg-accent-fill" />
           {nowLine}
         </Link>
@@ -130,7 +135,7 @@ function TrainingPrompt({ onAnswered }: { onAnswered: () => void }) {
       onAnswered();
     });
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface-2 p-3">
+    <div className="flex flex-col gap-2 rounded-lg bg-surface-1 p-3">
       <p className="text-sm font-medium text-ink">{PULSE_COPY.prompt}</p>
       <p className="text-sm text-muted">{PULSE_COPY.promptHint}</p>
       {error ? <p className="text-sm text-danger">{error}</p> : null}
@@ -149,7 +154,7 @@ function TrainingPrompt({ onAnswered }: { onAnswered: () => void }) {
 function RaidPace({ raid, gainKg }: { raid: PulseRaid; gainKg: number | null }) {
   const pct = raid.targetKg > 0 ? Math.floor((raid.totalKg / raid.targetKg) * 100) : 0;
   return (
-    <Link href="/squad#raid" aria-label={`${raid.name}: ${raidTonnesLine(raid.totalKg, raid.targetKg)}`} className="flex flex-col gap-1.5 rounded-md active:bg-surface-2">
+    <Link href="/squad#raid" aria-label={`${raid.name}: ${raidTonnesLine(raid.totalKg, raid.targetKg)}`} className="flex flex-col gap-1 rounded-md active:bg-press">
       <div className="flex items-baseline justify-between gap-3">
         <span className="truncate text-sm font-medium text-ink">{raid.name}</span>
         <span className="flex shrink-0 items-baseline gap-2 text-sm tabular-nums text-ink-2">
@@ -162,13 +167,16 @@ function RaidPace({ raid, gainKg }: { raid: PulseRaid; gainKg: number | null }) 
         </span>
       </div>
       {raid.split ? (
-        <RaidSplitBar split={raid.split} totalKg={raid.totalKg} targetKg={raid.targetKg} pct={pct} pace={null} compact />
+        <RaidSplitBar split={raid.split} totalKg={raid.totalKg} targetKg={raid.targetKg} pct={pct} pace={raid.pace} compact />
       ) : (
-        <div role="progressbar" aria-label="Squad progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} className="h-2 overflow-hidden rounded-md bg-surface-2">
+        <div role="progressbar" aria-label="Squad progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} className="relative h-1.5 overflow-hidden rounded-md bg-surface-2">
           <div className="h-full bg-accent-fill transition-[width] duration-500" style={{ width: `${Math.min(100, pct)}%` }} />
+          {raid.pace !== null ? (
+            <div aria-hidden className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: `calc(${raid.pace * 100}% - 1px)` }} title="Where the squad should be by now" />
+          ) : null}
         </div>
       )}
-      <p className={`text-sm tabular-nums ${raid.todayDone ? "font-medium text-accent" : "text-ink-2"}`}>
+      <p className={`text-xs tabular-nums ${raid.todayDone ? "font-medium text-accent" : "text-muted"}`}>
         {raid.todayDone ? PULSE_COPY.shareDone : raidTodayLine(raid.todayKg, raid.targetTodayKg, raid.daysLeft)}
       </p>
     </Link>

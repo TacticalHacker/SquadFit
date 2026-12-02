@@ -71,7 +71,7 @@ describe("buildShareSummary", () => {
 
   it("gives the streak at that date and passes steps through", () => {
     const s = build([activity("Run", 20)], null, 8412);
-    expect(s.streak).toEqual({ weeks: 0, weekDays: 0, target: 3 });
+    expect(s.streak).toEqual({ days: 0, weekDays: 0, target: 3 });
     expect(s.steps).toBe(8412);
   });
 });

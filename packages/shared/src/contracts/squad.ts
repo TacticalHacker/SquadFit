@@ -39,13 +39,16 @@ export const SquadSettingsInputSchema = SquadSettingsSchema.extend({
 });
 export type SquadSettingsInput = z.infer<typeof SquadSettingsInputSchema>;
 
-export const WeeklyStreakSchema = z.strictObject({
-  current: z.number().int(),
-  best: z.number().int(),
+/** Feature 024: the streak in workout days (see `streakFigures`). */
+export const StreakSchema = z.strictObject({
+  currentDays: z.number().int(),
+  bestDays: z.number().int(),
   weekDays: z.number().int(),
   target: z.number().int(),
+  atRisk: z.boolean(),
+  endedAtDays: z.number().int().positive().optional(),
 });
-export type WeeklyStreak = z.infer<typeof WeeklyStreakSchema>;
+export type Streak = z.infer<typeof StreakSchema>;
 
 export const SquadFeedItemSchema = z.strictObject({
   id: z.string(),

@@ -131,8 +131,8 @@ export const GymSaveResultSchema = z.object({
   summary: SummarySchema,
   /** Feature 019: PR records of this exercise on this date after the save (the toast). */
   prs: z.number().int().nonnegative().default(0),
-  /** Feature 019: current weekly streak (0 = hidden in the toast). */
-  streakWeeks: z.number().int().nonnegative().default(0),
+  /** Feature 024: current streak in workout days (0 = hidden in the toast). */
+  streakDays: z.number().int().nonnegative().default(0),
   /** Feature 021: counted kg this save added to the raid still counting (0 = no raid part in the toast). */
   raidKg: z.number().nonnegative().default(0),
 });

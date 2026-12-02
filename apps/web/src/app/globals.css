@@ -14,9 +14,14 @@
  */
 :root {
   /* paper & ink */
-  --bg: #faf8f3; /* page background: warm paper */
+  --bg: #faf7f2; /* page background (canvas): warm paper */
   --surface: #ffffff; /* cards, inputs */
   --surface-2: #f1ede4; /* subtle fills: table header, stepper buttons, hover rows */
+  /* Workouts refresh: raised = a little darker and warmer than the page, never lighter */
+  --surface-1: #f3eee5; /* active toggle pill, slim inputs, selected day */
+  --press: #ece5d9; /* hover / pressed on borderless rows */
+  --hairline: rgba(26, 24, 19, 0.08); /* only between exercise rows */
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 6%); /* popovers, expanded coach card */
   --border: #e6e0d4; /* 1px hairlines */
   --border-strong: #d2cab9; /* input borders, dividers that need more weight */
   --text: #1a1813; /* main ink (text-primary) */
@@ -25,11 +30,11 @@
   --faint: #9e9582; /* placeholders, disabled text only (fails AA for body text) */
 
   /* accent: turmeric. --accent is the text-safe shade, --accent-fill the solid CTA */
-  --accent: #8a5a00; /* ~5.8:1 on paper */
+  --accent: #8a5a00; /* accent text (--accent-ink): ~5.8:1 on paper */
   --accent-hover: #6f4800;
   --accent-soft: #fff6dd; /* 14% turmeric over white: selected chip / badge background */
-  --accent-fill: #ffbe0b;
-  --accent-fill-hover: #f0ae00;
+  --accent-fill: #f5b82e; /* fills only: bars, underlines, dots, rings, primary CTA */
+  --accent-fill-hover: #e8a91c;
   --on-accent-fill: #1a1813;
 
   /* status */
@@ -47,6 +52,10 @@
   --raid-1: #ffbe0b;
   --raid-2: #e0a200;
   --raid-3: #ffd45c;
+  /* Workouts strip raid bar: other members' segments are neutral so your own (turmeric) stands out */
+  --raid-others-1: #c9bfae;
+  --raid-others-2: #b3a893;
+  --raid-others-3: #9d9178;
 
   --scrim: rgba(26, 24, 19, 0.4); /* dialog backdrop */
   --backdrop: #2a261d; /* behind the white share sticker preview (feature 016); dark in both modes */
@@ -61,9 +70,17 @@
 /* Dark mode follows the OS, as before; the same paper/ink idea in desaturated warm espresso. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #15130e;
+    --bg: #141310;
     --surface: #1f1c15;
     --surface-2: #2a261d; /* elevated: sheets, steppers, nested cards */
+    /* dark: raised = slightly lighter than the page */
+    --surface-1: #1f1d19;
+    --press: #2a2722;
+    --hairline: rgba(255, 255, 255, 0.08);
+    --shadow-soft: none; /* the expanded coach card relies on its surface-1 fill instead */
+    --raid-others-1: #5a554c;
+    --raid-others-2: #6e685d;
+    --raid-others-3: #837c6f;
     --border: #3b3529;
     --border-strong: #4f4736;
     --text: #f5f2ea;
@@ -71,10 +88,10 @@
     --muted: #a39882;
     --faint: #736a58;
 
-    --accent: #ffbe0b;
+    --accent: #f5b82e;
     --accent-hover: #ffcb3d;
     --accent-soft: #3e3314; /* 14% turmeric over the surface */
-    --accent-fill: #ffbe0b;
+    --accent-fill: #f5b82e;
     --accent-fill-hover: #ffcb3d;
     --on-accent-fill: #15130e;
 
@@ -98,6 +115,9 @@
   --color-paper: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-surface-1: var(--surface-1);
+  --color-press: var(--press);
+  --color-hairline: var(--hairline);
   --color-line: var(--border);
   --color-line-strong: var(--border-strong);
   --color-ink: var(--text);
@@ -121,12 +141,16 @@
   --color-raid-1: var(--raid-1);
   --color-raid-2: var(--raid-2);
   --color-raid-3: var(--raid-3);
+  --color-raid-others-1: var(--raid-others-1);
+  --color-raid-others-2: var(--raid-others-2);
+  --color-raid-others-3: var(--raid-others-3);
 
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-sm);
   --radius-lg: var(--radius);
 
   --shadow-card: var(--shadow-card);
+  --shadow-soft: var(--shadow-soft);
 
   --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
@@ -236,6 +260,11 @@ dialog::backdrop {
     transition-duration: 0s !important;
     animation-duration: 0s !important;
   }
+}
+
+/* Soft fade on the right edge of a sideways scroller (muscle tabs, Recent row). */
+.fade-right {
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
 }
 
 /* Horizontal scrollers (gym muscle pills) without a visible scrollbar (feature 006). */

@@ -35,26 +35,58 @@ async function GymContent({ searchParams }: { searchParams: PageProps<"/workouts
     // Feature 023: the squad strip, today only. Decoration too: a failure hides it.
     view.date === view.today ? apiFetch("/squad/pulse", { schema: SquadPulseSchema }).catch(() => null) : null,
   ]);
-  const streak = strip.weeklyStreak;
+  const streak = strip.streak;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <DayNav date={view.date} today={view.today} basePath="/workouts/gym" streak={streak} />
       <DayStrip days={strip.days} current={view.date} today={view.today} basePath="/workouts/gym" />
       {squad ? <SquadStrip initial={squad} /> : null}
       {pulse?.note && pulse.metrics ? (
         <PulseBar key={pulse.note.updatedAt} note={pulse.note} metrics={pulse.metrics} proteinTarget={profile.dailyProteinTarget} />
       ) : null}
-      <WorkoutsTabs active="gym" date={view.date} today={view.today} />
-      <GymScreen initialView={view} username={username} openId={open} />
+      <GymScreen
+        initialView={view}
+        username={username}
+        openId={open}
+        tabs={<WorkoutsTabs active="gym" date={view.date} today={view.today} />}
+      />
     </div>
   );
 }
 
 export default function GymPage(props: PageProps<"/workouts/gym">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<GymSkeleton />}>
       <GymContent searchParams={props.searchParams} />
     </Suspense>
+  );
+}
+
+/** Blocks the size of the final layout, so nothing jumps when the data arrives. */
+function GymSkeleton() {
+  const block = "rounded-md bg-surface-1";
+  return (
+    <div aria-busy="true" aria-label="Loading" className="flex flex-col gap-4">
+      <div className="flex h-11 items-center justify-between">
+        <div className={`h-6 w-48 ${block}`} />
+        <div className={`h-6 w-28 rounded-full ${block}`} />
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {Array.from({ length: 7 }, (_, i) => (
+          <div key={i} className={`mx-auto h-14 w-12 ${block}`} />
+        ))}
+      </div>
+      <div className={`h-11 ${block}`} />
+      <div className="flex h-11 items-center justify-between">
+        <div className={`h-9 w-44 ${block}`} />
+        <div className={`h-4 w-28 ${block}`} />
+      </div>
+      <div className={`h-9 ${block}`} />
+      <div className={`h-11 ${block}`} />
+      {Array.from({ length: 5 }, (_, i) => (
+        <div key={i} className={`h-14 ${block}`} />
+      ))}
+    </div>
   );
 }

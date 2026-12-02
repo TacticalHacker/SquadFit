@@ -61,14 +61,14 @@ async function Shell({ children }: { children: ReactNode }) {
             <Link href="/workouts/gym" className="text-lg font-semibold tracking-[-0.015em]">
               SquadFit
             </Link>
-            <span className="flex items-center gap-1 sm:hidden">
+            <span className="-mr-1.5 flex items-center gap-1 sm:hidden">
               <NotificationsLink unread={unreadNotifications} />
               <SettingsLink />
               <ProfileLink userId={userId} profile={profile} />
             </span>
           </div>
           <NavLinks />
-          <span className="ml-auto hidden items-center gap-1 sm:flex">
+          <span className="-mr-1.5 ml-auto hidden items-center gap-1 sm:flex">
             <NotificationsLink unread={unreadNotifications} />
             <SettingsLink />
             <ProfileLink userId={userId} profile={profile} />

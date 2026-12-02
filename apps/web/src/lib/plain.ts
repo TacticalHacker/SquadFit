@@ -24,9 +24,17 @@ export function weekCompare(thisWeek: number, lastWeek: number): string | null {
   return pct > 0 ? `${pct}% more than last week` : `${-pct}% less than last week so far`;
 }
 
-/** Empty at 0 (FR-027): a zero streak is never shown. */
-export const weeksInARow = (n: number) => (n > 0 ? `${plural(n, "week")} in a row` : "");
-export const bestWeeks = (n: number) => (n > 0 ? `Best: ${plural(n, "week")}` : "");
+/** Feature 024 badge: "9-day streak"; empty at 0 (FR-027: a zero streak is never shown). */
+export const streakDays = (n: number) => (n > 0 ? `${nf.format(n)}-day streak` : "");
+export const daysThisWeek = (days: number, target: number) => `${days} of ${target} this week`;
+export const moreBySunday = (n: number) => `${n} more by Sunday`;
+export const streakEnded = (n: number) => `Streak ended at ${plural(n, "day")}`;
+export const streakDaysValue = (n: number) => plural(n, "day");
+/** Workouts header pill (compact): "2/4", "2 more by Sun". */
+export const weekFraction = (days: number, target: number) => `${days}/${target}`;
+export const moreBySun = (n: number) => `${n} more by Sun`;
+/** Gym tab: "Repeat Back day (Mon 30) · 5 exercises". */
+export const repeatLabel = (group: string, day: string, n: number) => `Repeat ${group} day (${day}) · ${plural(n, "exercise")}`;
 export const workoutsThisWeek = (days: number, target: number) => `${days} of ${target} workouts this week`;
 
 export const estMax = (n: number) => `Estimated max: about ${kg(n)}`;
@@ -102,9 +110,9 @@ export const BOARD_COPY: {
   },
   streak: {
     title: "Active streak",
-    info: "Weeks in a row you hit your workout goal. Rest days don't break it.",
+    info: "Workout days in a row of weeks where you hit your workout goal. Rest days don't break it; a week below your goal does.",
     empty: "No streaks yet.",
-    value: (r) => streakValue(r.weeks),
+    value: (r) => streakDaysValue(r.days),
     // Shown as progress dots by BoardRow (`weekDots`); this text is their accessible label.
     sub: (r) => weekDotsLabel(r.weekDays, r.target),
   },
@@ -150,8 +158,6 @@ export const BOARD_COPY: {
 /** "2 of 4 workouts this week": the label of the streak board's progress dots. */
 export const weekDotsLabel = (days: number, target: number) => `${days} of ${target} workouts this week`;
 
-/** Big number for a streak: "Week 1" until a week is completed (ranked by this week's progress), then "N weeks". */
-export const streakValue = (weeks: number) => (weeks === 0 ? "Week 1" : plural(weeks, "week"));
 
 const LIFT_WORD: Record<string, string> = { "Bench Press": "bench press", "Barbell Squat": "squat", Deadlift: "deadlift", "Overhead Press": "overhead press" };
 const andList = (xs: readonly string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
@@ -209,7 +215,7 @@ export const upForGrabs = (ids: readonly (keyof typeof RECORD_LABEL)[]) => {
 };
 
 export function recordValue(id: keyof typeof RECORD_LABEL, value: number, liftName: string | null): string {
-  if (id === "longestStreak") return weeksInARow(value);
+  if (id === "longestStreak") return streakDaysValue(value);
   if (id === "monthWorkouts") return workouts(value);
   if (id === "monthSteps") return stepsADay(value);
   if (id === "monthPrJump") return `${signedKg(value)}${liftName ? ` · ${liftName}` : ""}`;
@@ -293,8 +299,8 @@ export const shareRow = (r: ShareRowDto) => `${r.name} · ${shareRowValue(r)}`;
 export const sharePrValue = (p: { weightKg: number; reps: number; gainKg: number | null }) =>
   `${kg(p.weightKg)} × ${nf.format(p.reps)}${p.gainKg ? ` (${signedKg(p.gainKg)})` : ""}`;
 export const NEW_PB = "New personal best";
-/** "3 weeks in a row", else "2 of 4 workouts this week". */
-export const shareStreak = (s: { weeks: number; weekDays: number; target: number }) => (s.weeks > 0 ? weeksInARow(s.weeks) : workoutsThisWeek(s.weekDays, s.target));
+/** "9-day streak", else "2 of 4 workouts this week". */
+export const shareStreak = (s: { days: number; weekDays: number; target: number }) => (s.days > 0 ? streakDays(s.days) : workoutsThisWeek(s.weekDays, s.target));
 export const SHARE_SITE = "squadfit.roshansidequest.com";
 export const SHARE_HINT = "Save the image, then add it to your Instagram Story.";
 export const PHOTO_STAYS = "Your photo stays on your phone.";
@@ -373,14 +379,14 @@ export function prAnnounce(p: PrShown): string {
 export const baselineLine = (volumeKg: number) => `Baseline set · ${kg(volumeKg)} volume`;
 export const BIG_JUMP_HINT = "Big jump — typo?";
 
-/** "★ 1 PR · +1,450 kg lifted · 2-week streak"; zero parts are left out. */
-export function prToast(o: { prs: number; volumeKg: number | null; streakWeeks: number; raidKg?: number }): string {
+/** "★ 1 PR · +1,450 kg lifted · 9-day streak"; zero parts are left out. */
+export function prToast(o: { prs: number; volumeKg: number | null; streakDays: number; raidKg?: number }): string {
   return [
     o.prs > 0 ? `★ ${plural(o.prs, "PR")}` : null,
     o.volumeKg ? `+${kg(o.volumeKg)} lifted` : null,
     // Feature 021: only when this save added counted kg to a raid.
     o.raidKg ? `+${kg(o.raidKg)} to raid` : null,
-    o.streakWeeks > 0 ? `${nf.format(o.streakWeeks)}-week streak` : null,
+    streakDays(o.streakDays) || null,
   ]
     .filter(Boolean)
     .join(" · ");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isDumbbell, raidTodayLine, raidTonnesLine, setSummary, stillToContributeLine, trainedTodayLine, trainingNowLine, weekCompare, weeksInARow } from "./plain";
+import { isDumbbell, raidTodayLine, raidTonnesLine, setSummary, stillToContributeLine, trainedTodayLine, trainingNowLine, streakDays, weekCompare } from "./plain";
 
 const s = (weightKg: number, reps: number, completed = true) => ({ weightKg, reps, completed });
 
@@ -20,8 +20,8 @@ describe("plain wording", () => {
   });
 
   it("hides a zero streak and knows dumbbell lifts", () => {
-    expect(weeksInARow(0)).toBe("");
-    expect(weeksInARow(1)).toBe("1 week in a row");
+    expect(streakDays(0)).toBe("");
+    expect(streakDays(9)).toBe("9-day streak");
     expect(isDumbbell("gx-incline-dumbbell-press", "Incline Dumbbell Press")).toBe(true);
     expect(isDumbbell("gx-hammer-curl", "Hammer Curl")).toBe(true);
     expect(isDumbbell("gx-bench-press", "Bench Press")).toBe(false);

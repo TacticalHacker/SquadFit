@@ -37,15 +37,15 @@ describe("monthly boards", () => {
 
   it("does not reset the streak", () => {
     const rows = board(boards([a, b]), "streak").rows;
-    expect(rows.find((r) => r.member.userId === "a")).toMatchObject({ weeks: 2, rank: 1 });
+    expect(rows.find((r) => r.member.userId === "a")).toMatchObject({ days: 3, rank: 1 });
   });
 
-  it("ranks members without a completed week by this week's progress", () => {
+  it("ranks by streak days, this week's days included", () => {
     // Weekly target 3, so one or two days this week is not a completed week yet.
     const c = member("c", [activity("2026-12-01")], "2026-12-02", { weeklyTarget: 3 });
     const d = member("d", [activity("2026-12-01"), activity("2026-12-02")], "2026-12-02", { weeklyTarget: 3 });
     const rows = board(boards([c, d]), "streak").rows;
-    expect(rows.map((r) => [r.member.userId, r.weeks, r.weekDays, r.rank])).toEqual([["d", 0, 2, 1], ["c", 0, 1, 2]]);
+    expect(rows.map((r) => [r.member.userId, r.days, r.weekDays, r.rank])).toEqual([["d", 2, 2, 1], ["c", 1, 1, 2]]);
   });
 
   it("ranks protein days only for members who hit their goal at least once", () => {

@@ -58,7 +58,7 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
     MemberProfileSchema.parse({
       member: await squadMember(profile, caller.userId, deps.avatars),
       memberSince: localDate(new Date(profile.createdAt), profile.timezone),
-      streak: { current: streak.current, best: streak.best },
+      streak,
       weeklyTarget: target,
       week: { days: streak.weekDays, target },
       prs,

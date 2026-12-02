@@ -1,4 +1,4 @@
-import { streakFigures, type SquadMemberSchema, type SquadStats, type WeeklyStreak } from "@calci/shared";
+import { streakFigures, type SquadMemberSchema, type SquadStats, type Streak } from "@calci/shared";
 import type { z } from "zod";
 import { avatarUrl } from "./views";
 import type { AvatarStore } from "./avatar-store";
@@ -19,7 +19,7 @@ export async function squadMember(profile: ProfileItem, viewerId: string, avatar
   };
 }
 
-/** The member's weekly streak for their own screens and their AI agent (FR-032). Empty history gives 0 / target. */
-export function weeklyStreakOf(profile: ProfileItem, stats: SquadStats | null, today: string): WeeklyStreak {
+/** The member's streak in workout days for their own screens and their AI agent. Empty history gives 0 / target. */
+export function streakOf(profile: ProfileItem, stats: SquadStats | null, today: string): Streak {
   return streakFigures(stats?.weeks ?? {}, today, squadSettingsOf(profile).weeklyTarget);
 }

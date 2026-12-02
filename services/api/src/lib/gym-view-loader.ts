@@ -18,7 +18,7 @@ import {
 import type { DayContext } from "./day-context";
 import type { Deps } from "./deps";
 import { getLibrary } from "./gym-library";
-import { weeklyStreakOf } from "./squad-view";
+import { streakOf } from "./squad-view";
 
 /** Feature 010: which of this day's entries carry an unusual-jump flag (read from the member's cached stats). */
 const flaggedOn = (stats: SquadStats | null, date: string): Set<string> =>
@@ -85,7 +85,7 @@ export async function loadGymSaveResult(userId: string, ctx: DayContext, date: s
     entry: entry ? { ...toGymEntryView(entry), jumpFlag: flagged.has(exerciseId) } : null,
     summary: summarize(entries),
     prs: prDay ? (prDay.records?.length ?? 1) : 0,
-    streakWeeks: profile ? weeklyStreakOf(profile, stats, ctx.today).current : 0,
+    streakDays: profile ? streakOf(profile, stats, ctx.today).currentDays : 0,
     raidKg: 0,
   };
 }

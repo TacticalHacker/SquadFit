@@ -3,7 +3,6 @@
 import { MUSCLE_GROUP_LABELS, type GymExerciseView } from "@calci/shared";
 import { Check, ChevronRight, Plus } from "lucide-react";
 import { AiBadge } from "./ai-badge";
-import { cardClass } from "./form-bits";
 
 const nf = new Intl.NumberFormat("en");
 
@@ -31,7 +30,7 @@ export function ExerciseList({
   onAddCustom: () => void;
 }) {
   return (
-    <ul className={`divide-y divide-line overflow-hidden ${cardClass}`}>
+    <ul className="-mx-2 divide-y divide-hairline">
       {exercises.length === 0 ? (
         <li className="px-4 py-6 text-center text-sm text-muted">No exercises match.</li>
       ) : null}
@@ -44,7 +43,7 @@ export function ExerciseList({
               <button
                 type="button"
                 onClick={() => onOpen(e.exerciseId)}
-                className="flex min-h-14 min-w-0 flex-1 touch-manipulation items-center gap-3 px-4 py-2 text-left transition-colors duration-150 hover:bg-surface-2 active:bg-surface-2 active:duration-0"
+                className="flex min-h-14 min-w-0 flex-1 touch-manipulation items-center gap-3 rounded-md px-2 py-2 text-left transition-colors duration-150 hover:bg-press active:bg-press active:duration-0"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{e.name}</span>
@@ -57,7 +56,7 @@ export function ExerciseList({
                         {gymEntrySummary(logged)} · {logged.calories} kcal
                       </span>
                     ) : null}
-                    {draft ? <span className="rounded-full border border-line-strong bg-surface-2 px-2 font-medium text-ink">Draft</span> : null}
+                    {draft ? <span className="rounded-full bg-surface-2 px-2 font-medium text-ink">Draft</span> : null}
                   </span>
                 </span>
                 <ChevronRight aria-hidden="true" size={18} strokeWidth={1.75} className="shrink-0 text-muted" />
@@ -67,7 +66,7 @@ export function ExerciseList({
                   type="button"
                   onClick={() => onEdit(e.exerciseId)}
                   aria-label={`Edit ${e.name}`}
-                  className="min-h-14 min-w-11 touch-manipulation border-l border-line px-4 text-sm text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-ink"
+                  className="min-h-14 min-w-11 touch-manipulation rounded-md px-3 text-sm text-muted transition-colors duration-150 hover:bg-press hover:text-ink"
                 >
                   Edit
                 </button>
@@ -82,7 +81,7 @@ export function ExerciseList({
           <button
             type="button"
             onClick={onAddCustom}
-            className="flex min-h-14 w-full touch-manipulation items-center gap-2 px-4 text-left font-medium text-accent transition-colors duration-150 hover:bg-surface-2 active:bg-surface-2 active:duration-0"
+            className="flex min-h-14 w-full touch-manipulation items-center gap-2 rounded-md px-2 text-left font-medium text-accent transition-colors duration-150 hover:bg-press active:bg-press active:duration-0"
           >
             <Plus aria-hidden size={18} strokeWidth={1.75} />
             Custom Exercise

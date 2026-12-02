@@ -6,13 +6,15 @@ import { raidOthers, raidSegment } from "@/lib/plain";
 import { Avatar } from "./avatar";
 
 const SHADES = ["bg-raid-1", "bg-raid-2", "bg-raid-3"] as const;
+/** Workouts strip (compact): you in turmeric, everyone else in neutral shades. */
+const OTHER_SHADES = ["bg-raid-others-1", "bg-raid-others-2", "bg-raid-others-3"] as const;
 const AVATAR = 24;
 /** A segment narrower than this (px) has no room for its own avatar and joins a "+N" chip. */
 const MIN_AVATAR_PX = AVATAR + 4;
 /** Feature 023: every visible segment is at least this wide, so a small contribution still shows. */
 const MIN_SEGMENT = "4px";
 
-type Placed = { seg: RaidSegment; left: number; width: number; shade: string };
+type Placed = { seg: RaidSegment; left: number; width: number; shade: string; index: number };
 type Mark = { kind: "avatar"; seg: RaidSegment; centre: number } | { kind: "group"; segs: RaidSegment[]; centre: number };
 
 /**
@@ -57,14 +59,14 @@ export function RaidSplitBar({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.min(100, pct)}
-        className={`relative ${compact ? "h-2" : "h-3"} overflow-hidden rounded-md bg-surface-2`}
+        className={`relative ${compact ? "h-1.5" : "h-3"} overflow-hidden rounded-md bg-surface-2`}
       >
         {placed.map((p) =>
           compact ? (
             <div
               key={p.seg.userId}
               aria-hidden
-              className={`absolute inset-y-0 transition-[width] duration-500 ${p.shade} ${p.seg.isYou ? "ring-1 ring-inset ring-ink" : ""}`}
+              className={`absolute inset-y-0 transition-[width] duration-500 ${p.seg.isYou ? "bg-accent-fill" : OTHER_SHADES[p.index % OTHER_SHADES.length]}`}
               style={{ left: `${p.left}%`, width: `max(${MIN_SEGMENT}, calc(${p.width}% - 2px))` }}
             />
           ) : (
@@ -141,7 +143,7 @@ function layout(segments: readonly RaidSegment[], scale: number): Placed[] {
   const out: Placed[] = [];
   for (const [i, seg] of segments.entries()) {
     const prev = out[i - 1];
-    out.push({ seg, left: prev ? prev.left + prev.width : 0, width: (seg.kg / scale) * 100, shade: SHADES[i % SHADES.length]! });
+    out.push({ seg, left: prev ? prev.left + prev.width : 0, width: (seg.kg / scale) * 100, shade: SHADES[i % SHADES.length]!, index: i });
   }
   return out;
 }

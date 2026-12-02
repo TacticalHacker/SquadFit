@@ -23,7 +23,7 @@ export function NavLinks() {
               href={l.href}
               {...(active ? { "aria-current": "page" as const } : {})}
               className={`flex min-h-11 items-center border-b-2 px-3 text-sm font-medium transition-colors duration-150 ${
-                active ? "border-accent text-accent" : "border-transparent text-muted hover:text-ink"
+                active ? "border-accent-fill text-accent" : "border-transparent text-muted hover:text-ink"
               }`}
             >
               {l.label}

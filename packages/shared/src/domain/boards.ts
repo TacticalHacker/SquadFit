@@ -1,6 +1,6 @@
 import { addDays, dateRange, localDate } from "./day";
 import { GYM_EXERCISES } from "./gym";
-import { BIG3_LIFT_IDS, CLUBS, rankRows, streakFigures, type ClubId, type SquadStats, type WeekRecord } from "./squad";
+import { BIG3_LIFT_IDS, CLUBS, longestStreak, rankRows, streakFigures, type ClubId, type SquadStats } from "./squad";
 
 /**
  * Feature 013 (squad v2): the board registry and Hall of Fame. Pure; see specs/013-squad-v2/research.md R1–R8.
@@ -63,7 +63,7 @@ type Row<T> = { member: PublicMember; rank: number | null; club: ClubId | null }
 
 export type SquadBoard =
   | { id: "workouts"; rows: Row<{ days: number }>[] }
-  | { id: "streak"; rows: Row<{ weeks: number; best: number; weekDays: number; target: number }>[] }
+  | { id: "streak"; rows: Row<{ days: number; best: number; weekDays: number; target: number }>[] }
   | { id: "improved"; rows: Row<{ count: number }>[] }
   | { id: "steps"; rows: Row<{ avgSteps: number; syncedDays: number }>[] }
   | { id: "prJump"; rows: Row<{ kg: number; liftName: string; pct: number; pctRank: number | null; pctLiftName: string; pctKg: number }>[] }
@@ -162,10 +162,9 @@ export function buildSquadBoards(input: BoardsInput): SquadBoard[] {
     (m) => {
       if (!m.stats?.firstWorkoutDate) return null;
       const f = streakFigures(m.stats.weeks, m.today, m.weeklyTarget);
-      return { weeks: f.current, best: f.best, weekDays: f.weekDays, target: f.target };
+      return { days: f.currentDays, best: f.bestDays, weekDays: f.weekDays, target: f.target };
     },
-    // With no current streak, a past best doesn't count: this week's progress decides.
-    (r) => [r.weeks, r.weeks > 0 ? r.best : 0, r.weekDays],
+    (r) => [r.days, r.weekDays],
   );
 
   const improved = board((m) => (monthRec(m)?.liftsImproved ? { count: monthRec(m)!.liftsImproved } : null), (r) => [r.count]);
@@ -228,26 +227,6 @@ export interface HallRecord {
   month: string | null;
 }
 
-/** Longest run of hit weeks and the last day of that run (capped at today); earliest run wins a tie. */
-function longestRun(weeks: Record<string, WeekRecord>, today: string, weeklyTarget: number): { weeks: number; date: string } | null {
-  const best = streakFigures(weeks, today, weeklyTarget).best;
-  if (best === 0) return null;
-  const current = addDays(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7));
-  const hit = (ws: string) => weeks[ws] !== undefined && weeks[ws]!.days >= (ws === current ? weeklyTarget : weeks[ws]!.target);
-  let run = 0;
-  let last: string | null = null;
-  for (const ws of Object.keys(weeks).sort()) {
-    if (!hit(ws)) continue;
-    run = last !== null && addDays(last, 7) === ws ? run + 1 : 1;
-    last = ws;
-    if (run === best) {
-      const end = addDays(ws, 6);
-      return { weeks: best, date: end < today ? end : today };
-    }
-  }
-  return null;
-}
-
 /**
  * All-time records among members visible to everyone (hidden members never hold one, FR-016). A tie goes to whoever
  * reached it first. `stepMonths` is already gated: monthly step averages of members whose steps are shared.
@@ -283,8 +262,8 @@ export function buildHallOfFame(input: {
   found.longestStreak = {
     kind: "date",
     c: pick(members.flatMap((m) => {
-      const r = m.stats ? longestRun(m.stats.weeks, m.today, m.weeklyTarget) : null;
-      return r ? [{ holderId: m.userId, value: r.weeks, when: r.date }] : [];
+      const r = m.stats ? longestStreak(m.stats.weeks, m.today, m.weeklyTarget) : null;
+      return r ? [{ holderId: m.userId, value: r.days, when: r.date }] : [];
     })),
   };
   found.monthWorkouts = { kind: "month", c: perMonth((m) => Object.fromEntries(Object.entries(m.stats?.months ?? {}).map(([ym, v]) => [ym, v.workoutDays]))) };
