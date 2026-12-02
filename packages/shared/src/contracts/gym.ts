@@ -120,6 +120,8 @@ export const GymViewSchema = z.object({
   editable: z.boolean(),
   exercises: z.array(GymExerciseSchema),
   summary: SummarySchema,
+  /** Feature 025: draft (unticked) sets on earlier days still in the edit window, newest first; today's view only. */
+  earlierDrafts: z.array(z.object({ date: DateSchema, sets: z.number().int().positive() })).default([]),
 });
 
 /** Response of gym entry PUT/DELETE: no per-exercise "last" lookups (SC-006). */

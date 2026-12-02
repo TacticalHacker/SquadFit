@@ -202,16 +202,22 @@ export function cardioEntryTotals(input: {
 }
 
 /**
- * FR-013. Minutes and calories count every set, completed or not (clarification 1); volume counts ticked sets only
- * (feature 023). Volume is summed in tenths of a kg to avoid float drift.
+ * FR-013, ticked sets only: an unticked set is a draft and counts toward nothing (feature 025, which replaced 006's
+ * "every set counts" for minutes and calories; volume has been ticked-only since 023). Volume is summed in tenths of a
+ * kg to avoid float drift.
  */
 export function gymTotals(sets: readonly { reps: number; weightKg: number; completed: boolean }[]): GymTotals {
   let tenths = 0;
-  for (const s of sets) if (s.completed) tenths += s.reps * Math.round(s.weightKg * 10);
+  let ticked = 0;
+  for (const s of sets) {
+    if (!s.completed) continue;
+    ticked++;
+    tenths += s.reps * Math.round(s.weightKg * 10);
+  }
   return {
     volumeKg: tenths / 10,
-    minutes: Math.round(sets.length * MINUTES_PER_SET),
-    calories: sets.length * KCAL_PER_SET,
+    minutes: Math.round(ticked * MINUTES_PER_SET),
+    calories: ticked * KCAL_PER_SET,
   };
 }
 
@@ -416,6 +422,8 @@ export interface GymView {
   editable: boolean;
   exercises: GymExerciseView[];
   summary: Summary;
+  /** Feature 025: draft sets on earlier editable days, newest first (today's view only). */
+  earlierDrafts: { date: string; sets: number }[];
 }
 
 export interface OwnExercise {
@@ -539,6 +547,7 @@ export function buildGymView(input: {
     editable: isEditableDay(input.date, input.today),
     exercises,
     summary: summarize(input.entries),
+    earlierDrafts: [],
   };
 }
 

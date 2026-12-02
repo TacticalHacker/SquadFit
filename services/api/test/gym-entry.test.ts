@@ -66,7 +66,7 @@ describe("PUT gym entry", () => {
     await gym.updateOwnExercise("user-1", "gc-1", { name: "Barbell Hip Thrust", group: "legs" }, "t2");
     setNow("2026-11-11T11:00:00.000Z");
     const r = await gymPut(deps, "2026-11-11", "gc-1", { sets: sets(1, 100, 5) });
-    expect(r.body.entry).toMatchObject({ name: "Barbell Hip Thrust", volumeKg: 0, minutes: 3, calories: 15 }); // unticked: no volume (feature 023)
+    expect(r.body.entry).toMatchObject({ name: "Barbell Hip Thrust", volumeKg: 0, minutes: 0, calories: 0 }); // unticked sets are drafts (feature 025)
     const after = await workouts.getEntry("user-1", "2026-11-11", "gc-1");
     expect(after?.createdAt).toBe(first?.createdAt);
     expect(after?.sets).toHaveLength(1);
@@ -77,7 +77,7 @@ describe("PUT gym entry", () => {
     await gym.putOwnExercise("user-1", own("gc-1"));
     await gymPut(deps, "2026-11-11", "gc-1", { sets: sets(3, 60, 10) });
     await gym.markOwnRemoved("user-1", "gc-1", "t");
-    const r = await gymPut(deps, "2026-11-11", "gc-1", { sets: sets(2, 60, 10) });
+    const r = await gymPut(deps, "2026-11-11", "gc-1", { sets: sets(2, 60, 10, true) });
     expect(r.status).toBe(200);
     expect(r.body.entry).toMatchObject({ name: "Hip Thrust", muscleGroup: "legs", minutes: 5 });
     expect((await gymPut(deps, "2026-11-10", "gc-1", { sets: sets(2, 60, 10) })).status).toBe(404);
@@ -120,7 +120,7 @@ describe("gym entries count once in every total (FR-015)", () => {
     const { handle: tick } = await import("../src/handlers/entry-put");
     await seedActivities(workouts);
     await tick(makeEvent({ pathParameters: { date: "2026-11-11", workoutId: "c-run" } }), deps);
-    await gymPut(deps, "2026-11-11", "gx-bench-press", { sets: sets(3, 80, 8) });
+    await gymPut(deps, "2026-11-11", "gx-bench-press", { sets: sets(3, 80, 8, true) });
 
     const day = parse(await workoutsGet(makeEvent({}), deps));
     expect(day.body.summary).toEqual({ totalMinutes: 38, totalCalories: 345 });

@@ -17,15 +17,18 @@ import {
   formatLast,
   formatWeight,
   initDrawer,
+  pendingCount,
   previewPr,
+  resolveDrawer,
   type DrawerAction,
   type DrawerState,
   type GymExerciseView,
   type GymSaveResult,
   type PrPreview,
+  type UntickedChoice,
 } from "@calci/shared";
 import { prHaptic } from "@/lib/haptics";
-import { prAnnounce } from "@/lib/plain";
+import { UNTICKED_COPY, prAnnounce, untickedTitle } from "@/lib/plain";
 import { browserStorage, clearDraft, loadDraft, saveDraft } from "@/lib/gym-draft";
 import { removeGymEntry, saveGymEntry } from "@/server/actions/gym";
 import { confirmJump } from "@/server/actions/squad";
@@ -43,8 +46,10 @@ const prOf = (exercise: GymExerciseView, s: DrawerState): PrPreview | null =>
   s.mode === "strength" ? previewPr(exercise.bests ?? null, s.rows) : null;
 const prKey = (p: PrPreview | null) => (p ? `${p.setIndex}:${p.type}:${p.value}` : null);
 
-function freshState(exercise: GymExerciseView): DrawerState {
-  return initDrawer({ exercise, entry: exercise.entry, last: exercise.entry ? null : exercise.last });
+/** A locked day shows ticked sets only: unticked ones are drafts that never counted (feature 025). */
+function freshState(exercise: GymExerciseView, editable: boolean): DrawerState {
+  const entry = !editable && exercise.entry?.sets ? { ...exercise.entry, sets: exercise.entry.sets.filter((s) => s.completed) } : exercise.entry;
+  return initDrawer({ exercise, entry, last: exercise.entry ? null : exercise.last });
 }
 
 /**
@@ -73,11 +78,13 @@ export function GymDrawer({
   const id = exercise.exerciseId;
   // Read the draft once, on the client (the drawer is only ever mounted after a tap or after hydration).
   const [initialDraft] = useState(() => loadDraft(browserStorage(), username, date, id));
-  const [state, setState] = useState<DrawerState>(() => initialDraft?.state ?? freshState(exercise));
+  const [state, setState] = useState<DrawerState>(() => (editable ? initialDraft?.state : null) ?? freshState(exercise, editable));
   const [hasDraft, setHasDraft] = useState(initialDraft !== null);
   const [locked, setLocked] = useState(!editable);
   const [error, setError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // Feature 025: the "N sets not ticked" sheet, asked before leaving with edited, unticked sets.
+  const [askUnticked, setAskUnticked] = useState(false);
   // Feature 010: an unusual jump the member can confirm; confirming makes the set count for PRs and the Lift board.
   const [jumpFlag, setJumpFlag] = useState(exercise.entry?.jumpFlag ?? false);
   const [pending, startTransition] = useTransition();
@@ -115,7 +122,7 @@ export function GymDrawer({
   const discard = () => {
     dropDraft();
     baseUpdatedAt.current = exercise.entry?.updatedAt ?? null;
-    const fresh = freshState(exercise);
+    const fresh = freshState(exercise, !locked);
     latest.current = fresh;
     buzzedKey.current = prKey(prOf(exercise, fresh));
     setState(fresh);
@@ -156,7 +163,50 @@ export function GymDrawer({
     });
   };
 
-  const save = () => finish(() => saveGymEntry(date, id, drawerToBody(state)));
+  const untickedCount = locked ? 0 : pendingCount(state);
+  /** Leaving (any close path) with edited, unticked sets asks first; untouched prefills are simply dropped. */
+  const beforeClose = () => {
+    if (untickedCount === 0) return true;
+    setAskUnticked(true);
+    return false;
+  };
+
+  /** Saves the rows left after the prompt; no rows left removes the day's entry (or just closes). */
+  const commit = (next: DrawerState) => {
+    if (next.mode === "strength" && next.rows.length === 0) {
+      if (exercise.entry) {
+        finish(() => removeGymEntry(date, id));
+        return;
+      }
+      dropDraft();
+      onClose();
+      return;
+    }
+    finish(() => saveGymEntry(date, id, drawerToBody(next)));
+  };
+
+  const choose = (choice: UntickedChoice) => {
+    setAskUnticked(false);
+    // Nothing changed and the drafts are already saved: keeping them is just leaving.
+    if (choice === "draft" && !state.dirty && exercise.entry) {
+      onClose();
+      return;
+    }
+    commit(resolveDrawer(state, choice));
+  };
+
+  const save = () => {
+    if (untickedCount > 0) {
+      setAskUnticked(true);
+      return;
+    }
+    const next = resolveDrawer(state, "draft");
+    if (next.mode === "strength" && next.rows.length === 0 && !exercise.entry) {
+      setError(UNTICKED_COPY.nothingToSave);
+      return;
+    }
+    commit(next);
+  };
   const remove = () => {
     if (!confirmRemove) {
       setConfirmRemove(true);
@@ -232,7 +282,8 @@ export function GymDrawer({
   );
 
   return (
-    <BottomSheet open onClose={close} label={`${exercise.name} sets`} header={header} footer={footer}>
+    <>
+    <BottomSheet open onClose={close} onBeforeClose={beforeClose} label={`${exercise.name} sets`} header={header} footer={footer}>
       <div className="flex flex-col gap-3">
         {hasDraft && !locked ? (
           <div className="flex items-center gap-2 rounded-md border border-line bg-surface-2 px-3 py-1 text-sm text-ink">
@@ -270,6 +321,33 @@ export function GymDrawer({
         )}
       </div>
     </BottomSheet>
+    <BottomSheet
+      open={askUnticked}
+      onClose={() => setAskUnticked(false)}
+      label={untickedTitle(untickedCount)}
+      header={
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="min-w-0 truncate text-base font-semibold">{untickedTitle(untickedCount)}</h2>
+          <SheetClose />
+        </div>
+      }
+      footer={
+        <div className="flex flex-col gap-2">
+          <button type="button" onClick={() => choose("done")} disabled={pending} className={`min-h-12 w-full touch-manipulation ${buttonClass}`}>
+            {UNTICKED_COPY.done}
+          </button>
+          <button type="button" onClick={() => choose("draft")} disabled={pending} className={`min-h-12 w-full touch-manipulation ${secondaryButtonClass}`}>
+            {UNTICKED_COPY.draft}
+          </button>
+          <button type="button" onClick={() => choose("discard")} disabled={pending} className={`min-h-11 touch-manipulation ${dangerLinkClass}`}>
+            {UNTICKED_COPY.discard}
+          </button>
+        </div>
+      }
+    >
+      <p className="text-sm text-muted">{UNTICKED_COPY.body}</p>
+    </BottomSheet>
+    </>
   );
 }
 

@@ -1,5 +1,8 @@
 import {
+  EDIT_WINDOW_DAYS,
+  addDays,
   bestsBefore,
+  draftSetsByDay,
   buildGymView,
   EMPTY_BESTS,
   effectiveBodyWeight,
@@ -36,13 +39,16 @@ function bestsFor(stats: SquadStats | null, exerciseId: string, date: string): P
 
 /** GET /workouts/gym: the day's gym list plus, per exercise, the latest earlier entry (research R5, from the GYMLAST index). */
 export async function loadGymView(userId: string, ctx: DayContext, date: string, deps: Deps): Promise<GymView> {
-  const [ownExercises, entries, stats, library, profile, index] = await Promise.all([
+  const isToday = date === ctx.today;
+  const [ownExercises, entries, stats, library, profile, index, earlier] = await Promise.all([
     deps.gym.listOwnExercises(userId),
     deps.workouts.listEntriesForDay(userId, date),
     deps.squad.getStats(userId),
     getLibrary(deps),
     deps.profiles.get(userId),
     deps.workouts.getGymLastIndex(userId),
+    // Feature 025: draft sets left on the earlier editable days, for today's once-only review line.
+    isToday ? deps.workouts.listEntriesInRange(userId, addDays(ctx.today, -EDIT_WINDOW_DAYS), addDays(ctx.today, -1)) : Promise.resolve([]),
   ]);
   const base = buildGymView({ date, today: ctx.today, timezone: ctx.timezone, ownExercises, library, entries, last: {}, bodyWeightKg: effectiveBodyWeight(profile ?? {}).kg });
   const lasts = await Promise.all(
@@ -59,6 +65,7 @@ export async function loadGymView(userId: string, ctx: DayContext, date: string,
   const flagged = flaggedOn(stats, date);
   return {
     ...base,
+    earlierDrafts: draftSetsByDay(earlier),
     exercises: base.exercises.map((e) => ({
       ...e,
       entry: e.entry ? { ...e.entry, jumpFlag: flagged.has(e.exerciseId) } : null,

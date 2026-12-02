@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commitTyped, drawerReducer, drawerToBody, drawerTotals, initDrawer, type DrawerState } from "../src/domain/gym-drawer";
+import { commitTyped, drawerReducer, drawerToBody, drawerTotals, initDrawer, pendingCount, resolveDrawer, type DrawerState } from "../src/domain/gym-drawer";
 
 const strength = { kind: "strength" as const };
 const cardio = { kind: "cardio" as const, rateMinutes: 20, rateCalories: 140 };
@@ -11,7 +11,7 @@ const run = (s: DrawerState, ...actions: Parameters<typeof drawerReducer>[1][]) 
 describe("initDrawer", () => {
   it("defaults to 3 × 10 × 0 kg", () => {
     const s = initDrawer({ exercise: strength });
-    expect(s.rows).toEqual([0, 1, 2].map(() => ({ weightKg: 0, reps: 10, completed: false, repsEdited: false })));
+    expect(s.rows).toEqual([0, 1, 2].map(() => ({ weightKg: 0, reps: 10, completed: false, repsEdited: false, touched: false })));
     expect(s.defaultReps).toBe(10);
     expect(s.dirty).toBe(false);
   });
@@ -56,7 +56,7 @@ describe("drawerReducer", () => {
   it("addSet copies the last row (incl. edited state), not completed, max 20", () => {
     let s = run(initDrawer({ exercise: strength }), { type: "setWeight", index: 2, value: 80 }, { type: "setReps", index: 2, value: 8 }, { type: "toggleDone", index: 2 });
     s = drawerReducer(s, { type: "addSet" });
-    expect(s.rows[3]).toEqual({ weightKg: 80, reps: 8, completed: false, repsEdited: true });
+    expect(s.rows[3]).toEqual({ weightKg: 80, reps: 8, completed: false, repsEdited: true, touched: true });
     for (let i = 0; i < 30; i++) s = drawerReducer(s, { type: "addSet" });
     expect(s.rows).toHaveLength(20);
   });
@@ -136,12 +136,36 @@ describe("body and totals", () => {
   it("strength body numbers sets 1..n; totals match gymTotals", () => {
     const s = initDrawer({ exercise: strength, last: { sets: saved(80, 8) } });
     expect(drawerToBody(s)).toEqual({ sets: saved(80, 8, 3, false) });
-    expect(drawerTotals(s, strength)).toEqual({ volumeKg: 0, minutes: 8, calories: 45 });
+    expect(drawerTotals(s, strength)).toEqual({ volumeKg: 0, minutes: 0, calories: 0 });
   });
 
   it("cardio body is minutes; totals use the rate", () => {
     const s = initDrawer({ exercise: cardio, last: { minutes: 25 } });
     expect(drawerToBody(s)).toEqual({ minutes: 25 });
     expect(drawerTotals(s, cardio)).toEqual({ volumeKg: null, minutes: 25, calories: 175 });
+  });
+});
+
+describe("unticked sets (feature 025)", () => {
+  const prefilled = () => initDrawer({ exercise: strength, last: { sets: saved(80, 8) } });
+
+  it("untouched prefills are never pending and never saved", () => {
+    const s = prefilled();
+    expect(pendingCount(s)).toBe(0);
+    expect(resolveDrawer(s, "draft").rows).toEqual([]);
+  });
+
+  it("an edited, unticked row is pending: done ticks it, draft keeps it, discard drops it but keeps ticked rows", () => {
+    const s = run(prefilled(), { type: "weight", index: 0, delta: 1 }, { type: "toggleDone", index: 1 });
+    expect(pendingCount(s)).toBe(1);
+    expect(resolveDrawer(s, "done").rows.map((r) => r.completed)).toEqual([true, true]);
+    expect(resolveDrawer(s, "draft").rows.map((r) => r.completed)).toEqual([false, true]);
+    expect(resolveDrawer(s, "discard").rows.map((r) => [r.weightKg, r.completed])).toEqual([[80, true]]);
+  });
+
+  it("rows from a saved entry, and rows in older drafts without the flag, count as the member's own", () => {
+    expect(pendingCount(initDrawer({ exercise: strength, entry: { sets: saved(60, 10, 2, false) } }))).toBe(2);
+    const old = { ...prefilled(), rows: [{ weightKg: 80, reps: 8, completed: false, repsEdited: false }] };
+    expect(pendingCount(old)).toBe(1);
   });
 });

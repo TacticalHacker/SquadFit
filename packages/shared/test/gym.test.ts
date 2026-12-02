@@ -75,9 +75,9 @@ describe("gymTotals (FR-013 worked examples)", () => {
     expect(gymTotals([t(0.5, 1)]).volumeKg).toBe(0.5);
   });
 
-  it("counts volume from ticked sets only; minutes and calories count every set (feature 023)", () => {
-    expect(gymTotals(sets(6, 75, 8, false))).toEqual({ volumeKg: 0, minutes: 15, calories: 90 });
-    expect(gymTotals([...sets(2, 60, 10), ...sets(4, 60, 10, false)])).toEqual({ volumeKg: 1200, minutes: 15, calories: 90 });
+  it("counts ticked sets only: drafts add no volume, minutes or calories (feature 025)", () => {
+    expect(gymTotals(sets(6, 75, 8, false))).toEqual({ volumeKg: 0, minutes: 0, calories: 0 });
+    expect(gymTotals([...sets(1, 60, 10), ...sets(2, 60, 10, false)])).toEqual({ volumeKg: 600, minutes: 3, calories: 15 });
   });
 
   it("cardio uses the 002 rate rule", () => {

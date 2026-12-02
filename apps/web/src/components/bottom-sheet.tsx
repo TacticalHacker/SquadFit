@@ -40,6 +40,7 @@ const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("
 export function BottomSheet({
   open,
   onClose,
+  onBeforeClose,
   label,
   header,
   footer,
@@ -48,6 +49,11 @@ export function BottomSheet({
   open: boolean;
   /** Called once the sheet has finished closing. */
   onClose: () => void;
+  /**
+   * Asked before any dismissal (close button, swipe, backdrop, Escape). Returning false keeps the sheet open: it
+   * springs back into place, e.g. while a confirmation is shown (feature 025).
+   */
+  onBeforeClose?: () => boolean;
   /** Accessible name of the dialog. */
   label: string;
   header: ReactNode;
@@ -61,8 +67,10 @@ export function BottomSheet({
   const closing = useRef(false);
   const drag = useRef<{ startY: number; startPos: number; samples: { y: number; t: number }[] } | null>(null);
   const onCloseRef = useRef(onClose);
+  const onBeforeCloseRef = useRef(onBeforeClose);
   useEffect(() => {
     onCloseRef.current = onClose;
+    onBeforeCloseRef.current = onBeforeClose;
   });
 
   const height = () => panelRef.current?.offsetHeight ?? 1;
@@ -106,6 +114,11 @@ export function BottomSheet({
   const dismiss = useCallback(
     (velocity = 0) => {
       if (closing.current) return;
+      const v = Number.isFinite(velocity) ? velocity : 0;
+      if (onBeforeCloseRef.current && !onBeforeCloseRef.current()) {
+        springTo(0, v);
+        return;
+      }
       closing.current = true;
       springTo(height() + 24, Number.isFinite(velocity) ? Math.max(0, velocity) : 0, () => {
         dialogRef.current?.close();

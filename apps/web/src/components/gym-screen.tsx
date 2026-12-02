@@ -6,6 +6,7 @@ import { ChevronDown, RotateCcw, X } from "lucide-react";
 import {
   MUSCLE_GROUP_LABELS,
   MUSCLE_REGION_LABELS,
+  addDays,
   dayMuscleLoad,
   initDrawer,
   workedRegions,
@@ -20,6 +21,7 @@ import {
 } from "@calci/shared";
 import { browserStorage, listDraftExerciseIds, loadDraft, pruneDrafts, saveDraft, subscribeDrafts } from "@/lib/gym-draft";
 import { pickRepeatSession } from "@/lib/gym-repeat";
+import { markReviewSeen, reviewSeen, subscribeReview } from "@/lib/draft-review";
 import { hasDayChanged } from "@/lib/rollover";
 import { CustomExerciseSheet } from "./custom-exercise-form";
 import { ExerciseList } from "./exercise-list";
@@ -31,7 +33,7 @@ import { MuscleHeatmap } from "./muscle-heatmap";
 import { MusclePills } from "./muscle-pills";
 import { ShareButton } from "./share-button";
 import { Toast } from "./toast";
-import { prToast, repeatLabel } from "@/lib/plain";
+import { UNTICKED_COPY, draftReviewLine, prToast, repeatLabel } from "@/lib/plain";
 import { emitSaved } from "@/lib/saved-event";
 
 const CHECK_EVERY_MS = 60_000;
@@ -151,6 +153,13 @@ export function GymScreen({
   const mapOpen = mapChoice === "open";
 
   const isToday = date === today;
+  // Feature 025: draft sets left on an earlier editable day, shown once per device ("Yesterday: 3 sets not ticked").
+  const review = isToday && editable ? (view.earlierDrafts[0] ?? null) : null;
+  const reviewHidden = useSyncExternalStore(
+    subscribeReview,
+    () => (review ? reviewSeen(username, review.date) : true),
+    () => true,
+  );
   const loggedToday = view.exercises.some((e) => e.entry !== null);
   const repeat = useMemo(
     () => (isToday && editable && !loggedToday ? pickRepeatSession(view.exercises, today) : null),
@@ -237,6 +246,30 @@ export function GymScreen({
           {trained ? <ShareButton key={date} date={date} iconOnly className="-mr-3" /> : null}
         </div>
 
+        {review && !reviewHidden ? (
+          <div role="status" className={`flex items-center gap-2 ${noticeWarnClass}`}>
+            <span className="min-w-0 flex-1">{draftReviewLine(review.date, addDays(today, -1), review.sets)}</span>
+            <button
+              type="button"
+              onClick={() => {
+                markReviewSeen(username, review.date);
+                router.push(`/workouts/gym?date=${review.date}`);
+              }}
+              className="min-h-11 shrink-0 touch-manipulation rounded-md px-2 font-medium text-ink underline underline-offset-4"
+            >
+              {UNTICKED_COPY.review}
+            </button>
+            <button
+              type="button"
+              aria-label={UNTICKED_COPY.dismissReview}
+              onClick={() => markReviewSeen(username, review.date)}
+              className="-mr-2 grid min-h-11 min-w-11 shrink-0 place-items-center rounded-md text-muted hover:text-ink"
+            >
+              <X aria-hidden size={16} strokeWidth={1.75} />
+            </button>
+          </div>
+        ) : null}
+
         {showMap ? (
           <div className="flex items-center">
             <ul aria-label="Muscles worked" className="no-scrollbar fade-right -ml-1.5 flex min-w-0 flex-1 items-center overflow-x-auto text-sm text-ink-2">
@@ -316,6 +349,7 @@ export function GymScreen({
         drafts={drafts}
         showGroup={query.trim() !== "" || region !== null}
         canAdd={editable}
+        editable={editable}
         onOpen={setOpenId}
         onEdit={(id) => setSheet({ editing: view.exercises.find((e) => e.exerciseId === id) ?? null })}
         onAddCustom={() => setSheet({ editing: null })}

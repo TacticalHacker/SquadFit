@@ -155,11 +155,8 @@ export function heatStep(score: number): HeatStep {
   return 3;
 }
 
-/**
- * Every saved set with at least one rep counts, ticked or not, like the gym calorie math (feature 006: every set
- * counts). Sets are saved unticked by default, so requiring the tick hid real workouts. Weight does not matter.
- */
-const loggedSets = (sets: readonly GymSet[] | null | undefined) => (sets ?? []).filter((s) => s.reps >= 1).length;
+/** Ticked sets with at least one rep count; unticked sets are drafts and count nowhere (feature 025). Weight does not matter. */
+const loggedSets = (sets: readonly GymSet[] | null | undefined) => (sets ?? []).filter((s) => s.completed && s.reps >= 1).length;
 
 export function dayMuscleLoad(entries: readonly Pick<GymEntryView, "exerciseId" | "muscleGroup" | "exerciseKind" | "sets">[]): DayMuscleLoad {
   const direct = new Map<MuscleRegion, number>();

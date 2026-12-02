@@ -38,6 +38,11 @@ export interface DrawerRow {
   completed: boolean;
   /** True once the member changed this row's reps by hand (FR-010). */
   repsEdited: boolean;
+  /**
+   * Feature 025: false = filled in by the app (last session, defaults, Repeat) and never saved unless ticked or edited.
+   * Rows from a saved entry, rows the member added and rows in drafts saved before this flag existed are the member's own.
+   */
+  touched?: boolean;
 }
 
 export interface DrawerState {
@@ -106,10 +111,10 @@ export function initDrawer(input: { exercise: DrawerExercise; draft?: DrawerStat
   const keepTicks = Boolean(input.entry);
   const sets = from?.sets ?? [];
   if (sets.length === 0) {
-    const rows = Array.from({ length: GYM_DEFAULT_SETS }, () => ({ weightKg: 0, reps: GYM_DEFAULT_REPS, completed: false, repsEdited: false }));
+    const rows = Array.from({ length: GYM_DEFAULT_SETS }, () => ({ weightKg: 0, reps: GYM_DEFAULT_REPS, completed: false, repsEdited: false, touched: false }));
     return { mode: "strength", defaultReps: GYM_DEFAULT_REPS, rows, minutes: 0, dirty: false };
   }
-  const rows = sets.map((s) => ({ weightKg: s.weightKg, reps: s.reps, completed: keepTicks && s.completed, repsEdited: false }));
+  const rows = sets.map((s) => ({ weightKg: s.weightKg, reps: s.reps, completed: keepTicks && s.completed, repsEdited: false, touched: keepTicks }));
   return { mode: "strength", defaultReps: rows[rows.length - 1]!.reps, rows, minutes: 0, dirty: false };
 }
 
@@ -128,8 +133,8 @@ function reduce(state: DrawerState, action: DrawerAction): DrawerState {
       if (state.rows.length >= GYM_MAX_SETS) return state;
       const last = state.rows[state.rows.length - 1];
       const row = last
-        ? { ...last, completed: false }
-        : { weightKg: 0, reps: state.defaultReps, completed: false, repsEdited: false };
+        ? { ...last, completed: false, touched: true }
+        : { weightKg: 0, reps: state.defaultReps, completed: false, repsEdited: false, touched: true };
       return { ...state, rows: [...state.rows, row] };
     }
     case "removeSet":
@@ -139,15 +144,15 @@ function reduce(state: DrawerState, action: DrawerAction): DrawerState {
     case "setDefaultReps":
       return withDefaultReps(state, action.value);
     case "weight":
-      return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, weightKg: clampWeight(stepWeight(r.weightKg, action.delta < 0 ? -1 : 1)) })) };
+      return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, weightKg: clampWeight(stepWeight(r.weightKg, action.delta < 0 ? -1 : 1)), touched: true })) };
     case "setWeight":
-      return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, weightKg: clampWeight(action.value) })) };
+      return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, weightKg: clampWeight(action.value), touched: true })) };
     case "reps":
-      return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, reps: clampReps(r.reps + action.delta), repsEdited: true })) };
+      return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, reps: clampReps(r.reps + action.delta), repsEdited: true, touched: true })) };
     case "setReps":
-      return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, reps: clampReps(action.value), repsEdited: true })) };
+      return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, reps: clampReps(action.value), repsEdited: true, touched: true })) };
     case "toggleDone":
-      return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, completed: !r.completed })) };
+      return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, completed: !r.completed, touched: true })) };
     case "minutes":
       return { ...state, minutes: clampMinutes(state.minutes + action.delta * GYM_CARDIO_STEP) };
     case "setMinutes":
@@ -168,6 +173,32 @@ export function drawerReducer(state: DrawerState, action: DrawerAction): DrawerS
   const next = reduce(state, action);
   if (next === state) return state;
   return next.dirty ? next : { ...next, dirty: true };
+}
+
+// ---------------------------------------------------------------- unticked sets (feature 025)
+
+export type UntickedChoice = "done" | "draft" | "discard";
+
+const isOwn = (r: DrawerRow) => r.touched !== false;
+
+/** Rows the member filled in or edited but did not tick: the "N sets not ticked" prompt. */
+export function pendingCount(state: DrawerState): number {
+  return state.mode === "strength" ? state.rows.filter((r) => !r.completed && isOwn(r)).length : 0;
+}
+
+/**
+ * The rows to save after the leave prompt. Untouched prefills are always dropped (they live on screen only); pending
+ * rows are ticked ("done"), kept as drafts ("draft") or dropped ("discard"). Ticked rows are always kept.
+ */
+export function resolveDrawer(state: DrawerState, choice: UntickedChoice): DrawerState {
+  if (state.mode !== "strength") return state;
+  const rows: DrawerRow[] = [];
+  for (const r of state.rows) {
+    if (r.completed) rows.push(r);
+    else if (!isOwn(r) || choice === "discard") continue;
+    else rows.push(choice === "done" ? { ...r, completed: true } : r);
+  }
+  return { ...state, rows };
 }
 
 /** Validates a typed value before it becomes a `set*` action (FR-011, US2-6). */

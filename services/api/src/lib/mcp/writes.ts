@@ -94,7 +94,7 @@ const nf = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const upsertWorkoutLog: Tool = {
   name: "upsert_workout_log",
   description:
-    "Logs a gym exercise for the member, or replaces that exercise's entry for the day (one entry per exercise per day). exercise: an id (gx-..., gc-...) or the exact exercise name. Strength exercises take sets (reps, weightKg; completed defaults to true); cardio exercises take minutes (Incline Treadmill Walk also takes optional inclinePct and speedKmh). Minutes, calories and volume are computed by the app, so do not send them; call update_workout_calories afterwards for a body-weight-based estimate. Only today and the 2 previous days.",
+    "Logs a gym exercise for the member, or replaces that exercise's entry for the day (one entry per exercise per day). exercise: an id (gx-..., gc-...) or the exact exercise name. Strength exercises take sets (reps, weightKg; completed defaults to true; unticked sets are drafts and count toward nothing); cardio exercises take minutes (Incline Treadmill Walk also takes optional inclinePct and speedKmh). Minutes, calories and volume are computed by the app, so do not send them; call update_workout_calories afterwards for a body-weight-based estimate. Only today and the 2 previous days.",
   shape: UpsertWorkoutShape,
   async run(args, ctx) {
     const parsed = UpsertWorkoutInputSchema.safeParse(stripUnknown(args, UpsertWorkoutShape));

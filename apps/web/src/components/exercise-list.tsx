@@ -2,21 +2,30 @@
 
 import { MUSCLE_GROUP_LABELS, type GymExerciseView } from "@calci/shared";
 import { Check, ChevronRight, Plus } from "lucide-react";
+import { notTickedLabel } from "@/lib/plain";
 import { AiBadge } from "./ai-badge";
 
 const nf = new Intl.NumberFormat("en");
 
-/** "3 sets · 1,920 kg" or "25 min" (US3-5). */
+/** "3 sets · 1,920 kg" or "25 min" (US3-5). Ticked sets only: unticked ones are drafts (feature 025). */
 export function gymEntrySummary(entry: NonNullable<GymExerciseView["entry"]>): string {
-  if (entry.sets) return `${entry.sets.length} ${entry.sets.length === 1 ? "set" : "sets"} · ${nf.format(entry.volumeKg ?? 0)} kg`;
+  if (entry.sets) {
+    const n = entry.sets.filter((s) => s.completed).length;
+    return `${n} ${n === 1 ? "set" : "sets"} · ${nf.format(entry.volumeKg ?? 0)} kg`;
+  }
   return `${entry.minutes} min`;
 }
+
+/** Feature 025: draft (unticked) sets saved on this entry. */
+const draftSets = (entry: GymExerciseView["entry"]) => (entry?.sets ?? []).filter((s) => !s.completed).length;
+const tickedSets = (entry: GymExerciseView["entry"]) => (entry?.sets ?? []).filter((s) => s.completed).length;
 
 export function ExerciseList({
   exercises,
   drafts,
   showGroup,
   canAdd,
+  editable,
   onOpen,
   onEdit,
   onAddCustom,
@@ -25,6 +34,8 @@ export function ExerciseList({
   drafts: ReadonlySet<string>;
   showGroup: boolean;
   canAdd: boolean;
+  /** Draft sets are labelled only while the day can be edited; a locked day shows ticked sets only. */
+  editable: boolean;
   onOpen: (exerciseId: string) => void;
   onEdit: (exerciseId: string) => void;
   onAddCustom: () => void;
@@ -37,6 +48,9 @@ export function ExerciseList({
       {exercises.map((e) => {
         const logged = e.entry;
         const draft = drafts.has(e.exerciseId);
+        const unticked = editable && logged?.sets ? draftSets(logged) : 0;
+        // A strength entry with nothing ticked has no done summary (its sets are drafts).
+        const done = logged && (!logged.sets || tickedSets(logged) > 0);
         return (
           <li key={e.exerciseId}>
             <div className="flex items-stretch">
@@ -50,7 +64,9 @@ export function ExerciseList({
                   <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
                     {showGroup ? <span>{MUSCLE_GROUP_LABELS[e.group]}</span> : null}
                     {!e.isBuiltIn ? <span>Yours</span> : null}
-                    {logged ? (
+                    {unticked > 0 ? (
+                      <span className="font-medium text-warning">{notTickedLabel(unticked)}</span>
+                    ) : done ? (
                       <span className="inline-flex items-center gap-1 font-medium text-success">
                         <Check aria-hidden size={14} strokeWidth={2} />
                         {gymEntrySummary(logged)} · {logged.calories} kcal

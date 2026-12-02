@@ -11,7 +11,7 @@
  *   pnpm admin squad timezone <IANA> [--stage dev|prod]            (feature 013: month boundaries for the boards)
  *   pnpm admin squad migrate-reactions [--stage dev|prod]          (feature 013: high-fives become 💪, safe to re-run)
  *   pnpm admin gym merge <gx-id> <gc-id>... [--dry-run] [--stage dev|prod]  (members' own exercises → a library exercise, history kept)
- *   pnpm admin gym volume-backfill [--stage dev|prod]              (feature 023: stored volume from ticked sets only, safe to re-run)
+ *   pnpm admin gym volume-backfill [--stage dev|prod]              (features 023/025: stored volume, minutes and calories from ticked sets only, safe to re-run)
  *   pnpm admin admins add|remove <username> [--stage dev|prod]     (feature 015: the Cognito group "admin" manages the exercise library)
  *   pnpm admin admins list [--stage dev|prod]
  *

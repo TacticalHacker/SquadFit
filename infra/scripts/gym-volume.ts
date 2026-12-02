@@ -4,9 +4,10 @@ import { gymTotals } from "@calci/shared";
 import { DynamoProfileRepo } from "../../services/api/src/lib/profile-repo";
 
 /**
- * `pnpm admin gym volume-backfill` (feature 023): stored gym volume counts ticked sets only. Recomputes `volumeKg` on
- * every strength entry and rewrites it where it differs, conditional on `updatedAt` (a member's save in between wins).
- * Safe to re-run. Prints counts only, never names or sets.
+ * `pnpm admin gym volume-backfill` (features 023 and 025): stored gym figures count ticked sets only. Recomputes
+ * `volumeKg`, `minutes` and `calories` on every strength entry and rewrites them where they differ, conditional on
+ * `updatedAt` (a member's save in between wins). An entry with an AI adjustment (`aiNote`) keeps its minutes and
+ * calories and only gets volume. Never ticks, deletes or changes a set. Safe to re-run. Prints counts only.
  */
 export async function backfillGymVolume(client: DynamoDBClient, table: string): Promise<{ members: number; checked: number; updated: number }> {
   const doc = DynamoDBDocumentClient.from(client);
@@ -27,16 +28,22 @@ export async function backfillGymVolume(client: DynamoDBClient, table: string): 
       for (const item of res.Items ?? []) {
         if (item.kind !== "gym" || !Array.isArray(item.sets)) continue;
         checked++;
-        const volumeKg = gymTotals(item.sets as { reps: number; weightKg: number; completed: boolean }[]).volumeKg;
-        if (item.volumeKg === volumeKg) continue;
+        const t = gymTotals(item.sets as { reps: number; weightKg: number; completed: boolean }[]);
+        const keepAi = typeof item.aiNote === "string";
+        const same = item.volumeKg === t.volumeKg && (keepAi || (item.minutes === t.minutes && item.calories === t.calories));
+        if (same) continue;
         try {
           await doc.send(
             new UpdateCommand({
               TableName: table,
               Key: { pk: item.pk, sk: item.sk },
-              UpdateExpression: "SET volumeKg = :v",
+              UpdateExpression: keepAi ? "SET volumeKg = :v" : "SET volumeKg = :v, minutes = :m, calories = :c",
               ConditionExpression: "updatedAt = :u",
-              ExpressionAttributeValues: { ":v": volumeKg, ":u": item.updatedAt },
+              ExpressionAttributeValues: {
+                ":v": t.volumeKg,
+                ":u": item.updatedAt,
+                ...(keepAi ? {} : { ":m": t.minutes, ":c": t.calories }),
+              },
             }),
           );
           updated++;
