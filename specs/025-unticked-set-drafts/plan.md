@@ -1,113 +1,94 @@
-# Implementation Plan: [FEATURE]
+# Implementation Plan: Catch unticked sets
 
-**Branch**: `[###-feature-name]` | **Date**: [DATE] | **Spec**: [link]
+**Branch**: `025-unticked-set-drafts` | **Date**: 2026-12-02 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `/specs/[###-feature-name]/spec.md`
-
-**Note**: This template is filled in by the `/speckit-plan` command; its definition describes the execution workflow.
+**Input**: Feature specification from `/specs/025-unticked-set-drafts/spec.md`
 
 ## Summary
 
-[Extract from feature spec: primary requirement + technical approach from research]
+Unticked sets become drafts that count toward nothing. To get there:
+- `gymTotals` counts minutes and calories per ticked set (volume already did), and the muscle map follows.
+- The gym drawer tracks which rows the member touched. Untouched prefills are never saved. Leaving with edited, unticked rows opens a "N sets not ticked" sheet (Mark done / Keep as draft / Discard).
+- The Gym list labels draft sets in amber.
+- `GET /workouts/gym` returns `earlierDrafts` for a once-per-device morning line.
+- The existing volume backfill also rewrites minutes and calories.
+
+No new routes, items or infrastructure. See [research.md](research.md).
 
 ## Technical Context
 
-<!--
-  ACTION REQUIRED: Replace the content in this section with the technical details
-  for the project. The structure here is presented in advisory capacity to guide
-  the iteration process.
--->
+**Language/Version**: TypeScript 6 (strict), Node.js 24
 
-**Language/Version**: [e.g., Python 3.11, Swift 5.9, Rust 1.75 or NEEDS CLARIFICATION]
+**Primary Dependencies**: Next.js 16 App Router, Tailwind 4, zod, AWS SDK v3 (DynamoDB), lucide-react
 
-**Primary Dependencies**: [e.g., FastAPI, UIKit, LLVM or NEEDS CLARIFICATION]
+**Storage**: DynamoDB single table (existing gym entry items; no new keys)
 
-**Storage**: [if applicable, e.g., PostgreSQL, CoreData, files or N/A]
+**Testing**: Vitest (lean-test rule, constitution III)
 
-**Testing**: [e.g., pytest, XCTest, cargo test or NEEDS CLARIFICATION]
+**Target Platform**: AWS Lambda (arm64) + Amplify-hosted Next.js, mobile-first web
 
-**Target Platform**: [e.g., Linux server, iOS 15+, WASM or NEEDS CLARIFICATION]
+**Project Type**: web app (monorepo: `apps/web`, `services/api`, `packages/shared`, `infra`)
 
-**Project Type**: [e.g., library/cli/web-service/mobile-app/compiler/desktop-app or NEEDS CLARIFICATION]
+**Performance Goals**: today's Gym view adds one range query (2 days); no new requests from the browser
 
-**Performance Goals**: [domain-specific, e.g., 1000 req/s, 10k lines/sec, 60 fps or NEEDS CLARIFICATION]
+**Constraints**: Api stack at 486/500 CloudFormation resources, so no new routes. Member timezone for "today".
 
-**Constraints**: [domain-specific, e.g., <200ms p95, <100MB memory, offline-capable or NEEDS CLARIFICATION]
-
-**Scale/Scope**: [domain-specific, e.g., 10k users, 1M LOC, 50 screens or NEEDS CLARIFICATION]
+**Scale/Scope**: a few dozen members; the migration scans every member's entries once
 
 ## Constitution Check
 
-*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+| Principle | Status |
+|---|---|
+| I. Spec-driven | ✅ spec 025, no behaviour outside it |
+| II. Type safety | ✅ `earlierDrafts` added to `GymViewSchema` (zod, both ends) |
+| III. Test-first domain | ✅ tests first for `gymTotals` (ticked-only), `pendingCount`/`resolveDrawer`, `draftSetsByDay`. No UI tests (lean rule). |
+| IV. IaC / serverless | ✅ no infra change |
+| V. Server-authoritative | ✅ server recomputes totals from sets; client preview uses the same `gymTotals`; "today" from profile timezone |
+| VI. Visibility | ✅ drafts and `earlierDrafts` are owner-only; squad/public/MCP responses unchanged |
+| VII. Simplicity | ✅ reuses `completed: false`, the existing backfill and route |
 
-[Gates determined based on constitution file]
+Post-design re-check: unchanged, all pass.
 
 ## Project Structure
 
 ### Documentation (this feature)
 
 ```text
-specs/[###-feature]/
-├── plan.md              # This file (/speckit-plan command output)
-├── research.md          # Phase 0 output (/speckit-plan command)
-├── data-model.md        # Phase 1 output (/speckit-plan command)
-├── quickstart.md        # Phase 1 output (/speckit-plan command)
-├── contracts/           # Phase 1 output (/speckit-plan command)
-└── tasks.md             # Phase 2 output (/speckit-tasks command - NOT created by /speckit-plan)
+specs/025-unticked-set-drafts/
+├── plan.md
+├── research.md
+├── data-model.md
+├── quickstart.md
+├── contracts/gym-view.md
+└── tasks.md            # /speckit-tasks
 ```
 
 ### Source Code (repository root)
-<!--
-  ACTION REQUIRED: Replace the placeholder tree below with the concrete layout
-  for this feature. Delete unused options and expand the chosen structure with
-  real paths (e.g., apps/admin, packages/something). The delivered plan must
-  not include Option labels.
--->
 
 ```text
-# [REMOVE IF UNUSED] Option 1: Single project (DEFAULT)
-src/
-├── models/
-├── services/
-├── cli/
-└── lib/
-
-tests/
-├── contract/
-├── integration/
-└── unit/
-
-# [REMOVE IF UNUSED] Option 2: Web application (when "frontend" + "backend" detected)
-backend/
-├── src/
-│   ├── models/
-│   ├── services/
-│   └── api/
-└── tests/
-
-frontend/
-├── src/
-│   ├── components/
-│   ├── pages/
-│   └── services/
-└── tests/
-
-# [REMOVE IF UNUSED] Option 3: Mobile + API (when "iOS/Android" detected)
-api/
-└── [same as backend above]
-
-ios/ or android/
-└── [platform-specific structure: feature modules, UI flows, platform tests]
+packages/shared/src/
+├── domain/gym.ts              # gymTotals: minutes/calories ticked-only
+├── domain/gym-drawer.ts       # DrawerRow.touched, pendingCount, resolveDrawer
+├── domain/muscle-map.ts       # ticked sets only
+├── domain/gym-drafts.ts       # NEW draftSetsByDay
+└── contracts/gym.ts           # GymViewSchema.earlierDrafts
+services/api/src/
+├── lib/gym-view-loader.ts     # earlierDrafts for today
+└── lib/mcp/writes.ts          # tool description
+apps/web/src/
+├── components/bottom-sheet.tsx    # onBeforeClose
+├── components/gym-drawer.tsx      # prompt sheet, Save path, locked rows
+├── components/exercise-list.tsx   # "N not ticked" label, ticked-only summary
+├── components/gym-screen.tsx      # morning review line
+├── lib/draft-review.ts            # NEW once-per-device marker
+└── lib/plain.ts                   # wording
+infra/scripts/
+├── gym-volume.ts              # also minutes/calories (skip aiNote)
+└── admin.ts                   # help text
 ```
 
-**Structure Decision**: [Document the selected structure and reference the real
-directories captured above]
+**Structure Decision**: existing monorepo layout; one new pure domain file and one small web lib.
 
 ## Complexity Tracking
 
-> **Fill ONLY if Constitution Check has violations that must be justified**
-
-| Violation | Why Needed | Simpler Alternative Rejected Because |
-|-----------|------------|-------------------------------------|
-| [e.g., 4th project] | [current need] | [why 3 projects insufficient] |
-| [e.g., Repository pattern] | [specific problem] | [why direct DB access insufficient] |
+None.

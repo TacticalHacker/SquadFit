@@ -151,7 +151,7 @@ The day after leaving drafts, the Workouts screen shows them once: "Yesterday: 3
 
 **Migration**
 
-- **FR-015**: A one-off, re-runnable operator command MUST recompute every stored gym entry's figures under FR-001/FR-002 and then rebuild squad stats, raid contributions (including ended raids) and Hall of Fame data for every member.
+- **FR-015**: A one-off, re-runnable operator command MUST recompute every stored gym entry's figures under FR-001/FR-002, then squad stats, live raid contributions and Hall of Fame data MUST be rebuilt for every member (the existing squad backfill). Ended raids already counted ticked sets only, so their totals do not change.
 - **FR-016**: The migration MUST NOT tick, delete or change any set; it changes only derived figures. Running it twice MUST give the same result.
 
 **Agents**
