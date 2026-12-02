@@ -499,3 +499,22 @@ export function timeAgo(iso: string, now: Date): string {
   if (s < 7 * 86_400) return plural(Math.floor(s / 86_400), "day") + " ago";
   return shortDate(iso.slice(0, 10));
 }
+
+// ---------------------------------------------------------------- unticked sets (feature 025)
+
+export const UNTICKED_COPY = {
+  body: "Only ticked sets count.",
+  done: "Mark done",
+  draft: "Keep as draft",
+  discard: "Discard",
+  nothingToSave: "Tick the sets you did, then save.",
+  review: "Review",
+  dismissReview: "Dismiss",
+} as const;
+/** Leave prompt title: "2 sets not ticked". */
+export const untickedTitle = (n: number) => `${plural(n, "set")} not ticked`;
+/** Exercise row label: "2 not ticked". */
+export const notTickedLabel = (n: number) => `${nf.format(n)} not ticked`;
+/** Morning line: "Yesterday: 3 sets not ticked". */
+export const draftReviewLine = (date: string, yesterday: string, n: number) =>
+  `${weightDayLabel(date, "", yesterday)}: ${untickedTitle(n)}`;

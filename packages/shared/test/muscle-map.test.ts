@@ -32,15 +32,15 @@ describe("MUSCLE_MAP", () => {
 });
 
 describe("dayMuscleLoad", () => {
-  it("weights primary sets 1 and secondary 0.5, ticked or not (spec worked example)", () => {
+  it("weights primary sets 1 and secondary 0.5; unticked sets are drafts and count nowhere (feature 025)", () => {
     const load = dayMuscleLoad([
       strength("gx-bench-press", "chest", [...sets(2), ...sets(2, false), ...sets(1, true, 0)]),
       strength("gx-tricep-pushdown", "arms", sets(2)),
       { exerciseId: "gx-stairmaster", muscleGroup: "cardio", exerciseKind: "cardio", sets: null },
     ]);
-    expect(load.chest).toEqual({ direct: 4, indirect: 0, score: 4, step: 2 });
-    expect(load["front-delts"]).toEqual({ direct: 0, indirect: 4, score: 2, step: 1 });
-    expect(load.triceps).toEqual({ direct: 2, indirect: 4, score: 4, step: 2 });
+    expect(load.chest).toEqual({ direct: 2, indirect: 0, score: 2, step: 1 });
+    expect(load["front-delts"]).toEqual({ direct: 0, indirect: 2, score: 1, step: 1 });
+    expect(load.triceps).toEqual({ direct: 2, indirect: 2, score: 3, step: 2 });
     expect(load.calves.score).toBe(0);
   });
 
