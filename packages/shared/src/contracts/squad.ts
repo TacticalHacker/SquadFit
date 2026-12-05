@@ -54,7 +54,7 @@ export type Streak = z.infer<typeof StreakSchema>;
 export const SquadFeedItemSchema = z.strictObject({
   id: z.string(),
   member: SquadMemberSchema,
-  kind: z.enum(["pr", "streak_week", "first_workout", "protein_streak", "step_streak", "badge", "workout_day"]),
+  kind: z.enum(["pr", "streak_week", "first_workout", "protein_streak", "step_streak", "badge", "workout_day", "league_pass", "league_champion", "title"]),
   date: DateSchema,
   pr: z
     .strictObject({
@@ -74,6 +74,13 @@ export const SquadFeedItemSchema = z.strictObject({
   club: z.enum(["club225", "club300", "club400", "club450", "club500"]).nullable(),
   /** Feature 016: a workout day the member posted; computed on read. Absent/null for other kinds. */
   workout: FeedWorkoutSchema.nullable().default(null),
+  /** Feature 026: league cards. `passed` is null for `league_champion`. */
+  league: z
+    .strictObject({ passed: SquadMemberSchema.nullable(), rank: z.number().int().nullable(), weekStart: DateSchema.nullable(), points: z.number().int().nullable() })
+    .nullable()
+    .default(null),
+  /** Feature 026: a monthly title won (TitleId; kept as a string here to avoid a contracts cycle). */
+  title: z.strictObject({ title: z.string(), month: z.string(), value: z.number() }).nullable().default(null),
   reactions: z.strictObject({
     fire: z.strictObject({ count: z.number().int().min(0), mine: z.boolean() }),
     muscle: z.strictObject({ count: z.number().int().min(0), mine: z.boolean() }),

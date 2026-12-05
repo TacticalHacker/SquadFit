@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
-import { MemberProfileSchema, TimelineSchema } from "@calci/shared";
+import { MemberProfileSchema, TimelineSchema, WeightViewSchema } from "@calci/shared";
+import { BodyweightSquadCard } from "@/components/bodyweight-squad-card";
 import { linkClass } from "@/components/form-bits";
 import { MemberProfileView } from "@/components/member-profile";
 import { Timeline } from "@/components/timeline";
@@ -11,12 +12,15 @@ import { requireProfile } from "@/server/session";
 export const metadata = { title: "Member · SquadFit" };
 
 async function MemberContent({ params }: { params: PageProps<"/squad/[memberId]">["params"] }) {
-  await requireProfile();
+  const { userId, profile: own } = await requireProfile();
   const { memberId } = await params;
   const id = encodeURIComponent(memberId);
+  const isYou = memberId === userId;
   const loaded = await Promise.all([
     apiFetch(`/squad/members/${id}`, { schema: MemberProfileSchema }),
     apiFetch(`/squad/members/${id}/timeline`, { schema: TimelineSchema }),
+    // Feature 026: bodyweight moved off /squad to your own profile, for your eyes only (FR-032). Optional.
+    isYou ? apiFetch("/me/weight?range=M", { schema: WeightViewSchema }).catch(() => null) : Promise.resolve(null),
   ]).catch((err: unknown) => {
     if (err instanceof ApiRequestError && err.code === "MEMBER_PRIVATE") return null;
     throw err;
@@ -24,10 +28,11 @@ async function MemberContent({ params }: { params: PageProps<"/squad/[memberId]"
   if (!loaded) {
     return <p className="rounded-lg border border-dashed border-line-strong px-4 py-6 text-center text-sm text-muted">This member keeps their log private.</p>;
   }
-  const [profile, timeline] = loaded;
+  const [profile, timeline, weight] = loaded;
   return (
     <div className="flex flex-col gap-5">
       <MemberProfileView profile={profile} />
+      {weight ? <BodyweightSquadCard initialView={weight} timezone={own.timezone} /> : null}
       <section aria-labelledby="timeline-heading" className="flex flex-col gap-3">
         <h2 id="timeline-heading" className="text-xl font-semibold">
           Activity

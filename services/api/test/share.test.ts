@@ -44,7 +44,7 @@ describe("GET /me/share/{date}", () => {
 });
 
 describe("posting a workout day to the squad feed", () => {
-  it("lists one item with the workout figures, never duplicates, and unposting keeps the profile reactions", async () => {
+  it("lists one item with the workout figures, never duplicates, and unposting keeps the session card and its reactions", async () => {
     const { deps } = await setup();
     expect((await post(deps, TODAY, "remove")).body.post).toEqual({ posted: true, hasPhoto: false, canPost: true });
     const first = await feed(deps);
@@ -59,7 +59,8 @@ describe("posting a workout day to the squad feed", () => {
     expect(again[0]!.createdAt).toBe(item.createdAt);
 
     await unpost(deps, TODAY);
-    expect((await feed(deps)).some((i) => i.id === DAY_ID)).toBe(false);
+    // Feature 026: every workout day is a session card; unposting only drops the post (photo, post time).
+    expect((await feed(deps)).filter((i) => i.id === DAY_ID)).toHaveLength(1);
     const timeline = await timelineGet(makeEvent({ sub: "user-2", pathParameters: { memberId: "user-1" } }), deps).then(parse);
     const card = timeline.body.items.find((i: { type: string; card?: { id: string } }) => i.card?.id === DAY_ID);
     expect(card.card.reactions.fire.count).toBe(1);

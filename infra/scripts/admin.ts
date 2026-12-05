@@ -10,6 +10,8 @@
  *   pnpm admin squad backfill [--stage dev|prod]                   (feature 010: build squad stats from history, no feed items)
  *   pnpm admin squad timezone <IANA> [--stage dev|prod]            (feature 013: month boundaries for the boards)
  *   pnpm admin squad migrate-reactions [--stage dev|prod]          (feature 013: high-fives become 💪, safe to re-run)
+ *   pnpm admin squad migrate-sessions [--stage dev|prod]           (feature 026: PR cards fold into session cards, safe to re-run)
+ *   pnpm admin squad league-backfill [--stage dev|prod]            (feature 026: this week's league points for every member)
  *   pnpm admin gym merge <gx-id> <gc-id>... [--dry-run] [--stage dev|prod]  (members' own exercises → a library exercise, history kept)
  *   pnpm admin gym volume-backfill [--stage dev|prod]              (features 023/025: stored volume, minutes and calories from ticked sets only, safe to re-run)
  *   pnpm admin admins add|remove <username> [--stage dev|prod]     (feature 015: the Cognito group "admin" manages the exercise library)
@@ -37,6 +39,11 @@ import { DynamoProfileRepo } from "../../services/api/src/lib/profile-repo";
 import { DynamoSquadRepo } from "../../services/api/src/lib/squad-repo";
 import { DynamoRaidRepo } from "../../services/api/src/lib/raid-repo";
 import { refreshSquadStats } from "../../services/api/src/lib/squad-stats";
+import { DynamoActivityRepo } from "../../services/api/src/lib/activity-repo";
+import { DynamoFoodRepo } from "../../services/api/src/lib/food-repo";
+import { DynamoLeagueRepo } from "../../services/api/src/lib/league-repo";
+import { refreshLeague } from "../../services/api/src/lib/league";
+import { migrateMemberSessions } from "../../services/api/src/lib/session-migrate";
 import { DynamoWaitlistRepo } from "../../services/api/src/lib/waitlist-repo";
 import { DynamoWorkoutRepo } from "../../services/api/src/lib/workout-repo";
 import { AWS_REGION } from "../lib/config";
@@ -55,6 +62,8 @@ const USAGE = `Usage:
   pnpm admin squad backfill [--stage dev|prod]
   pnpm admin squad timezone <IANA> [--stage dev|prod]
   pnpm admin squad migrate-reactions [--stage dev|prod]
+  pnpm admin squad migrate-sessions [--stage dev|prod]
+  pnpm admin squad league-backfill [--stage dev|prod]
   pnpm admin gym merge <gx-id> <gc-id>... [--dry-run] [--stage dev|prod]
   pnpm admin gym volume-backfill [--stage dev|prod]
   pnpm admin admins add|remove <username> [--stage dev|prod]
@@ -214,6 +223,34 @@ async function main() {
       const r = await new DynamoSquadRepo(table, ddb).migrateHighFives();
       // Counts only (constitution VI).
       return void console.log(`high-fives converted: ${r.highFives}, feed items updated: ${r.items}`);
+    }
+    if (username === "migrate-sessions") {
+      const squad = new DynamoSquadRepo(table, ddb);
+      let prCards = 0;
+      let reactions = 0;
+      for (const m of await new DynamoProfileRepo(table, ddb).listCommunity()) {
+        const r = await migrateMemberSessions(m.userId, squad);
+        prCards += r.prCards;
+        reactions += r.reactions;
+      }
+      // Counts only (constitution VI).
+      return void console.log(`PR cards folded into sessions: ${prCards}, reactions moved: ${reactions}`);
+    }
+    if (username === "league-backfill") {
+      const deps = {
+        profiles: new DynamoProfileRepo(table, ddb),
+        workouts: new DynamoWorkoutRepo(table, ddb),
+        squad: new DynamoSquadRepo(table, ddb),
+        activity: new DynamoActivityRepo(table, ddb),
+        food: new DynamoFoodRepo(table, ddb),
+        league: new DynamoLeagueRepo(table, ddb),
+        now: () => new Date(),
+      };
+      const members = await deps.profiles.listCommunity();
+      let scored = 0;
+      for (const m of members) if ((await refreshLeague(m.userId, deps)) !== null) scored++;
+      // Counts only: never names, points or ranks (constitution VI).
+      return void console.log(`members: ${members.length}, with points this week: ${scored}`);
     }
     if (username !== "backfill") fail(USAGE);
     const deps = { profiles: new DynamoProfileRepo(table, ddb), workouts: new DynamoWorkoutRepo(table, ddb), squad: new DynamoSquadRepo(table, ddb), raids: new DynamoRaidRepo(table, ddb), now: () => new Date() };

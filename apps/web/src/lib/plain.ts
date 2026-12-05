@@ -231,9 +231,17 @@ export function feedLine(i: SquadFeedItem): string {
   if (i.kind === "streak_week") return i.week && i.week > 1 ? ` hit the workout goal ${i.week} weeks in a row` : " hit the workout goal this week";
   if (i.kind === "protein_streak") return " hit the protein goal 7 days in a row";
   if (i.kind === "step_streak") return " hit the step goal 7 days in a row";
-  if (i.kind === "workout_day") return " shared a workout";
+  if (i.kind === "workout_day" && i.workout) return ` · ${sessionCardLine(i.workout)}`;
+  if (i.kind === "workout_day") return " worked out";
+  if (i.kind === "league_pass" && i.league?.passed) return ` passed ${i.league.passed.displayName}${i.league.rank ? ` → #${i.league.rank}` : ""}`;
+  if (i.kind === "league_champion") return " is this week's league champion";
+  if (i.kind === "title" && i.title) return ` earned ${TITLE_NAME[i.title.title as TitleId] ?? i.title.title}`;
   return " logged their first workout";
 }
+
+/** Feature 026 session card: "Chest day · 6 exercises · 3 PRs". */
+export const sessionCardLine = (w: { label: string | null; exerciseCount: number; prs: readonly unknown[] }) =>
+  [w.label, exercisesCount(w.exerciseCount), w.prs.length ? plural(w.prs.length, "PR") : null].filter(Boolean).join(" · ");
 
 // ---------------------------------------------------------------- workouts and sets
 
