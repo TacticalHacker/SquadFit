@@ -9,6 +9,7 @@ describe("plain wording", () => {
     expect(setSummary([s(25, 10), s(30, 10), s(35, 10)], false)).toBe("3 sets · 25 kg → 30 kg → 35 kg · 10 reps each");
     expect(setSummary([s(25, 12), s(30, 10), s(35, 8), s(40, 1, false)], false)).toBe("3 sets · 25 kg → 30 kg → 35 kg · 12, 10, 8 reps");
     expect(setSummary([s(15, 12), s(15, 10)], true)).toBe("2 sets at 15 kg per dumbbell · 12, 10 reps");
+    expect(setSummary([s(0, 15), s(0, 12)], false)).toBe("2 sets · 15, 12 reps");
     expect(setSummary([s(20, 5, false)], false)).toBe("No sets finished");
   });
 

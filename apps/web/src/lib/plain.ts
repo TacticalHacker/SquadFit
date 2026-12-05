@@ -257,6 +257,9 @@ export function setSummary(sets: readonly { weightKg: number; reps: number; comp
   const n = plural(done.length, "set");
   const sameW = done.every((s) => s.weightKg === done[0]!.weightKg);
   const sameR = done.every((s) => s.reps === done[0]!.reps);
+  if (done.every((s) => s.weightKg === 0)) {
+    return sameR ? `${n} of ${plural(done[0]!.reps, "rep")}` : `${n} · ${done.map((s) => s.reps).join(", ")} reps`;
+  }
   if (sameW && sameR) return `${n} of ${plural(done[0]!.reps, "rep")} at ${w(done[0]!.weightKg, perDumbbell)}`;
   const reps = sameR ? `${plural(done[0]!.reps, "rep")} each` : `${done.map((s) => s.reps).join(", ")} reps`;
   if (sameW) return `${n} at ${w(done[0]!.weightKg, perDumbbell)} · ${reps}`;
@@ -264,6 +267,7 @@ export function setSummary(sets: readonly { weightKg: number; reps: number; comp
 }
 
 export const bestSet = (weightKg: number, reps: number, perDumbbell = false) => `Best: ${w(weightKg, perDumbbell)} × ${plural(reps, "rep")}`;
+export const bestRepsLine = (reps: number) => `Best: ${plural(reps, "rep")}`;
 export const heaviestLift = (name: string | null, weightKg: number, reps: number) => `Heaviest lift: ${name ? `${name} ` : ""}${kg(weightKg)} × ${plural(reps, "rep")}`;
 export const cardioLine = (name: string, mins: number) => `${name} · ${minutes(mins)}`;
 export function sessionLine(mins: number, exercises: number, liftedKg: number): string {

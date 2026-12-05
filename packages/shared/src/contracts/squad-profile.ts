@@ -53,6 +53,7 @@ export const ExerciseSummarySchema = z.strictObject({
   minutes: z.number(),
   volumeKg: z.number(),
   topSet: TopSetSchema.nullable(),
+  bestReps: z.number().int().optional(),
   sets: z.array(SetRowSchema).optional(),
 });
 export const SessionSchema = z.discriminatedUnion("kind", [

@@ -22,6 +22,8 @@ export interface ExerciseSummary {
   minutes: number;
   volumeKg: number;
   topSet: { weightKg: number; reps: number } | null;
+  /** Most reps of a ticked 0 kg set, only when there is no `topSet` (bodyweight moves). */
+  bestReps?: number;
   sets?: SetRow[];
 }
 export type Session =
@@ -54,6 +56,8 @@ function summarize(e: ProfileEntry, withSets: boolean): ExerciseSummary {
   const top = working.length
     ? working.reduce((a, b) => (b.weightKg > a.weightKg || (b.weightKg === a.weightKg && b.reps > a.reps) ? b : a))
     : null;
+  const bodyweightReps =
+    kind === "strength" && !top ? Math.max(0, ...setsOf(e).filter((s) => s.completed).map((s) => s.reps)) : 0;
   return {
     exerciseId: e.workoutId,
     exerciseName: e.name,
@@ -61,6 +65,7 @@ function summarize(e: ProfileEntry, withSets: boolean): ExerciseSummary {
     minutes: e.minutes,
     volumeKg: working.reduce((t, s) => t + s.reps * tenths(s.weightKg), 0) / 10,
     topSet: top ? { weightKg: top.weightKg, reps: top.reps } : null,
+    ...(bodyweightReps > 0 ? { bestReps: bodyweightReps } : {}),
     ...(withSets && kind === "strength" ? { sets: setsOf(e).map((s) => ({ weightKg: s.weightKg, reps: s.reps, completed: s.completed })) } : {}),
   };
 }

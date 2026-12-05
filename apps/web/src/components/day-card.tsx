@@ -7,7 +7,7 @@ import type { DayCard as DayCardData, DayLog } from "@calci/shared";
 import { loadDay } from "@/server/actions/squad";
 import { Avatar } from "./avatar";
 import { cardClass, badgeClass } from "./form-bits";
-import { INFO, bestSet, cardioLine, heaviestLift, isDumbbell, kg, minutes, sessionLine, setSummary } from "@/lib/plain";
+import { INFO, bestRepsLine, bestSet, cardioLine, heaviestLift, isDumbbell, kg, minutes, sessionLine, setSummary } from "@/lib/plain";
 import { InfoTip } from "./info-tip";
 import { Reactions } from "./reactions";
 import { NutritionDay } from "./nutrition-view";
@@ -47,7 +47,9 @@ export function SessionList({ sessions, detailed }: { sessions: Sessions; detail
                         ? setSummary(e.sets, isDumbbell(e.exerciseId, e.exerciseName))
                         : e.topSet
                           ? bestSet(e.topSet.weightKg, e.topSet.reps, isDumbbell(e.exerciseId, e.exerciseName))
-                          : "No sets finished"}
+                          : e.bestReps
+                            ? bestRepsLine(e.bestReps)
+                            : "No sets finished"}
                     </span>
                   </li>
                 ),
