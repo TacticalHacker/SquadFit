@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rankLeague, rivalPath, scoreWeek, titleStandings, type WeekFacts } from "./league";
+import { pointsBefore, rankLeague, rivalPath, scoreWeek, titleStandings, type WeekFacts } from "./league";
 
 const WS = "2026-11-30"; // Monday
 const d = (i: number) => `2026-12-0${i}`.replace("2026-12-00", "2026-11-30"); // 0 = Mon 30 Nov, 1 = Tue 1 Dec …
@@ -31,6 +31,14 @@ describe("scoreWeek", () => {
   it("gives the streak bonus only with a workout day, and 0 for an empty week", () => {
     expect(scoreWeek(facts({ streakAtStart: 16, target: 4, workoutDays: [d(0), d(1)] })).total).toBe(30);
     expect(scoreWeek(facts({ streakAtStart: 16 })).total).toBe(0);
+  });
+});
+
+describe("pointsBefore", () => {
+  it("is the week's points from days before the given date (the 00:00 baseline)", () => {
+    const f = facts({ target: 2, workoutDays: [d(0), d(5)], prs: [{ date: d(5), exerciseId: "a" }] });
+    expect(pointsBefore(f, d(5))).toBe(10);
+    expect(scoreWeek(f).total).toBe(10 + 10 + 25 + 15);
   });
 });
 
@@ -66,6 +74,11 @@ describe("rivalPath", () => {
       { type: "workout_day", count: 1, points: 10 },
       { type: "pr", count: 1, points: 15 },
     ]);
+  });
+
+  it("counts the target bonus a workout would trigger (3 days done, target 4 → +35)", () => {
+    const f = facts({ target: 4, workoutDays: [d(0), d(1), d(4)] });
+    expect(rivalPath({ ...base, facts: f, gap: 20 })).toEqual([{ type: "workout_day", count: 1, points: 35 }]);
   });
 
   it("returns null when nothing left this week can close the gap", () => {

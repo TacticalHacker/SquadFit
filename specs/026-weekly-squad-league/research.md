@@ -22,8 +22,8 @@
 
 ## R4. Movement (▲/▼) without a 00:00 job
 
-- **Decision**: each week item keeps `dayStart = { date, points, reachedAt }`: the values before the first change on a new squad date. Ranks "at 00:00 today" = each member's `dayStart.points` if `dayStart.date` is today (squad date), else their current points. The movement is the difference between those ranks and the live ranks. On the first day of a week there is no earlier rank, so movement is `null` ("—" in the UI).
-- **Rationale**: it gives the same answer as a daily snapshot, with no scheduled write.
+- **Decision** (revised 2026-12-05): the rank at 00:00 today comes from each member's facts dated before today (`pointsBefore(facts, squad today)`), compared with the live ranks. On the first day of a week there is no earlier rank, so movement is `null` ("—" in the UI). A stored per-day snapshot was dropped: items first written today (e.g. by the backfill) had a 0 baseline, so nobody showed movement.
+- **Rationale**: no scheduled write, and the answer doesn't depend on when an item was first written.
 
 ## R5. Ties and "reached first"
 

@@ -3,7 +3,7 @@ import { DateSchema, LeagueHistorySchema, LeagueResponseSchema, LeagueWeekRespon
 import { getCaller } from "../lib/auth";
 import { getDeps, type Deps } from "../lib/deps";
 import { apiError, ok } from "../lib/http";
-import { loadClosedWeek, loadHistory, loadLeague, squadClock } from "../lib/league";
+import { loadClosedWeek, loadHistory, loadLeague, safeRefreshLeague, squadClock } from "../lib/league";
 import { squadSettingsOf } from "../lib/profile-repo";
 
 /**
@@ -27,6 +27,8 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
     return ok(LeagueWeekResponseSchema.parse(await loadClosedWeek(caller.userId, week.data, deps)));
   }
 
+  // Your own week is rebuilt first, so your points, gap and rival path never trail your latest log.
+  await safeRefreshLeague(caller.userId, deps);
   const league = await loadLeague(caller.userId, deps);
   return ok(
     LeagueResponseSchema.parse({

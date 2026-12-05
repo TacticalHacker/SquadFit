@@ -72,6 +72,17 @@ describe("scoring", () => {
   });
 });
 
+describe("session feed order", () => {
+  it("lists newest day first, even when an earlier day is logged later", async () => {
+    const { deps } = await setup();
+    await bench(deps, "user-1", "2026-11-11", 60, 8);
+    await bench(deps, "user-1", "2026-11-09", 60, 8); // backfilled after today's session
+    await bench(deps, "user-1", "2026-11-10", 60, 8);
+    const items = (await feedGet(makeEvent({ sub: "user-2" }), deps).then(parse)).body.items;
+    expect(items.filter((i: { kind: string }) => i.kind === "workout_day").map((i: { date: string }) => i.date)).toEqual(["2026-11-11", "2026-11-10", "2026-11-09"]);
+  });
+});
+
 describe("targets prompt", () => {
   it("lets a member dismiss the prompt without confirming", async () => {
     const { deps, profiles } = await setup();

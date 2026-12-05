@@ -11,6 +11,7 @@ import {
   monthCounts,
   monthEnd,
   monthWeekStarts,
+  pointsBefore,
   previousMonth,
   proteinByDay,
   rankLeague,
@@ -100,7 +101,6 @@ export async function refreshLeague(userId: string, deps: LeagueDeps): Promise<L
       facts,
       points,
       reachedAt: changed || !prev ? nowIso : prev.reachedAt,
-      dayStart: prev?.dayStart?.date === clock.today ? prev.dayStart : { date: clock.today, points: prevPoints, reachedAt: prev?.reachedAt ?? nowIso },
       ...(closed ? { closed } : {}),
       updatedAt: nowIso,
     };
@@ -288,7 +288,7 @@ export async function loadLeague(viewerId: string, deps: Deps): Promise<Omit<Lea
         userId: p.userId,
         points: i?.points ?? 0,
         reachedAt: i?.reachedAt ?? "",
-        startPoints: !i ? 0 : i.dayStart.date === clock.today ? i.dayStart.points : i.points,
+        startPoints: i ? pointsBefore(i.facts, clock.today) : 0,
       };
     }),
     clock.today !== clock.weekStart,

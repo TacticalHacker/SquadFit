@@ -71,6 +71,21 @@ export function scoreWeek(f: WeekFacts): { events: PointEvent[]; total: number }
   return { events, total: events.reduce((t, e) => t + e.points, 0) };
 }
 
+/**
+ * The week's points as they stood at 00:00 on `date` (squad date): only facts dated before it. The movement baseline,
+ * derived from the facts so it never depends on when an item was first written (research R4).
+ */
+export function pointsBefore(f: WeekFacts, date: string): number {
+  const before = (d: string) => d < date;
+  return scoreWeek({
+    ...f,
+    workoutDays: f.workoutDays.filter(before),
+    prs: f.prs.filter((p) => before(p.date)),
+    stepsDays: f.stepsDays.filter(before),
+    proteinDays: f.proteinDays.filter(before),
+  }).total;
+}
+
 /** "4 days 40 · target 25 · 3 PRs 45": counts and points per type, in table order, zero types left out. */
 export function breakdownOf(events: readonly PointEvent[]): { type: PointType; count: number; points: number }[] {
   return POINT_TYPES.flatMap((type) => {
@@ -156,7 +171,7 @@ export interface LeagueStanding {
   points: number;
   /** When the total last changed: earlier first within a tie (FR-011). */
   reachedAt: string;
-  /** Points at 00:00 today (squad date); the movement baseline. */
+  /** Points at 00:00 today (squad date), from `pointsBefore`; the movement baseline. */
   startPoints: number;
 }
 

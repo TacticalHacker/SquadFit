@@ -14,8 +14,6 @@ export interface LeagueWeekItem {
   facts: WeekFacts;
   points: number;
   reachedAt: string;
-  /** Values before the first change on squad date `date` (movement baseline, research R4). */
-  dayStart: { date: string; points: number; reachedAt: string };
   /** Set once by the first write after the week closed: the value at close (research R3). */
   closed?: { points: number; reachedAt: string };
   updatedAt: string;
@@ -59,7 +57,6 @@ function toWeek(i: Record<string, unknown>): LeagueWeekItem {
     facts: i.facts as WeekFacts,
     points: i.points as number,
     reachedAt: i.reachedAt as string,
-    dayStart: i.dayStart as LeagueWeekItem["dayStart"],
     ...(i.closed ? { closed: i.closed as NonNullable<LeagueWeekItem["closed"]> } : {}),
     updatedAt: i.updatedAt as string,
   };

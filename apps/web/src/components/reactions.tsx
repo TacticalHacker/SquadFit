@@ -11,7 +11,7 @@ const ReactorsSheet = dynamic(() => import("./reactors-sheet").then((m) => m.Rea
 
 /**
  * Three toggleable reactions on a feed item or workout day; one of each per member. `id` is `<authorSub>~<eventId>`.
- * On your own items the counts show but cannot be pressed; tapping them opens who reacted (feature 022), and
+ * On your own items the counts always show (feature 026) but cannot be pressed; tapping them opens who reacted (feature 022), and
  * elsewhere a people button does.
  */
 export function Reactions({ id, reactions, canReact }: { id: string; reactions: ReactionsData; canReact: boolean }) {
@@ -36,8 +36,8 @@ export function Reactions({ id, reactions, canReact }: { id: string; reactions: 
   };
 
   const total = state.fire.count + state.muscle.count + state.crown.count;
-  const shown = canReact ? REACTIONS : REACTIONS.filter((t) => state[t.type].count > 0);
-  if (shown.length === 0) return null;
+  // Your own items always show what others gave you (all three, zeros included), in the same place every time.
+  const shown = REACTIONS;
   const sheet = whoOpen ? <ReactorsSheet id={id} open={whoOpen} onClose={() => setWhoOpen(false)} /> : null;
 
   if (!canReact) {

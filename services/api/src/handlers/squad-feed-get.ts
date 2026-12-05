@@ -40,11 +40,14 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
       if (item.kind === "protein_streak" && sharedLevel(author) === "off") continue;
       if (item.kind === "step_streak" && !stepsShared(author)) continue;
       picked.push(item);
-      if (picked.length === SHOWN) break;
     }
     startKey = picked.length < SHOWN ? page.lastKey : undefined;
   } while (startKey);
 
+  // Feature 026: newest day first, then newest within a day (items listed late used to sort by when they were listed).
+  // Whole pages are read before cutting, so an item listed late can't push a newer one out.
+  picked.sort((a, b) => b.eventDate.localeCompare(a.eventDate) || (b.postedAt ?? b.createdAt).localeCompare(a.postedAt ?? a.createdAt));
+  picked.splice(SHOWN);
   const mine = await deps.squad.myReactions(caller.userId, picked);
   const posters = [...new Set(picked.filter((f) => f.kind === "workout_day").map((f) => f.userId))];
   const stats = posters.length ? await deps.squad.batchGetStats(posters) : new Map();

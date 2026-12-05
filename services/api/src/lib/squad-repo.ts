@@ -282,6 +282,8 @@ export class DynamoSquadRepo implements SquadRepo {
 
   async listDay(userId: string, squadId: string, date: string, nowIso: string) {
     const eventId = `day#${date}`;
+    // A day listed after the fact (e.g. a backfilled Thursday saved on Saturday) sorts at its own date, not at save time.
+    const sortAt = date < nowIso.slice(0, 10) ? `${date}T23:59:59.999Z` : nowIso;
     await this.doc.send(
       new UpdateCommand({
         TableName: this.tableName,
@@ -311,7 +313,7 @@ export class DynamoSquadRepo implements SquadRepo {
           ":now": nowIso,
           ":zero": 0,
           ":gpk": feedGsiPk(squadId),
-          ":gsk": `${nowIso}#${userId}#${eventId}`,
+          ":gsk": `${sortAt}#${userId}#${eventId}`,
         },
       }),
     );

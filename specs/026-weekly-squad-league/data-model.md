@@ -12,7 +12,6 @@ Single table `pk`/`sk` + `gsi1pk`/`gsi1sk`. Dates are `YYYY-MM-DD`. `ws` = Monda
 | `facts` | `WeekFacts` | see below |
 | `points` | int ≥ 0 | `scoreWeek(facts).total` |
 | `reachedAt` | ISO | when `points` last changed |
-| `dayStart` | `{ date, points, reachedAt }` | values before the first change on squad date `date` (movement, R4) |
 | `closed` | `{ points, reachedAt }` | optional; set once by the first write after the week closed (R3) |
 | `updatedAt` | ISO | |
 
