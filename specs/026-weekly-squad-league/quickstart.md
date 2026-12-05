@@ -22,7 +22,7 @@ pnpm synth     # Api stack must stay ≤ 500 resources (no new routes: /squad/bo
 7. **Titles**: in a month where only one member synced 8k steps, the title race doesn't list Step Lord.
 8. **Feed**: log a session with 2 PRs. The feed shows one session card; reacting puts the reaction on that card.
 9. **Workouts strip**: as #2, the strip reads "#2 this week · 12 behind <name>". With 0 points it reads "Log today to join the league". Saving a set that adds points shows the toast.
-10. **Bodyweight**: `/squad` has no weight card; your own profile does; another member's profile doesn't.
+10. **Bodyweight**: `/squad` shows your own weight card under the feed, and so does your own profile. Another member's profile doesn't.
 
 ## Rollout
 

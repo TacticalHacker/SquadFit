@@ -245,7 +245,7 @@ The Squad page shows, in order: League board, Rival card, Raid, Feed, Title race
 **Page order and bodyweight**
 
 - **FR-031**: `/squad` MUST show, in order: League board, Rival card, Raid, Feed, Title race. Existing one-time prompts and the hidden-member notice stay above the league.
-- **FR-032**: The bodyweight card MUST move from `/squad` to the member's own profile, visible only to them. The squad weight trend MUST be reachable only by members who share their own trend.
+- **FR-032**: The bodyweight card MUST stay on `/squad` (under the feed) and also appear on the member's own profile, visible only to them (revised 2026-12-05 at the member's request). The squad weight trend MUST be reachable only by members who share their own trend.
 
 **Privacy and logs**
 

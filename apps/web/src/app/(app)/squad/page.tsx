@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
-import { LeagueResponseSchema, RaidCardResponseSchema, SquadFeedSchema } from "@calci/shared";
+import { LeagueResponseSchema, RaidCardResponseSchema, SquadFeedSchema, WeightViewSchema } from "@calci/shared";
+import { BodyweightSquadCard } from "@/components/bodyweight-squad-card";
 import { linkClass, noticeWarnClass } from "@/components/form-bits";
 import { LeagueBoard } from "@/components/league-board";
 import { NutritionCard } from "@/components/nutrition-card";
@@ -17,17 +18,19 @@ export const metadata = { title: "Squad · SquadFit" };
 
 /**
  * Feature 026: League board, Rival card, Raid, Feed, Title race (FR-031). One-time prompts and the hidden notice stay
- * above the league. Bodyweight lives on your own profile now.
+ * above the league. Your own bodyweight card sits under the feed (only you see it).
  */
 async function SquadContent() {
   const { profile } = await requireProfile();
 
-  const [league, feed, raid] = await Promise.all([
+  const [league, feed, raid, weight] = await Promise.all([
     apiFetch("/squad/league", { schema: LeagueResponseSchema }),
     // The feed is secondary: a failed fetch must not take the league down.
     apiFetch("/squad/feed?limit=5", { schema: SquadFeedSchema }).catch(() => null),
     // Feature 021: the raid card in one request; a failure just hides it.
     apiFetch("/squad/raid", { schema: RaidCardResponseSchema }).catch(() => null),
+    // Feature 017: own weight card; optional, a failure hides it.
+    apiFetch("/me/weight?range=M", { schema: WeightViewSchema }).catch(() => null),
   ]);
 
   return (
@@ -64,6 +67,8 @@ async function SquadContent() {
           <ArrowRight aria-hidden size={16} strokeWidth={1.75} />
         </Link>
       </section>
+
+      {weight ? <BodyweightSquadCard initialView={weight} timezone={profile.timezone} /> : null}
 
       <TitleRace data={league} />
     </div>

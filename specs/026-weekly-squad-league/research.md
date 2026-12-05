@@ -78,6 +78,6 @@
 - **Decision**: `rivalPath(facts, target, todayIndex, gap)` (pure) enumerates the counts of actions still available (workout days on days not yet trained from today on, PRs within the remaining daily/weekly caps, steps/protein days still open, only if the member can earn them). It looks for the fewest actions whose points (including the target bonus and extra-day points a workout triggers) are ≥ gap + 1, using the priority order workouts → PRs → steps → protein. Passing requires more points than the rival; equal points share a rank. The search space is tiny (≤ 7 days × 4 kinds).
 - With the viewer at #1, the card shows the closest member behind and the lead.
 
-## R14. Bodyweight off Squad
+## R14. Bodyweight on Squad
 
-- Remove `BodyweightSquadCard` from `/squad`. The own profile (`/squad/[memberId]` when `isYou`) renders `BodyweightCard` (owner-only data from `GET /me/weight`). On `/squad/weight`, the **Me | Squad** segment shows only when the viewer shares their trend; `?view=squad` without sharing falls back to Me.
+- (Revised 2026-12-05) `BodyweightSquadCard` stays on `/squad` under the feed, owner-only. The own profile also (`/squad/[memberId]` when `isYou`) renders `BodyweightCard` (owner-only data from `GET /me/weight`). On `/squad/weight`, the **Me | Squad** segment shows only when the viewer shares their trend; `?view=squad` without sharing falls back to Me.
