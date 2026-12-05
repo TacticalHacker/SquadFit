@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { handle as boardGet } from "../src/handlers/squad-boards-get";
+import { handle as boardGet } from "../src/handlers/squad-league-get";
+import { refreshLeague } from "../src/lib/league";
 import { handle as memberGet } from "../src/handlers/squad-member-get";
 import { handle as squadPut } from "../src/handlers/me-squad-put";
 import { handle as stepsPut } from "../src/handlers/me-steps-put";
@@ -22,15 +23,14 @@ async function setup() {
 }
 
 describe("steps privacy and the Steps board", () => {
-  it("lists only sharing members with synced days, averaging over synced days", async () => {
+  it("earns steps-day points (8,000+) only while steps are shared", async () => {
     const { deps } = await setup();
+    for (const sub of ["user-2", "user-4"]) await refreshLeague(sub, deps);
     const r = parse(await boardGet(makeEvent({ sub: "user-1" }), deps));
     expect(r.status).toBe(200);
-    expect(r.body.boards.find((b: { id: string }) => b.id === "steps").rows).toEqual([
-      // Bob synced only 2 days this month: listed, but unranked until 3 (feature 013).
-      expect.objectContaining({ member: expect.objectContaining({ displayName: "Bob" }), rank: null, avgSteps: 7000, syncedDays: 2 }),
-    ]);
-    expect(JSON.stringify(r.body)).not.toMatch(/20000|30000|activeKcal|distanceKm/);
+    // Bob: 9,000 on 9 Nov counts, 5,000 doesn't. Dee (20,000, not shared) earns nothing; Eve is hidden.
+    expect(r.body.rows.map((x: { member: { userId: string }; points: number }) => [x.member.userId, x.points])).toEqual([["user-2", 5]]);
+    expect(JSON.stringify(r.body)).not.toMatch(/20000|30000|9000|activeKcal|distanceKm/);
   });
 
   it("shows steps and rest days only for sharing members, and active kcal only on the profile", async () => {

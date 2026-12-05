@@ -164,7 +164,7 @@ function Contributors({ card }: { card: RaidCardData & { split: NonNullable<Raid
           {segments.map((s) => (
             <li key={s.userId}>
               <Link href={`/squad/${s.userId}`} className="flex min-h-11 items-center gap-3 rounded-md px-1 active:bg-surface-2">
-                <Avatar displayName={s.displayName} avatarUrl={s.avatarUrl} size={24} />
+                <Avatar displayName={s.displayName} avatarUrl={s.avatarUrl} userId={s.userId} size={24} />
                 <span className="min-w-0 flex-1 truncate text-sm text-ink">
                   {s.displayName}
                   {s.isYou ? <span className="text-muted"> (you){card.you.capped ? " · capped" : ""}</span> : null}

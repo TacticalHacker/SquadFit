@@ -2,6 +2,7 @@ import { z } from "zod";
 import { BodyWeightSchema, CalorieTargetSchema, DisplayNameSchema, ProteinTargetSchema } from "../domain/profile";
 import { isValidTimeZone } from "../domain/timezone";
 import { DEFAULT_SQUAD_SETTINGS, SquadSettingsSchema } from "./squad";
+import { LeagueBadgesSchema, NO_LEAGUE_BADGES } from "./league";
 import { DEFAULT_STEP_SETTINGS, StepSettingsSchema } from "./activity";
 
 export const ProfileInputSchema = z.object({
@@ -42,6 +43,8 @@ export const MeResponseSchema = z.object({
   isAdmin: z.boolean().default(false),
   /** Feature 022: unread reaction notifications (header bell). Only GET /me computes it; 0 elsewhere. */
   unreadNotifications: z.number().int().min(0).default(0),
+  /** Feature 026: last week's champion and this month's title holders (members visible to the caller). */
+  league: LeagueBadgesSchema.default(NO_LEAGUE_BADGES),
 });
 export type MeResponse = z.infer<typeof MeResponseSchema>;
 

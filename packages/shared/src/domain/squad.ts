@@ -57,6 +57,8 @@ export interface PrDay {
   type?: PrType;
   gainReps?: number | null;
   records?: PrRecord[];
+  /** Feature 026: earlier dates with a working set for this exercise (league PRs need 3). Absent on old stats. */
+  sessionsBefore?: number;
 }
 /** Feature 019: one PR set (the spec's "personal record"). */
 export interface PrRecord {
@@ -113,7 +115,7 @@ export interface SquadStats {
   lastDone?: { at: string; date: string } | null;
 }
 
-export type SquadEventKind = "pr" | "streak_week" | "first_workout" | "workout_day" | "protein_streak" | "step_streak" | "badge";
+export type SquadEventKind = "pr" | "streak_week" | "first_workout" | "workout_day" | "protein_streak" | "step_streak" | "badge" | "league_pass" | "league_champion" | "title";
 export interface SquadEvent {
   id: string;
   kind: SquadEventKind;
@@ -207,7 +209,7 @@ function walkLift(entries: readonly SquadEntry[], trustedBefore: string | undefi
       const h = classifySet(bests, s, s.setIndex);
       return h ? [h] : [];
     });
-    if (hits.length) prDays.push(prDayOf(entry, hits.sort(comparePr)));
+    if (hits.length) prDays.push({ ...prDayOf(entry, hits.sort(comparePr)), sessionsBefore: bests.sessions });
     bests = addToBests(bests, eligible, entry.date);
     if (best === null || heaviest.weightKg > best.weightKg) best = { ...heaviest, date: entry.date };
     if (topE && (bestE === null || topE.e1rm! > bestE.e1rm)) {

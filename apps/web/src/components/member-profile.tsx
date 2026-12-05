@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { Settings, Trophy } from "lucide-react";
+import { Crown, Settings, Trophy } from "lucide-react";
 import type { MemberProfile as Profile } from "@calci/shared";
-import { INFO, estMax, heaviestLift, kg, raidsClearedLabel, streakDaysValue, weekCompare, workoutsThisWeek } from "@/lib/plain";
+import { INFO, crownsLine, estMax, heaviestLift, kg, raidsClearedLabel, streakDaysValue, weekCompare, workoutsThisWeek } from "@/lib/plain";
 import { Avatar } from "./avatar";
 import { ClubBadge } from "./club-badge";
 import { InfoTip } from "./info-tip";
 import { cardClass, linkClass } from "./form-bits";
 import { Heatmap } from "./heatmap";
+import { TitleChips } from "./league-board";
 import { StepsChart } from "./steps-chart";
 
 const shortDate = (d: string) =>
@@ -26,7 +27,7 @@ export function MemberProfileView({ profile }: { profile: Profile }) {
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-4">
         <div className="flex items-center gap-3">
-          <Avatar displayName={member.displayName} avatarUrl={member.avatarUrl} size={56} />
+          <Avatar displayName={member.displayName} avatarUrl={member.avatarUrl} userId={member.userId} size={56} />
           <div className="min-w-0">
             <h1 className="truncate text-3xl font-semibold tracking-[-0.02em]">{member.displayName}</h1>
             <p className="text-sm text-muted">Member since {shortDate(profile.memberSince)}</p>
@@ -57,6 +58,21 @@ export function MemberProfileView({ profile }: { profile: Profile }) {
               </li>
             ))}
           </ul>
+        ) : null}
+        {profile.crowns > 0 || profile.titles.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {profile.crowns > 0 ? (
+              <p
+                title="Weeks won in the squad league"
+                className="inline-flex items-center gap-1 rounded-full border border-accent bg-accent-soft px-2.5 py-0.5 text-xs font-medium tabular-nums text-accent"
+              >
+                <Crown aria-hidden size={14} strokeWidth={1.75} />
+                <span className="sr-only">Weeks won in the league: </span>
+                {crownsLine(profile.crowns)}
+              </p>
+            ) : null}
+            <TitleChips titles={profile.titles} />
+          </div>
         ) : null}
         {profile.raidsCleared > 0 ? (
           <p className="inline-flex items-center gap-1.5 self-start rounded-full border border-accent bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-accent">

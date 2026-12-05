@@ -33,7 +33,7 @@ import { MuscleHeatmap } from "./muscle-heatmap";
 import { MusclePills } from "./muscle-pills";
 import { ShareButton } from "./share-button";
 import { Toast } from "./toast";
-import { UNTICKED_COPY, draftReviewLine, prToast, repeatLabel } from "@/lib/plain";
+import { UNTICKED_COPY, draftReviewLine, leagueToast, prToast, repeatLabel } from "@/lib/plain";
 import { emitSaved } from "@/lib/saved-event";
 
 const CHECK_EVERY_MS = 60_000;
@@ -193,6 +193,8 @@ export function GymScreen({
     (r: GymSaveResult) => {
       // Feature 019: the after-save toast leads with the server's PR count (a held big jump isn't counted).
       if (r.entry) setToast(prToast({ prs: r.prs, volumeKg: r.entry.volumeKg, streakDays: r.streakDays, raidKg: r.raidKg }) || null);
+      // Feature 026: points from this save win the toast ("+25 pts · you're #1"); the figures are the server's.
+      if (r.league && r.league.added !== 0) setToast(leagueToast(r.league));
       emitSaved({ raidKg: r.raidKg }); // feature 023: "+x kg" on the squad strip's raid bar
       // Keep every `last`; replace this exercise's entry and the day totals with server truth (SC-006).
       setView((v) => ({

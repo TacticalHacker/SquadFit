@@ -38,6 +38,8 @@ export * from "./domain/week";
 export * from "./domain/squad";
 export * from "./domain/pr";
 export * from "./domain/boards";
+export * from "./domain/league";
+export * from "./contracts/league";
 export * from "./contracts/squad";
 export * from "./domain/member-profile";
 export * from "./domain/nutrition-share";

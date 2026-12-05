@@ -8,11 +8,14 @@ import { sharedLevel, stepsShared } from "../lib/member-access";
 import { reactionsView } from "../lib/member-view";
 import { feedWorkout } from "../lib/share-summary";
 import { squadMember, visibleTo } from "../lib/squad-view";
+import { squadSettingsOf, type ProfileItem } from "../lib/profile-repo";
+
+const isListed = (p: ProfileItem) => squadSettingsOf(p).leaderboardVisible;
 import { handle as reactors } from "./squad-reactors-get";
 
 const PAGE = 50;
 
-/** GET /squad/feed?limit=5|20 : the newest events of visible members, newest first (feature 010, FR-027; 013). */
+/** GET /squad/feed?limit=5|20 : the newest events of visible members, newest first (feature 010, FR-027; 013; 026 session and league cards). */
 export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, deps: Deps) {
   const caller = getCaller(event);
   if (!(await deps.profiles.get(caller.userId))) return apiError(409, "PROFILE_REQUIRED", "Complete your profile first");
@@ -26,10 +29,14 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
     for (const item of page.items) {
       const author = byId.get(item.userId);
       if (!author || !visibleTo(author, caller.userId)) continue;
-      // Day reaction targets (feature 011) list only once posted (feature 016).
-      if (item.kind === "workout_day" && item.postedAt === undefined) continue;
-      // PRs on members' own exercises stay on their profile (day cards), not in the squad feed.
-      if (item.kind === "pr" && !item.eventId.startsWith("pr#gx-")) continue;
+      // Feature 026: PRs live inside the session card (every listed workout day); old PR cards are not shown.
+      if (item.kind === "pr") continue;
+      // A "passed" card names a second member: drop it when that member is hidden from the viewer.
+      if (item.kind === "league_pass") {
+        const passed = byId.get(item.payload.passedId as string);
+        if (!passed || !visibleTo(passed, caller.userId) || !isListed(author) || !isListed(passed)) continue;
+      }
+      if ((item.kind === "league_champion" || item.kind === "title") && !isListed(author)) continue;
       if (item.kind === "protein_streak" && sharedLevel(author) === "off") continue;
       if (item.kind === "step_streak" && !stepsShared(author)) continue;
       picked.push(item);
@@ -64,6 +71,16 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
         week: f.kind === "streak_week" ? (p.week as number) : null,
         club: f.kind === "badge" ? (p.club as SquadFeedItem["club"]) : null,
         workout: f.kind === "workout_day" ? await feedWorkout(byId.get(f.userId)!, f, stats.get(f.userId) ?? null, deps) : null,
+        league:
+          f.kind === "league_pass" || f.kind === "league_champion"
+            ? {
+                passed: f.kind === "league_pass" ? await squadMember(byId.get(p.passedId as string)!, caller.userId, deps.avatars) : null,
+                rank: (p.rank as number | null | undefined) ?? null,
+                weekStart: (p.weekStart as string | undefined) ?? null,
+                points: (p.points as number | undefined) ?? null,
+              }
+            : null,
+        title: f.kind === "title" ? { title: p.title as string, month: p.month as string, value: p.value as number } : null,
         reactions: reactionsView(f.reactions, mine, f.userId, f.eventId),
         canReact: f.userId !== caller.userId,
         createdAt: f.postedAt ?? f.createdAt,

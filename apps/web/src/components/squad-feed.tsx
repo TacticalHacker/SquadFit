@@ -1,42 +1,51 @@
 import Link from "next/link";
-import { Trophy } from "lucide-react";
+import { ChevronDown, Trophy } from "lucide-react";
 import type { FeedWorkout, SquadFeedItem } from "@calci/shared";
 import { NEW_PB, exercisesCount, feedLine, liftsImproved, minutes, moreRows, sharePrValue, shareRowValue, shortDate } from "@/lib/plain";
 import { Avatar } from "./avatar";
 import { Reactions } from "./reactions";
 
-/** Feature 016: a workout day a member posted, figures computed on read (no steps, streak or calories). */
+/**
+ * Feature 026: one session card per member per day (feature 016's day figures, computed on read). The photo shows when
+ * the member posted one; the exercises and PRs open on tap.
+ */
 function WorkoutPost({ w }: { w: FeedWorkout }) {
   const headline = [w.durationMin > 0 ? minutes(w.durationMin) : null, exercisesCount(w.exerciseCount), w.liftsImproved > 0 ? liftsImproved(w.liftsImproved) : null].filter(Boolean).join(" · ");
   return (
-    <div className="mt-2 flex flex-col gap-2 rounded-md border border-line bg-paper p-3">
+    <div className="mt-2 flex flex-col gap-2">
       {w.photoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- short-lived presigned S3 URL; next/image can't optimise it
         <img src={w.photoUrl} alt="Workout photo" className="max-h-80 w-full rounded-md object-cover" />
       ) : null}
-      {w.label ? <p className="text-sm font-semibold text-ink">{w.label}</p> : null}
-      <p className="text-sm tabular-nums text-muted">{headline}</p>
-      <ul className="flex flex-col gap-1 text-sm">
-        {w.rows.map((r, i) => (
-          <li key={i} className="flex justify-between gap-3">
-            <span className="min-w-0 truncate text-ink">{r.name}</span>
-            <span className="shrink-0 tabular-nums text-muted">{shareRowValue(r)}</span>
-          </li>
-        ))}
-        {w.moreCount > 0 ? <li className="text-xs text-muted">{moreRows(w.moreCount)}</li> : null}
-      </ul>
-      {w.prs.length ? (
-        <ul aria-label={NEW_PB} className="flex flex-col gap-1 text-sm">
-          {w.prs.map((p) => (
-            <li key={p.exerciseId} className="flex items-center gap-1.5 text-accent">
-              <Trophy aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
-              <span className="min-w-0 truncate">
-                {NEW_PB} · {p.name} {sharePrValue(p)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <details className="group rounded-md border border-line bg-paper">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm text-muted">
+          <span className="tabular-nums">{headline}</span>
+          <ChevronDown aria-hidden size={16} strokeWidth={1.75} className="shrink-0 transition-transform duration-150 group-open:rotate-180" />
+        </summary>
+        <div className="flex flex-col gap-2 px-3 pb-3">
+          <ul className="flex flex-col gap-1 text-sm">
+            {w.rows.map((r, i) => (
+              <li key={i} className="flex justify-between gap-3">
+                <span className="min-w-0 truncate text-ink">{r.name}</span>
+                <span className="shrink-0 tabular-nums text-muted">{shareRowValue(r)}</span>
+              </li>
+            ))}
+            {w.moreCount > 0 ? <li className="text-xs text-muted">{moreRows(w.moreCount)}</li> : null}
+          </ul>
+          {w.prs.length ? (
+            <ul aria-label={NEW_PB} className="flex flex-col gap-1 text-sm">
+              {w.prs.map((p) => (
+                <li key={p.exerciseId} className="flex items-center gap-1.5 text-accent">
+                  <Trophy aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
+                  <span className="min-w-0 truncate">
+                    {NEW_PB} · {p.name} {sharePrValue(p)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </details>
     </div>
   );
 }
@@ -52,7 +61,7 @@ export function SquadFeed({ items }: { items: SquadFeedItem[] }) {
         <li key={i.id} className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center">
           <div className="flex min-w-0 flex-1 items-start gap-3">
             <Link href={`/squad/${i.member.userId}`} aria-label={`${i.member.displayName}'s profile`} className="shrink-0">
-              <Avatar displayName={i.member.displayName} avatarUrl={i.member.avatarUrl} size={36} />
+              <Avatar displayName={i.member.displayName} avatarUrl={i.member.avatarUrl} userId={i.member.userId} size={36} />
             </Link>
             <div className="min-w-0 flex-1">
               <p className="text-sm text-ink">

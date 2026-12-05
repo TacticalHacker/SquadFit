@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TitleIdSchema } from "./league";
 import { DateSchema } from "../domain/day";
 import { MealSchema } from "../domain/nutrition";
 import { SquadMemberSchema, StreakSchema } from "./squad";
@@ -112,6 +113,9 @@ export const MemberProfileSchema = z.strictObject({
   badges: z.array(z.strictObject({ club: ClubSchema, date: DateSchema })),
   /** Feature 021: raids this member helped clear (Raid Cleared stickers). */
   raidsCleared: z.number().int().nonnegative().default(0),
+  /** Feature 026: weeks won in the league, and the titles held this month. */
+  crowns: z.number().int().nonnegative().default(0),
+  titles: z.array(TitleIdSchema).default([]),
   /**
    * Feature 012: absent when the owner does not share steps. Active calories and distance appear only here, as
    * information from Apple Health (constitution VI 2.5.0). `shared` tells the owner whether others see it.

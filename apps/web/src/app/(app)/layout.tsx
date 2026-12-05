@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { Bell, Settings } from "lucide-react";
 import { Avatar } from "@/components/avatar";
+import { LeagueBadgesProvider } from "@/components/league-badges";
 import { NavLinks } from "@/components/nav-links";
 import { NOTIFY_COPY, badgeCount } from "@/lib/plain";
 import { getMe, requireProfile } from "@/server/session";
@@ -9,7 +10,7 @@ import type { OwnProfile } from "@calci/shared";
 
 /** Header avatar: opens the member's own squad profile (history, PRs, timeline). */
 function ProfileLink({ userId, profile }: { userId: string; profile: OwnProfile }) {
-  const avatar = <Avatar displayName={profile.displayName} avatarUrl={profile.avatarUrl} size={32} />;
+  const avatar = <Avatar displayName={profile.displayName} avatarUrl={profile.avatarUrl} userId={userId || undefined} size={32} />;
   if (!userId) return avatar;
   return (
     <Link href={`/squad/${userId}`} aria-label="Your profile" className="flex min-h-11 min-w-11 items-center justify-center rounded-full">
@@ -52,9 +53,9 @@ function SettingsLink() {
 /** The session is read inside <Suspense>, never at the top level of the layout (Cache Components). */
 async function Shell({ children }: { children: ReactNode }) {
   const { userId, profile } = await requireProfile();
-  const { unreadNotifications } = await getMe();
+  const { unreadNotifications, league } = await getMe();
   return (
-    <>
+    <LeagueBadgesProvider value={league}>
       <header className="border-b border-line bg-paper">
         <nav aria-label="Main" className="mx-auto flex max-w-2xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
           <div className="flex items-center justify-between gap-3">
@@ -76,7 +77,7 @@ async function Shell({ children }: { children: ReactNode }) {
         </nav>
       </header>
       <div className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">{children}</div>
-    </>
+    </LeagueBadgesProvider>
   );
 }
 

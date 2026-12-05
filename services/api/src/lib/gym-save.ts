@@ -14,6 +14,7 @@ import type { Deps } from "./deps";
 import type { GymEntryItem } from "./gym-repo";
 import { getLibrary } from "./gym-library";
 import { safeRefresh } from "./squad-stats";
+import type { LeagueSave } from "@calci/shared";
 
 export type WriteFailure = { ok: false; status: number; code: ApiErrorCode; message: string; fields?: Record<string, string> };
 
@@ -38,7 +39,7 @@ export async function saveGymEntry(
   exerciseId: string,
   data: GymEntryPut,
   deps: Deps,
-): Promise<{ ok: true; entry: GymEntryItem; raidKg: number } | WriteFailure> {
+): Promise<{ ok: true; entry: GymEntryItem; raidKg: number; league: LeagueSave | null } | WriteFailure> {
   const existing = await deps.gym.getGymEntry(userId, date, exerciseId);
   const existingGym = existing?.kind === "gym" ? existing : null;
 
@@ -122,6 +123,6 @@ export async function saveGymEntry(
   }
   await deps.gym.putGymEntry(userId, entry);
   // Feature 010: streaks, PRs and feed follow every gym save, from the app or the AI agent alike.
-  const { raidKg } = await safeRefresh(userId, deps);
-  return { ok: true, entry, raidKg };
+  const { raidKg, league } = await safeRefresh(userId, deps);
+  return { ok: true, entry, raidKg, league };
 }

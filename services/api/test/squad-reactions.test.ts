@@ -8,7 +8,7 @@ import { handle as squadPut } from "../src/handlers/me-squad-put";
 import { refreshSquadStats } from "../src/lib/squad-stats";
 import { parseHighFiveSk } from "../src/lib/squad-repo";
 import { makeDeps, makeEvent, parse, seedProfile, seedWorkoutEntry } from "./fakes";
-import { gymPut, sets } from "./gym-helpers";
+import { gymDelete, gymPut, sets } from "./gym-helpers";
 
 async function setup() {
   const ctx = makeDeps();
@@ -20,7 +20,7 @@ async function setup() {
 }
 type D = Awaited<ReturnType<typeof setup>>["deps"];
 const DAY = "user-2~day#2026-11-10";
-const PR = "user-1~pr#gx-bench-press#2026-11-11";
+const SESSION = "user-1~day#2026-11-11";
 const rx = (d: D, sub: string, id: string, type: string, on: boolean) =>
   (on ? rxPut : rxDelete)(makeEvent({ sub, pathParameters: { id: encodeURIComponent(id), type } }), d).then(parse);
 const counts = (r: { body: { reactions: Record<string, { count: number; mine: boolean }> } }) =>
@@ -28,25 +28,28 @@ const counts = (r: { body: { reactions: Record<string, { count: number; mine: bo
 const bench = (d: D, sub: string, date: string, weightKg: number, reps: number) => gymPut(d, date, "gx-bench-press", { sets: sets(3, weightKg, reps, true) }, sub);
 
 describe("feed reactions", () => {
-  it("toggle each type once per member, count every member, and go when the PR is edited away", async () => {
+  it("toggle each type once per member on the session card, which carries the PR (feature 026)", async () => {
     const { deps } = await setup();
     await bench(deps, "user-1", "2026-11-10", 60, 8); // baseline
     await bench(deps, "user-1", "2026-11-11", 65, 5); // PR
 
-    expect(counts(await rx(deps, "user-2", PR, "fire", true))).toEqual({ fire: [1, true], muscle: [0, false], crown: [0, false] });
-    await rx(deps, "user-2", PR, "fire", true); // idempotent
-    await rx(deps, "user-2", PR, "muscle", true);
-    expect(counts(await rx(deps, "user-3", PR, "fire", true))).toEqual({ fire: [2, true], muscle: [1, false], crown: [0, false] });
-    expect(counts(await rx(deps, "user-2", PR, "fire", false))).toEqual({ fire: [1, false], muscle: [1, true], crown: [0, false] });
+    expect(counts(await rx(deps, "user-2", SESSION, "fire", true))).toEqual({ fire: [1, true], muscle: [0, false], crown: [0, false] });
+    await rx(deps, "user-2", SESSION, "fire", true); // idempotent
+    await rx(deps, "user-2", SESSION, "muscle", true);
+    expect(counts(await rx(deps, "user-3", SESSION, "fire", true))).toEqual({ fire: [2, true], muscle: [1, false], crown: [0, false] });
+    expect(counts(await rx(deps, "user-2", SESSION, "fire", false))).toEqual({ fire: [1, false], muscle: [1, true], crown: [0, false] });
 
-    const item = (await feedGet(makeEvent({ sub: "user-2" }), deps).then(parse)).body.items.find((i: { id: string }) => i.id === PR);
-    expect(item).toMatchObject({ canReact: true, pr: { gainKg: expect.any(Number) }, reactions: { muscle: { count: 1, mine: true } } });
+    const items = (await feedGet(makeEvent({ sub: "user-2" }), deps).then(parse)).body.items;
+    expect(items.some((i: { kind: string }) => i.kind === "pr")).toBe(false);
+    const item = items.find((i: { id: string }) => i.id === SESSION);
+    expect(item).toMatchObject({ kind: "workout_day", canReact: true, reactions: { muscle: { count: 1, mine: true } } });
+    expect(item.workout.prs).toHaveLength(1);
 
-    await bench(deps, "user-1", "2026-11-11", 55, 5); // no longer beats the 60 kg best
-    expect((await rx(deps, "user-2", PR, "fire", true)).status).toBe(404);
+    await gymDelete(deps, "2026-11-11", "gx-bench-press"); // no longer a workout day
+    expect((await rx(deps, "user-2", SESSION, "fire", true)).status).toBe(404);
   });
 
-  it("lists PRs on built-in exercises only; own-exercise PRs stay on the profile", async () => {
+  it("shows PRs on built-in exercises only in the session card", async () => {
     const { deps } = await setup();
     const own = (await exercisePost(makeEvent({ sub: "user-1", body: { name: "Forearm Curl", group: "arms" } }), deps).then(parse)).body.exercise.exerciseId;
     expect(own).toMatch(/^gc-/);
@@ -54,9 +57,8 @@ describe("feed reactions", () => {
     await gymPut(deps, "2026-11-11", own, { sets: sets(3, 25, 8, true) }); // PR on an own exercise
     await bench(deps, "user-1", "2026-11-10", 60, 8);
     await bench(deps, "user-1", "2026-11-11", 65, 5);
-    const ids = (await feedGet(makeEvent({ sub: "user-2" }), deps).then(parse)).body.items.map((i: { id: string }) => i.id);
-    expect(ids).toContain(PR);
-    expect(ids.some((id: string) => id.includes(own))).toBe(false);
+    const item = (await feedGet(makeEvent({ sub: "user-2" }), deps).then(parse)).body.items.find((i: { id: string }) => i.id === SESSION);
+    expect(item.workout.prs.map((p: { exerciseId: string }) => p.exerciseId)).toEqual(["gx-bench-press"]);
   });
 
   it("refuses own items, unknown types and hidden authors", async () => {

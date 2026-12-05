@@ -3,8 +3,7 @@ import { GYM_EXERCISES } from "./gym";
 import { BIG3_LIFT_IDS, CLUBS, longestStreak, rankRows, streakFigures, type ClubId, type SquadStats } from "./squad";
 
 /**
- * Feature 013 (squad v2): the board registry and Hall of Fame. Pure; see specs/013-squad-v2/research.md R1–R8.
- * Adding a board = one BOARD_DEFS entry + one rank function below + one schema variant + one phrase in the web app.
+ * Feature 013 (squad v2): the Hall of Fame records and month helpers (the monthly boards were replaced by feature 026's titles). Pure; see specs/013-squad-v2/research.md R1–R8.
  */
 
 export const SQUAD_DEFAULT_TIMEZONE = "Asia/Kolkata";
@@ -12,17 +11,6 @@ export const SQUAD_DEFAULT_TIMEZONE = "Asia/Kolkata";
 export const STEPS_MIN_DAYS = 3;
 export const PR_JUMP_LIFTS = ["gx-bench-press", "gx-barbell-squat", "gx-deadlift", "gx-overhead-press", "gx-barbell-row", "gx-pull-ups"] as const;
 const OHP = "gx-overhead-press";
-
-export const BOARD_DEFS = [
-  { id: "workouts", group: "grind", monthly: true },
-  { id: "streak", group: "grind", monthly: false },
-  { id: "improved", group: "grind", monthly: true },
-  { id: "steps", group: "grind", monthly: true },
-  { id: "prJump", group: "strength", monthly: true },
-  { id: "strength", group: "strength", monthly: false },
-  { id: "protein", group: "nutrition", monthly: true },
-] as const;
-export type BoardId = (typeof BOARD_DEFS)[number]["id"];
 
 // ---------------------------------------------------------------- months
 
@@ -50,34 +38,6 @@ export interface SquadBoardMember {
   weeklyTarget: number;
   visible: boolean;
   stats: SquadStats | null;
-}
-
-interface PublicMember {
-  userId: string;
-  displayName: string;
-  avatarUrl: string | null;
-  isYou: boolean;
-}
-
-type Row<T> = { member: PublicMember; rank: number | null; club: ClubId | null } & T;
-
-export type SquadBoard =
-  | { id: "workouts"; rows: Row<{ days: number }>[] }
-  | { id: "streak"; rows: Row<{ days: number; best: number; weekDays: number; target: number }>[] }
-  | { id: "improved"; rows: Row<{ count: number }>[] }
-  | { id: "steps"; rows: Row<{ avgSteps: number; syncedDays: number }>[] }
-  | { id: "prJump"; rows: Row<{ kg: number; liftName: string; pct: number; pctRank: number | null; pctLiftName: string; pctKg: number }>[] }
-  | { id: "strength"; rows: Row<{ big3: number | null; big4: number | null; big4Rank: number | null; big3Partial: number; missing: string[] }>[] }
-  | { id: "protein"; rows: Row<{ hitDays: number; loggedDays: number }>[] };
-
-export interface BoardsInput {
-  members: readonly SquadBoardMember[];
-  viewerId: string;
-  month: string;
-  /** Already gated (feature 012): only members whose steps the viewer may see, with ≥ 1 synced day this month. */
-  steps: ReadonlyMap<string, { avgSteps: number; syncedDays: number }>;
-  /** Already gated (feature 011 + 013): sharing, visible, confirmed target. `loggedDays` = days with food logged this month. */
-  protein: ReadonlyMap<string, { hitDays: number; loggedDays: number }>;
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -108,7 +68,7 @@ export function prJumpOf(stats: SquadStats | null, month: string) {
   return byKg && byPct ? { byKg, byPct } : null;
 }
 
-function liftJump(monthBests: Record<string, { e1rm: number }> | undefined, month: string): { kg: number; pct: number } | null {
+export function liftJump(monthBests: Record<string, { e1rm: number }> | undefined, month: string): { kg: number; pct: number } | null {
   const now = monthBests?.[month];
   if (!now) return null;
   let before: number | null = null;
@@ -130,86 +90,6 @@ export function strengthOf(stats: SquadStats | null) {
   const big4 = big3 !== null && best(OHP) !== undefined ? round1(big3 + best(OHP)!) : null;
   const big3Partial = round1(BIG3_LIFT_IDS.reduce((t, id) => t + (best(id) ?? 0), 0));
   return { big3, big4, big3Partial, missing };
-}
-
-// ---------------------------------------------------------------- boards
-
-/** Every board for `viewerId`. Hidden members are dropped before ranking; a hidden viewer gets their own unranked row. */
-export function buildSquadBoards(input: BoardsInput): SquadBoard[] {
-  const { members, viewerId, month } = input;
-  const viewer = members.find((m) => m.userId === viewerId);
-  const viewerHidden = viewer !== undefined && !viewer.visible;
-  const ranked = members.filter((m) => m.visible);
-  const pub = (m: SquadBoardMember): PublicMember => ({ userId: m.userId, displayName: m.displayName, avatarUrl: m.avatarUrl, isYou: m.userId === viewerId });
-  const name = (r: { member: PublicMember }) => r.member.displayName;
-
-  /** Rank `make`'s rows for visible members, then add the hidden viewer's row unranked. */
-  function board<T extends object>(make: (m: SquadBoardMember) => T | null, keys: (r: T) => number[]): Row<T>[] {
-    const rows = ranked.flatMap((m) => {
-      const r = make(m);
-      return r ? [{ member: pub(m), club: clubOf(m.stats), ...r }] : [];
-    });
-    const out: Row<T>[] = rankRows(rows, keys, name);
-    const own = viewerHidden ? make(viewer!) : null;
-    return own ? [...out, { member: pub(viewer!), club: clubOf(viewer!.stats), rank: null, ...own }] : out;
-  }
-
-  const monthRec = (m: SquadBoardMember) => m.stats?.months?.[month];
-
-  const workouts = board((m) => (monthRec(m)?.workoutDays ? { days: monthRec(m)!.workoutDays } : null), (r) => [r.days]);
-
-  const streak = board(
-    (m) => {
-      if (!m.stats?.firstWorkoutDate) return null;
-      const f = streakFigures(m.stats.weeks, m.today, m.weeklyTarget);
-      return { days: f.currentDays, best: f.bestDays, weekDays: f.weekDays, target: f.target };
-    },
-    (r) => [r.days, r.weekDays],
-  );
-
-  const improved = board((m) => (monthRec(m)?.liftsImproved ? { count: monthRec(m)!.liftsImproved } : null), (r) => [r.count]);
-
-  const qualified = (m: SquadBoardMember) => (input.steps.get(m.userId)?.syncedDays ?? 0) >= STEPS_MIN_DAYS;
-  const stepsRanked = board((m) => (qualified(m) ? input.steps.get(m.userId)! : null), (r) => [r.avgSteps]);
-  // "Needs more days": synced this month but fewer than STEPS_MIN_DAYS, listed unranked after everyone ranked.
-  const needsMore = (viewerHidden ? [...ranked, viewer!] : ranked)
-    .filter((m) => input.steps.has(m.userId) && !qualified(m))
-    .map((m) => ({ member: pub(m), club: clubOf(m.stats), rank: null, ...input.steps.get(m.userId)! }));
-  const steps = [...stepsRanked, ...needsMore];
-
-  const prRows = board(
-    (m) => {
-      const j = prJumpOf(m.stats, month);
-      return j ? { kg: j.byKg.kg, liftName: j.byKg.lift, pct: j.byKg.pct, pctRank: null as number | null, pctLiftName: j.byPct.lift, pctKg: j.byPct.kg, pctBest: j.byPct.pct } : null;
-    },
-    (r) => [r.kg],
-  );
-  const pctRanks = new Map(rankRows(prRows.filter((r) => r.rank !== null), (r) => [r.pctBest], name).map((r) => [r.member.userId, r.rank]));
-  const prJump = prRows.map(({ pctBest, ...r }) => ({ ...r, pct: pctBest, pctRank: r.rank === null ? null : (pctRanks.get(r.member.userId) ?? null) }));
-
-  // Current strength: full Big 3 totals are ranked; members with 1–2 of the lifts follow, unranked, by what they have.
-  const strengthRows = board(
-    (m) => {
-      const s = strengthOf(m.stats);
-      return s.big3Partial === 0 ? null : { ...s, big4Rank: null as number | null };
-    },
-    (r) => [r.big3 ?? -1, r.big3Partial],
-  ).map((r) => (r.big3 === null ? { ...r, rank: null } : r));
-  const big4Ranks = new Map(rankRows(strengthRows.filter((r) => r.big4 !== null && r.rank !== null), (r) => [r.big4!], name).map((r) => [r.member.userId, r.rank]));
-  const strength = strengthRows.map((r) => ({ ...r, big4Rank: big4Ranks.get(r.member.userId) ?? null }));
-
-  // Members who have not hit their goal yet this month are not ranked (the card shows an empty state instead).
-  const protein = board((m) => ((input.protein.get(m.userId)?.hitDays ?? 0) > 0 ? input.protein.get(m.userId)! : null), (r) => [r.hitDays]);
-
-  return [
-    { id: "workouts", rows: workouts },
-    { id: "streak", rows: streak },
-    { id: "improved", rows: improved },
-    { id: "steps", rows: steps },
-    { id: "prJump", rows: prJump },
-    { id: "strength", rows: strength },
-    { id: "protein", rows: protein },
-  ];
 }
 
 // ---------------------------------------------------------------- hall of fame

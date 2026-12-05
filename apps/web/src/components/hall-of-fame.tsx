@@ -18,7 +18,7 @@ export function HallOfFame({ data }: { data: HallOfFameData }) {
               <p className="text-xs font-medium text-muted">{RECORD_LABEL[r.id]}</p>
               <div className="flex items-center gap-3">
                 <Link href={`/squad/${r.holder!.userId}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-2">
-                  <Avatar displayName={r.holder!.displayName} avatarUrl={r.holder!.avatarUrl} size={32} />
+                  <Avatar displayName={r.holder!.displayName} avatarUrl={r.holder!.avatarUrl} userId={r.holder!.userId} size={32} />
                   <span className="flex min-w-0 flex-col">
                     <span className="flex flex-wrap items-center gap-x-1.5">
                       <span className="break-words text-sm font-medium text-ink">{r.holder!.isYou ? `${r.holder!.displayName} (you)` : r.holder!.displayName}</span>

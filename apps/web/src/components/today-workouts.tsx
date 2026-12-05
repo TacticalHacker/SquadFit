@@ -25,7 +25,7 @@ export function TodayWorkouts({ data }: { data: z.infer<typeof TodaySchema> }) {
       {data.restDays.map((r) => (
         <li key={r.member.userId} id={`member-${r.member.userId}`} className={`${cardClass} flex scroll-mt-20 flex-col gap-1 p-3`}>
           <Link href={`/squad/${r.member.userId}`} className="flex min-h-11 items-center gap-2 text-sm font-medium text-ink">
-            <Avatar displayName={r.member.displayName} avatarUrl={r.member.avatarUrl} size={28} />
+            <Avatar displayName={r.member.displayName} avatarUrl={r.member.avatarUrl} userId={r.member.userId} size={28} />
             {r.member.displayName}
           </Link>
           <StepsLine steps={r.steps.steps} goalHit={r.steps.goalHit} rest />

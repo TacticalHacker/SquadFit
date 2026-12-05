@@ -16,9 +16,11 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 
 /** Feature 017: Me = your own weigh-ins (feature 014 card); Squad = kg change of members who share. */
 async function WeightContent({ searchParams }: { searchParams: PageProps<"/squad/weight">["searchParams"] }) {
-  const squad = first((await searchParams).view) === "squad";
   const { profile } = await requireProfile();
-  const toggle = (
+  // Feature 026 (FR-032): the squad's trend is only for members who share their own.
+  const sharing = profile.squad.shareBodyWeight;
+  const squad = sharing && first((await searchParams).view) === "squad";
+  const toggle = !sharing ? null : (
     <SegmentLinks
       label="Whose weight"
       options={[

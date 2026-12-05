@@ -1,39 +1,31 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
-import { HallOfFameSchema, RaidCardResponseSchema, SquadBoardsSchema, SquadFeedSchema, WeightViewSchema } from "@calci/shared";
-import { BoardCard } from "@/components/board-card";
-import { BodyweightSquadCard } from "@/components/bodyweight-squad-card";
+import { LeagueResponseSchema, RaidCardResponseSchema, SquadFeedSchema } from "@calci/shared";
 import { linkClass, noticeWarnClass } from "@/components/form-bits";
-import { HallOfFame } from "@/components/hall-of-fame";
+import { LeagueBoard } from "@/components/league-board";
 import { NutritionCard } from "@/components/nutrition-card";
 import { RaidCard } from "@/components/raid-card";
-import { SegmentLinks } from "@/components/segment-links";
+import { RivalCard } from "@/components/rival-card";
 import { SquadFeed } from "@/components/squad-feed";
 import { TargetsPrompt } from "@/components/targets-prompt";
-import { BOARD_GROUPS, monthName } from "@/lib/plain";
+import { TitleRace } from "@/components/title-race";
 import { apiFetch } from "@/server/api";
 import { requireProfile } from "@/server/session";
 
 export const metadata = { title: "Squad · SquadFit" };
 
-const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-
 /**
- * Feature 013: feed first, then one control ("This month | Hall of Fame"), then scannable board cards. No date picker,
- * period row, tab row or explanation paragraphs; Today's workouts and the full feed have their own pages.
+ * Feature 026: League board, Rival card, Raid, Feed, Title race (FR-031). One-time prompts and the hidden notice stay
+ * above the league. Bodyweight lives on your own profile now.
  */
-async function SquadContent({ searchParams }: { searchParams: PageProps<"/squad">["searchParams"] }) {
+async function SquadContent() {
   const { profile } = await requireProfile();
-  const fame = first((await searchParams).view) === "fame";
 
-  const [data, feed, records, weight, raid] = await Promise.all([
-    apiFetch("/squad/boards", { schema: SquadBoardsSchema }),
-    // The feed is secondary: a failed fetch must not take the boards down.
+  const [league, feed, raid] = await Promise.all([
+    apiFetch("/squad/league", { schema: LeagueResponseSchema }),
+    // The feed is secondary: a failed fetch must not take the league down.
     apiFetch("/squad/feed?limit=5", { schema: SquadFeedSchema }).catch(() => null),
-    fame ? apiFetch("/squad/hall-of-fame", { schema: HallOfFameSchema }) : Promise.resolve(null),
-    // Feature 017: your own weigh-ins for the compact card; optional like the feed.
-    apiFetch("/me/weight?range=M", { schema: WeightViewSchema }).catch(() => null),
     // Feature 021: the raid card in one request; a failure just hides it.
     apiFetch("/squad/raid", { schema: RaidCardResponseSchema }).catch(() => null),
   ]);
@@ -41,10 +33,9 @@ async function SquadContent({ searchParams }: { searchParams: PageProps<"/squad"
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-3xl font-semibold tracking-[-0.02em]">Squad</h1>
-      {raid ? <RaidCard data={raid} timezone={profile.timezone} /> : null}
-      {data.viewer.targetsPrompt ? <TargetsPrompt calories={profile.dailyCalorieTarget} protein={profile.dailyProteinTarget} /> : null}
-      {data.viewer.nutritionPrompt ? <NutritionCard /> : null}
-      {data.viewer.hidden ? (
+      {league.viewer.targetsPrompt ? <TargetsPrompt calories={profile.dailyCalorieTarget} protein={profile.dailyProteinTarget} /> : null}
+      {league.viewer.nutritionPrompt ? <NutritionCard /> : null}
+      {league.viewer.hidden ? (
         <p className={noticeWarnClass}>
           You&apos;re hidden from the squad, so others can&apos;t see you. Change it in{" "}
           <Link href="/settings#squad" className={linkClass}>
@@ -53,6 +44,10 @@ async function SquadContent({ searchParams }: { searchParams: PageProps<"/squad"
           .
         </p>
       ) : null}
+
+      <LeagueBoard data={league} />
+      <RivalCard data={league} />
+      {raid ? <RaidCard data={raid} timezone={profile.timezone} /> : null}
 
       <section aria-labelledby="activity-heading" className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-3">
@@ -70,47 +65,15 @@ async function SquadContent({ searchParams }: { searchParams: PageProps<"/squad"
         </Link>
       </section>
 
-      {weight ? <BodyweightSquadCard initialView={weight} timezone={profile.timezone} /> : null}
-
-      <SegmentLinks
-        label="Boards view"
-        options={[
-          { label: "This month", href: "/squad", current: !fame },
-          { label: "Hall of Fame", href: "/squad?view=fame", current: fame },
-        ]}
-      />
-
-      {fame && records ? (
-        <HallOfFame data={records} />
-      ) : (
-        <div className="flex flex-col gap-5">
-          <p className="text-sm text-muted">{monthName(data.month)} · resets on the 1st</p>
-          {BOARD_GROUPS.map((g) => {
-            const boards = data.boards.filter((b) => (g.boards as readonly string[]).includes(b.id));
-            if (boards.length === 0) return null;
-            return (
-              <section key={g.id} aria-labelledby={`group-${g.id}`} className="flex flex-col gap-3">
-                <h2 id={`group-${g.id}`} className="text-xl font-semibold">
-                  {g.title}
-                </h2>
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {boards.map((b) => (
-                    <BoardCard key={b.id} board={b} hidden={data.viewer.hidden} />
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-        </div>
-      )}
+      <TitleRace data={league} />
     </div>
   );
 }
 
-export default function SquadPage(props: PageProps<"/squad">) {
+export default function SquadPage() {
   return (
     <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
-      <SquadContent searchParams={props.searchParams} />
+      <SquadContent />
     </Suspense>
   );
 }

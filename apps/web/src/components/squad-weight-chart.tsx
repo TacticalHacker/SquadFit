@@ -175,7 +175,7 @@ export function SquadWeightChart({ initial }: { initial: SquadWeight }) {
                   onClick={() => (setActive(-1), setFocusId(m.member.userId))}
                   className={`flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left active:bg-surface-2 ${on ? "bg-accent-soft" : ""}`}
                 >
-                  <Avatar displayName={m.member.displayName} avatarUrl={m.member.avatarUrl} size={32} />
+                  <Avatar displayName={m.member.displayName} avatarUrl={m.member.avatarUrl} userId={m.member.userId} size={32} />
                   <span className={`flex-1 truncate text-sm ${on ? "font-semibold text-ink" : "text-ink"}`}>{name(m)}</span>
                   <span className="text-sm font-medium tabular-nums text-ink">{weightChange(m.change)}</span>
                 </button>

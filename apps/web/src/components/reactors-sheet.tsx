@@ -65,7 +65,7 @@ export function ReactorsSheet({ id, open, onClose }: { id: string; open: boolean
                 {data[type].members.map((m) => (
                   <li key={m.userId}>
                     <Link href={`/squad/${m.userId}`} className="flex min-h-11 items-center gap-3 rounded-md px-1 text-sm text-ink hover:bg-surface-2 active:bg-line active:duration-0">
-                      <Avatar displayName={m.displayName} avatarUrl={m.avatarUrl} size={28} />
+                      <Avatar displayName={m.displayName} avatarUrl={m.avatarUrl} userId={m.userId} size={28} />
                       {m.isYou ? "You" : m.displayName}
                     </Link>
                   </li>

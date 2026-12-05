@@ -60,6 +60,8 @@ export interface SquadRepo {
   unpostDay(userId: string, date: string): Promise<FeedItem | null>;
   /** Updates the shown figures only; keeps `createdAt` and the reaction counts. */
   updateFeed(userId: string, eventId: string, eventDate: string, payload: Record<string, unknown>): Promise<void>;
+  /** Feature 026: list a workout day as a session card (creates the `day#` item, or lists an unlisted reaction target). */
+  listDay(userId: string, squadId: string, date: string, nowIso: string): Promise<void>;
   /** Removes the item and every reaction on it. */
   deleteFeed(userId: string, eventId: string): Promise<void>;
   /** Newest first. `startKey` is the `lastKey` of the previous page. */
@@ -278,6 +280,43 @@ export class DynamoSquadRepo implements SquadRepo {
     return toFeed(res.Attributes ?? {});
   }
 
+  async listDay(userId: string, squadId: string, date: string, nowIso: string) {
+    const eventId = `day#${date}`;
+    await this.doc.send(
+      new UpdateCommand({
+        TableName: this.tableName,
+        Key: { pk: pk(userId), sk: feedSk(eventId) },
+        UpdateExpression: [
+          "SET squadId = if_not_exists(squadId, :sq)",
+          "userId = if_not_exists(userId, :u)",
+          "eventId = if_not_exists(eventId, :e)",
+          "#k = if_not_exists(#k, :kind)",
+          "eventDate = :d",
+          "payload = if_not_exists(payload, :empty)",
+          "createdAt = if_not_exists(createdAt, :now)",
+          "rxFire = if_not_exists(rxFire, :zero)",
+          "rxMuscle = if_not_exists(rxMuscle, :zero)",
+          "rxCrown = if_not_exists(rxCrown, :zero)",
+          "gsi1pk = :gpk",
+          "gsi1sk = if_not_exists(gsi1sk, :gsk)",
+        ].join(", "),
+        ExpressionAttributeNames: { "#k": "kind" },
+        ExpressionAttributeValues: {
+          ":sq": squadId,
+          ":u": userId,
+          ":e": eventId,
+          ":kind": "workout_day",
+          ":d": date,
+          ":empty": {},
+          ":now": nowIso,
+          ":zero": 0,
+          ":gpk": feedGsiPk(squadId),
+          ":gsk": `${nowIso}#${userId}#${eventId}`,
+        },
+      }),
+    );
+  }
+
   async unpostDay(userId: string, date: string) {
     try {
       const res = await this.doc.send(
@@ -285,7 +324,8 @@ export class DynamoSquadRepo implements SquadRepo {
           TableName: this.tableName,
           Key: { pk: pk(userId), sk: feedSk(`day#${date}`) },
           ConditionExpression: "attribute_exists(sk)",
-          UpdateExpression: "REMOVE gsi1pk, gsi1sk, postedAt, photoKey",
+          // Feature 026: the day stays listed as a session card; unposting removes only the photo and post time.
+          UpdateExpression: "REMOVE postedAt, photoKey",
           ReturnValues: "ALL_OLD",
         }),
       );
