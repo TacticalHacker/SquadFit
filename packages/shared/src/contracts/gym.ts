@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LeagueSaveSchema } from "./league";
 import { DateSchema } from "../domain/day";
 import {
   ExerciseNameSchema,
@@ -137,6 +138,8 @@ export const GymSaveResultSchema = z.object({
   streakDays: z.number().int().nonnegative().default(0),
   /** Feature 021: counted kg this save added to the raid still counting (0 = no raid part in the toast). */
   raidKg: z.number().nonnegative().default(0),
+  /** Feature 026: the caller's league change from this save (toast); null when the week's points didn't move. */
+  league: LeagueSaveSchema.nullable().default(null),
 });
 export type GymSaveResult = z.infer<typeof GymSaveResultSchema>;
 

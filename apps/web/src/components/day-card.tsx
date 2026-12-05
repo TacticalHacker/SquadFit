@@ -103,7 +103,7 @@ export function DayCard({ card, memberId, member }: { card: DayCardData; memberI
     <article id={member ? undefined : `day-${card.date}`} className={`${cardClass} flex scroll-mt-4 flex-col gap-3 p-3`}>
       {member ? (
         <Link href={`/squad/${member.userId}`} className="flex min-h-11 items-center gap-2 text-sm font-medium text-ink">
-          <Avatar displayName={member.displayName} avatarUrl={member.avatarUrl} size={28} />
+          <Avatar displayName={member.displayName} avatarUrl={member.avatarUrl} userId={member.userId} size={28} />
           {member.displayName}
         </Link>
       ) : null}

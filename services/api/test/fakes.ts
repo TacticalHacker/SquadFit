@@ -20,6 +20,7 @@ import type { WaitlistEntry, WaitlistRepo } from "../src/lib/waitlist-repo";
 import { feedId, reactionKey, type FeedItem, type FeedKey, type ReactionCounts, type SquadRepo } from "../src/lib/squad-repo";
 import type { RaidContribution, RaidPatch, RaidRepo, RaidSticker } from "../src/lib/raid-repo";
 import type { Raid } from "@calci/shared";
+import type { FrozenWeek, LeagueRepo, LeagueWeekItem, TitleAwards } from "../src/lib/league-repo";
 
 export class InMemoryProfileRepo implements ProfileRepo {
   readonly items = new Map<string, ProfileItem>();
@@ -551,8 +552,18 @@ export class InMemorySquadRepo implements SquadRepo {
     const have = this.feed.get(id);
     if (!have) return null;
     const { postedAt: _p, photoKey: _k, ...rest } = have;
-    this.feed.set(id, { ...rest, listed: false });
+    this.feed.set(id, rest);
     return structuredClone(have);
+  }
+  async listDay(userId: string, squadId: string, date: string, nowIso: string) {
+    const id = feedId(userId, `day#${date}`);
+    const have = this.feed.get(id);
+    if (have) {
+      const { listed: _l, ...rest } = have;
+      this.feed.set(id, rest);
+    } else {
+      this.feed.set(id, { userId, squadId, eventId: `day#${date}`, kind: "workout_day", eventDate: date, payload: {}, reactions: { fire: 0, muscle: 0, crown: 0 }, createdAt: nowIso });
+    }
   }
   async updateFeed(userId: string, eventId: string, eventDate: string, payload: Record<string, unknown>) {
     const f = this.feed.get(feedId(userId, eventId));
@@ -820,6 +831,41 @@ export class InMemoryRaidRepo implements RaidRepo {
   }
 }
 
+export class InMemoryLeagueRepo implements LeagueRepo {
+  weeks = new Map<string, LeagueWeekItem>();
+  frozen = new Map<string, FrozenWeek>();
+  titles = new Map<string, TitleAwards>();
+  async getWeek(userId: string, ws: string) {
+    const w = this.weeks.get(`${userId}|${ws}`);
+    return w ? structuredClone(w) : null;
+  }
+  async putWeek(item: LeagueWeekItem) {
+    this.weeks.set(`${item.userId}|${item.weekStart}`, structuredClone(item));
+  }
+  async listWeek(_squadId: string, ws: string) {
+    return [...this.weeks.values()].filter((w) => w.weekStart === ws).map((w) => structuredClone(w));
+  }
+  async getFrozen(_squadId: string, ws: string) {
+    return this.frozen.get(ws) ?? null;
+  }
+  async putFrozenIfAbsent(_squadId: string, week: FrozenWeek) {
+    if (this.frozen.has(week.weekStart)) return false;
+    this.frozen.set(week.weekStart, structuredClone(week));
+    return true;
+  }
+  async listFrozen(_squadId: string, limit: number) {
+    return [...this.frozen.values()].sort((a, b) => b.weekStart.localeCompare(a.weekStart)).slice(0, limit);
+  }
+  async getTitles(_squadId: string, month: string) {
+    return this.titles.get(month) ?? null;
+  }
+  async putTitlesIfAbsent(_squadId: string, awards: TitleAwards) {
+    if (this.titles.has(awards.month)) return false;
+    this.titles.set(awards.month, structuredClone(awards));
+    return true;
+  }
+}
+
 export function makeDeps(now = "2026-11-11T10:00:00.000Z") {
   const profiles = new InMemoryProfileRepo();
   const workouts = new InMemoryWorkoutRepo();
@@ -838,9 +884,10 @@ export function makeDeps(now = "2026-11-11T10:00:00.000Z") {
   const weights = new InMemoryWeightRepo();
   const users = new InMemoryUserDirectory();
   const raids = new InMemoryRaidRepo();
+  const league = new InMemoryLeagueRepo();
   let clock = new Date(now);
-  const deps: Deps = { profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, now: () => clock };
-  return { deps, profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, setNow: (iso: string) => (clock = new Date(iso)) };
+  const deps: Deps = { profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, now: () => clock };
+  return { deps, profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, setNow: (iso: string) => (clock = new Date(iso)) };
 }
 
 export function makeEvent(opts: {

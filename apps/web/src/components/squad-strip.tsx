@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import type { PulseMember, PulseRaid, SquadPulse } from "@calci/shared";
-import { PULSE_COPY, raidGainLabel, raidTodayLine, raidTonnesLine, trainedTodayLine, trainingNowLine } from "@/lib/plain";
+import { PULSE_COPY, raidGainLabel, raidTodayLine, raidTonnesLine, trainedTodayLine, trainingNowLine, stripLeagueLine } from "@/lib/plain";
 import { onSaved } from "@/lib/saved-event";
 import { answerTrainingPrompt, loadSquadPulse } from "@/server/actions/squad";
 import { Avatar } from "./avatar";
@@ -59,6 +59,12 @@ export function SquadStrip({ initial }: { initial: SquadPulse }) {
   return (
     <section aria-label="Your squad today" className="flex flex-col gap-2">
       {showMembers ? <Members members={pulse.members} /> : null}
+      {pulse.league ? (
+        // Feature 026: "#2 this week · 12 behind Amit", or the join line before scoring; opens the league.
+        <Link href="/squad#league" className="inline-flex min-h-8 items-center self-start text-xs font-medium text-ink-2 tabular-nums hover:text-ink">
+          {stripLeagueLine(pulse.league)}
+        </Link>
+      ) : null}
       {pulse.you.askTrainingNow ? <TrainingPrompt onAnswered={() => loadSquadPulse().then((p) => p && setPulse(p))} /> : null}
       {pulse.raid ? <RaidPace raid={pulse.raid} gainKg={gain?.kg ?? null} /> : null}
     </section>
@@ -91,7 +97,7 @@ function Members({ members }: { members: readonly PulseMember[] }) {
                   />
                 ) : null}
                 <span className={m.trainedToday || m.trainingNow ? "" : "opacity-45 grayscale"}>
-                  <Avatar displayName={m.displayName} avatarUrl={m.avatarUrl} size={AVATAR} />
+                  <Avatar displayName={m.displayName} avatarUrl={m.avatarUrl} userId={m.userId} size={AVATAR} />
                 </span>
               </Link>
             </li>

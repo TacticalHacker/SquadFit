@@ -12,6 +12,7 @@ export const SquadMemberSchema = z.strictObject({
   avatarUrl: z.string().nullable(),
   isYou: z.boolean(),
 });
+export type SquadMember = z.infer<typeof SquadMemberSchema>;
 
 export const NutritionSharingSchema = z.enum(["off", "totals", "meals"]);
 export type NutritionSharing = z.infer<typeof NutritionSharingSchema>;

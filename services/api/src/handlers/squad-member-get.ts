@@ -6,6 +6,7 @@ import { apiError, ok } from "../lib/http";
 import { resolveMember, stepsShared, stepsVisibleTo } from "../lib/member-access";
 import { squadSettingsOf, stepSettingsOf } from "../lib/profile-repo";
 import { squadMember } from "../lib/squad-view";
+import { memberLeague } from "../lib/league";
 
 /** GET /squad/members/{memberId} : header, PR board and heatmap of a visible member (feature 011). Nothing is logged. */
 export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, deps: Deps) {
@@ -17,10 +18,11 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
   const { profile } = access;
   const today = localDate(deps.now(), profile.timezone);
   const from = addDays(weekStart(today), -7 * (HEATMAP_WEEKS - 1));
-  const [stats, entries, stickers] = await Promise.all([
+  const [stats, entries, stickers, league] = await Promise.all([
     deps.squad.getStats(profile.userId),
     deps.workouts.listEntriesInRange(profile.userId, from, today),
     deps.raids.listStickers(profile.userId),
+    memberLeague(profile.userId, deps),
   ]);
   const target = squadSettingsOf(profile).weeklyTarget;
   const streak = streakFigures(stats?.weeks ?? {}, today, target);
@@ -67,6 +69,9 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
       isYou: access.isYou,
       badges: clubsOf(stats),
       raidsCleared: stickers.length,
+      // Feature 026: weekly crowns and this month's titles (none while hidden: resolveMember already refused others).
+      crowns: league.crowns,
+      titles: league.titles,
       weightLifted: weekVolumes(entries, today),
       ...(steps ? { steps } : {}),
     }),

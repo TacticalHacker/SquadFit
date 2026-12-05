@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { handle as squadPut } from "../src/handlers/me-squad-put";
 import { handle as feedGet } from "../src/handlers/squad-feed-get";
-import { handle as boardGet } from "../src/handlers/squad-boards-get";
+import { handle as boardGet } from "../src/handlers/squad-league-get";
 import { handle as timelineGet } from "../src/handlers/squad-member-timeline-get";
 import { handle as dayGet } from "../src/handlers/squad-member-day-get";
 import { refreshProteinEvents } from "../src/lib/protein-events";
@@ -80,26 +80,6 @@ describe("sharing levels", () => {
     expect((await board(deps, "user-1")).body.viewer.nutritionPrompt).toBe(true);
     await squadPut(makeEvent({ sub: "user-1", body: { weeklyTarget: 3, leaderboardVisible: true, shareBodyWeight: false, dismissPrompt: true } }), deps);
     expect((await board(deps, "user-1")).body.viewer.nutritionPrompt).toBe(false);
-  });
-});
-
-describe("protein days board", () => {
-  it("ranks on days this month hitting the member's own target; ties share a rank; off and no-target members are excluded", async () => {
-    const { deps, profiles } = await setup();
-    await profiles.upsert("user-4", "dee", { ...validProfile, displayName: "Dee" }, "2026-01-02T00:00:00.000Z"); // no protein target
-    for (const sub of ["user-1", "user-2", "user-3", "user-4"]) await share(deps, sub, sub === "user-3" ? "off" : "totals");
-    for (const d of ["2026-11-09", "2026-11-10"]) {
-      await addFood(deps, "user-1", d, 100);
-      await addFood(deps, "user-2", d, 120);
-      await addFood(deps, "user-3", d, 200);
-      await addFood(deps, "user-4", d, 200);
-    }
-    await addFood(deps, "user-1", "2026-11-11", 10); // logged, but a miss
-
-    const nut = (await board(deps, "user-1")).body.boards.find((b: { id: string }) => b.id === "protein");
-    expect(nut.rows.map((r: { member: { userId: string }; rank: number; hitDays: number }) => [r.member.userId, r.rank, r.hitDays])).toEqual([["user-1", 1, 2], ["user-2", 1, 2]]);
-    expect(nut.rows[0]).toMatchObject({ hitDays: 2, loggedDays: 3 }); // 9, 10 and 11 Nov logged
-    expect(JSON.stringify(nut)).not.toMatch(/calor|burn|kcal/i);
   });
 });
 

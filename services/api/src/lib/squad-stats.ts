@@ -1,8 +1,10 @@
-import { SQUAD_ID, buildGymLastIndex, buildMemberStats, isWorkoutEntry, localDate } from "@calci/shared";
+import { EDIT_WINDOW_DAYS, SQUAD_ID, addDays, buildGymLastIndex, buildMemberStats, isWorkoutEntry, localDate } from "@calci/shared";
 import type { Deps } from "./deps";
 import { NO_REACTIONS } from "./squad-repo";
 import { squadSettingsOf } from "./profile-repo";
 import { refreshRaids } from "./raid-refresh";
+import { safeRefreshLeague } from "./league";
+import type { LeagueSave } from "@calci/shared";
 
 /** What the rebuild needs, so the operator backfill can run it without the S3 stores. */
 export type StatsDeps = Pick<Deps, "profiles" | "workouts" | "squad" | "raids" | "now"> & Partial<Pick<Deps, "sharePhotos">>;
@@ -57,11 +59,22 @@ export async function refreshSquadStats(userId: string, deps: StatsDeps, opts: {
     for (const f of feed) {
       if (f.eventId.startsWith("day#") && workoutDays.has(f.eventId.slice("day#".length))) derived.add(f.eventId);
       if (f.eventId.startsWith("protein7#") || f.eventId.startsWith("steps7#")) derived.add(f.eventId);
+      // Feature 026: league cards belong to league.ts and stay true once posted.
+      if (f.eventId.startsWith("lgpass#") || f.eventId.startsWith("lgchamp#") || f.eventId.startsWith("title#")) derived.add(f.eventId);
+    }
+    // Feature 026: every workout day in the edit window is a listed session card (one per member per day).
+    if (!opts.seed) {
+      for (const date of workoutDays) {
+        if (date < addDays(today, -EDIT_WINDOW_DAYS)) continue;
+        const have = existing.get(`day#${date}`);
+        if (!have || have.listed === false) await deps.squad.listDay(userId, SQUAD_ID, date, nowIso);
+      }
     }
     for (const e of events) {
       const have = existing.get(e.id);
       if (!have) {
-        if (!opts.seed) {
+        // Feature 026: PRs show inside the session card; no new PR cards (old ones live until migrate-sessions).
+        if (!opts.seed && e.kind !== "pr") {
           await deps.squad.putFeed({ userId, squadId: SQUAD_ID, eventId: e.id, kind: e.kind, eventDate: e.date, payload: e.payload, reactions: { ...NO_REACTIONS }, createdAt: nowIso });
         }
       } else if (have.eventDate !== e.date || JSON.stringify(have.payload) !== JSON.stringify(e.payload)) {
@@ -89,11 +102,13 @@ export async function refreshSquadStats(userId: string, deps: StatsDeps, opts: {
 }
 
 /** Never throws: the workout write already succeeded, and the next write or a backfill repairs the stats (R2). */
-export async function safeRefresh(userId: string, deps: Deps): Promise<{ raidKg: number }> {
+export async function safeRefresh(userId: string, deps: Deps): Promise<{ raidKg: number; league: LeagueSave | null }> {
+  let raidKg = 0;
   try {
-    return await refreshSquadStats(userId, deps);
+    ({ raidKg } = await refreshSquadStats(userId, deps));
   } catch (err) {
     console.error("squad-stats refresh failed", err instanceof Error ? err.name : "unknown");
-    return { raidKg: 0 };
   }
+  // Feature 026: league points read the stats just rebuilt (PR days), so this runs after them.
+  return { raidKg, league: await safeRefreshLeague(userId, deps) };
 }

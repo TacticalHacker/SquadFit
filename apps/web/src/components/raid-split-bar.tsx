@@ -113,7 +113,7 @@ export function RaidSplitBar({
                   aria-label={raidSegment(m.seg.isYou ? "You" : m.seg.displayName, m.seg.kg, m.seg.sessions)}
                   className={`block rounded-full ${m.seg.isYou || open === m.seg.userId ? "ring-2 ring-accent" : ""}`}
                 >
-                  <Avatar displayName={m.seg.displayName} avatarUrl={m.seg.avatarUrl} size={AVATAR} />
+                  <Avatar displayName={m.seg.displayName} avatarUrl={m.seg.avatarUrl} userId={m.seg.userId} size={AVATAR} />
                 </button>
               ) : (
                 <button

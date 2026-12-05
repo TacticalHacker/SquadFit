@@ -1,4 +1,4 @@
-import { STEPS_MIN_DAYS, type Club, type NotificationView, type ReactionType, type ShareRowDto, type SquadBoardView, type SquadFeedItem } from "@calci/shared";
+import type { Club, NotificationView, PointType, ReactionType, ShareRowDto, SquadFeedItem, TitleId } from "@calci/shared";
 
 /**
  * Feature 013: every squad-area phrase in one place, written for someone who has never been to a gym. Always with
@@ -75,113 +75,105 @@ export const CLUB_LABEL: Record<Club, string> = {
 export const CLUB_SHORT: Record<Club, string> = { club225: "225", club300: "300", club400: "400", club450: "450", club500: "500" };
 export const CLUB_INFO = "Bench press, squat and deadlift estimated maxes added together (est.).";
 
-// ---------------------------------------------------------------- boards
+// ---------------------------------------------------------------- weekly league (feature 026)
 
-type BoardId = SquadBoardView["id"];
-type RowOf<Id extends BoardId> = Extract<SquadBoardView, { id: Id }>["rows"][number];
-
-export const BOARD_GROUPS = [
-  { id: "grind", title: "Effort", boards: ["workouts", "streak", "improved", "steps"] },
-  { id: "strength", title: "Strength", boards: ["prJump", "strength"] },
-  { id: "nutrition", title: "Nutrition", boards: ["protein"] },
-] as const satisfies readonly { id: string; title: string; boards: readonly BoardId[] }[];
-
-/** Big numbers stay short so names never get squeezed; detail goes in the one muted line under the name. */
-export const BOARD_COPY: {
-  [Id in BoardId]: {
-    title: string;
-    info: string;
-    /** No rows at all. */
-    empty: string;
-    /** Rows exist but nobody qualifies to be ranked yet (e.g. everyone still needs more synced days). */
-    emptyUnranked?: string;
-    /** The card fills its top 3 with unranked (greyed) rows when fewer than 3 are ranked. */
-    showUnranked?: boolean;
-    value: (r: RowOf<Id>) => string;
-    sub: (r: RowOf<Id>) => string;
-  };
-} = {
-  workouts: {
-    title: "Most workouts",
-    info: "Days you worked out this month. Two workouts on the same day count as one.",
-    empty: "No workouts yet this month.",
-    value: (r) => workouts(r.days),
-    sub: () => "",
-  },
-  streak: {
-    title: "Active streak",
-    info: "Workout days in a row of weeks where you hit your workout goal. Rest days don't break it; a week below your goal does.",
-    empty: "No streaks yet.",
-    value: (r) => streakDaysValue(r.days),
-    // Shown as progress dots by BoardRow (`weekDots`); this text is their accessible label.
-    sub: (r) => weekDotsLabel(r.weekDays, r.target),
-  },
-  improved: {
-    title: "Lifts improved",
-    info: "Times you beat your last session: one more rep or a bit more weight.",
-    empty: "No lifts improved yet this month.",
-    value: (r) => plural(r.count, "lift"),
-    sub: () => "",
-  },
-  steps: {
-    title: "Steps",
-    info: `Average steps a day this month, on days your phone synced. You need ${STEPS_MIN_DAYS} synced days to be ranked. Only members who share their steps.`,
-    empty: "No steps synced yet this month.",
-    emptyUnranked: `Nobody has synced ${STEPS_MIN_DAYS} days yet this month.`,
-    value: (r) => nf.format(Math.round(r.avgSteps)),
-    sub: (r) => `a day · from ${plural(r.syncedDays, "day")}`,
-  },
-  prJump: {
-    title: "Biggest PR jump",
-    info: "How much your estimated max on a main lift went up this month, compared with your best before this month.",
-    empty: "No new personal bests on the main lifts yet this month.",
-    value: (r) => signedKg(r.kg),
-    sub: (r) => `${r.liftName} · +${r.pct}%`,
-  },
-  strength: {
-    title: "Current strength",
-    info: "Your estimated max on bench press, squat and deadlift, added together. Uses your best ever, so it doesn't reset.",
-    empty: "Nobody has logged a bench press, squat or deadlift yet.",
-    value: (r) => kg(r.big3 ?? r.big3Partial),
-    sub: (r) => (r.big3 === null ? `${3 - r.missing.filter((m) => m !== "Overhead Press").length} of 3 lifts` : "est. bench + squat + deadlift"),
-    showUnranked: true,
-  },
-  protein: {
-    title: "Protein days",
-    info: "Days this month you hit your own protein goal, out of the days you logged food. Only members who share their nutrition.",
-    empty: "No protein goals hit yet this month.",
-    value: (r) => plural(r.hitDays, "day"),
-    sub: (r) => `out of ${plural(r.loggedDays, "day")} logged`,
-  },
+const POINT_WORDS: Record<PointType, (n: number) => string> = {
+  workout_day: (n) => plural(n, "day"),
+  target: () => "target",
+  extra_day: (n) => plural(n, "extra day"),
+  pr: (n) => plural(n, "PR"),
+  steps_day: (n) => plural(n, "steps day"),
+  protein_day: (n) => plural(n, "protein day"),
+  streak_bonus: () => "streak bonus",
 };
 
-/** "2 of 4 workouts this week": the label of the streak board's progress dots. */
-export const weekDotsLabel = (days: number, target: number) => `${days} of ${target} workouts this week`;
+export const LEAGUE_COPY = {
+  heading: "This week",
+  notStarted: "Not started this week",
+  pastWeeks: "Past weeks",
+  lastWeek: "Last week's podium",
+  joinRival: "Log a workout to join this week's league.",
+  joinStrip: "Log today to join the league",
+  outOfReach: "Out of reach this week · next week starts Monday",
+  hidden: "You're hidden, so you're not ranked. Your points still count for you.",
+  breakdownTitle: "Points this week",
+  noPoints: "No points yet this week.",
+  info: "Points for showing up and beating your own numbers: 10 a workout day, 25 for your weekly target, 5 for up to 2 extra days, 15 a PR (after 3 sessions of that lift), 5 for 8,000 steps or your protein goal. Never for how much you lift.",
+  titleRace: "Title race",
+  records: "All-time records",
+  formerMember: "Former member",
+  noWinner: "No winner",
+  champion: "Last week's champion",
+} as const;
 
+export const pts = (n: number) => `${nf.format(n)} ${n === 1 ? "pt" : "pts"}`;
+/** "Mon 30 Nov – Sun 6 Dec". */
+export const leagueWeekLabel = (start: string, end: string) => `${weekdayDate(start)} – ${weekdayDate(end)}`;
+const weekdayDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
-const LIFT_WORD: Record<string, string> = { "Bench Press": "bench press", "Barbell Squat": "squat", Deadlift: "deadlift", "Overhead Press": "overhead press" };
-const andList = (xs: readonly string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
-/** "Log a squat and deadlift to join" (Current strength, FR-013). */
-export const joinHint = (missing: readonly string[]) => `Log a ${andList(missing.map((m) => LIFT_WORD[m] ?? m.toLowerCase()))} to join`;
-
-/** The viewer's line when they are not ranked on a board: one sentence saying what to do about it. */
-export function unrankedYou(board: SquadBoardView, row: SquadBoardView["rows"][number], hidden: boolean): string {
-  if (board.id === "strength" && (row as RowOf<"strength">).big3 === null) return `${joinHint((row as RowOf<"strength">).missing.filter((m) => m !== "Overhead Press"))}.`;
-  if (board.id === "steps") {
-    const synced = (row as RowOf<"steps">).syncedDays;
-    if (synced < STEPS_MIN_DAYS) return `You've synced ${plural(synced, "day")}. Sync ${STEPS_MIN_DAYS - synced} more to join.`;
-  }
-  return hidden ? "You're not ranked while you're hidden." : "You're not ranked yet.";
+/** "ends in 1d 15h", or minutes in the last 6 hours ("ends in 5h 40m"). */
+export function endsInLabel(endsAt: string, now: Date): string {
+  const ms = Math.max(0, Date.parse(endsAt) - now.getTime());
+  const h = Math.floor(ms / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  if (h >= 24) return `ends in ${Math.floor(h / 24)}d ${h % 24}h`;
+  return h >= 6 ? `ends in ${h}h` : `ends in ${h}h ${m}m`;
 }
 
-/** The "kg | %" view of Biggest PR jump and the "Big 4" view of Current strength. */
-export const prJumpPct = (r: RowOf<"prJump">) => ({ value: `+${r.pct}%`, sub: `${r.pctLiftName} · ${signedKg(r.pctKg)}` });
-export const strengthBig4 = (r: RowOf<"strength">) => ({
-  value: r.big4 === null ? "–" : kg(r.big4),
-  sub: r.big4 === null ? joinHint(r.missing) : "est. bench + squat + deadlift + overhead press",
-});
+/** "12 behind Amit" / "8 ahead of Roshan". */
+export const gapLine = (g: { name: string; points: number; direction: "behind" | "ahead" }) =>
+  g.direction === "behind" ? `${nf.format(g.points)} behind ${g.name}` : `${nf.format(g.points)} ahead of ${g.name}`;
 
-// ---------------------------------------------------------------- hall of fame
+/** "4 days 40 · target 25 · 3 PRs 45". */
+export const breakdownLine = (b: readonly { type: PointType; count: number; points: number }[]) =>
+  b.map((x) => `${POINT_WORDS[x.type](x.count)} ${nf.format(x.points)}`).join(" · ");
+export const breakdownItem = (x: { type: PointType; count: number }) => POINT_WORDS[x.type](x.count);
+
+/** ▲2 / ▼1 / — as text for screen readers. */
+export const movementLabel = (m: number | null) => (m === null || m === 0 ? "No change since yesterday" : m > 0 ? `Up ${m} since yesterday` : `Down ${-m} since yesterday`);
+
+const PATH_WORDS: Record<"workout_day" | "pr" | "steps_day" | "protein_day", (n: number) => string> = {
+  workout_day: (n) => plural(n, "workout"),
+  pr: (n) => plural(n, "PR"),
+  steps_day: (n) => plural(n, "steps day"),
+  protein_day: (n) => plural(n, "protein day"),
+};
+/** "1 workout (+10) and 1 PR (+15) gets you there." */
+export const rivalPathLine = (path: readonly { type: keyof typeof PATH_WORDS; count: number; points: number }[]) =>
+  `${andList(path.map((p) => `${PATH_WORDS[p.type](p.count)} (+${nf.format(p.points)})`))} gets you there.`;
+export const catchLine = (name: string, gap: number) => `Catch ${name} · ${pts(gap)}`;
+export const leadLine = (name: string, gap: number) => `${name} is ${pts(gap)} behind you`;
+
+/** Workouts strip: "#2 this week · 12 behind Amit". */
+export function stripLeagueLine(l: { rank: number | null; above: { name: string; gap: number } | null; leadOver: { name: string; gap: number } | null }): string {
+  if (l.rank === null) return LEAGUE_COPY.joinStrip;
+  if (l.above) return `#${l.rank} this week · ${nf.format(l.above.gap)} behind ${l.above.name}`;
+  if (l.leadOver) return `#${l.rank} this week · ${nf.format(l.leadOver.gap)} ahead of ${l.leadOver.name}`;
+  return `#${l.rank} this week`;
+}
+/** Toast after a save: "+25 pts · you're #1". */
+export const leagueToast = (l: { added: number; rank: number | null; rankChanged: boolean }) =>
+  `${l.added > 0 ? "+" : "−"}${pts(Math.abs(l.added))}${l.rankChanged && l.rank !== null ? ` · you're #${l.rank}` : ""}`;
+
+export const TITLE_NAME: Record<TitleId, string> = {
+  consistent: "Most Consistent",
+  ironStreak: "Iron Streak",
+  prMachine: "PR Machine",
+  biggestLeap: "Biggest Leap",
+  stepLord: "Step Lord",
+  proteinPro: "Protein Pro",
+  leagueChamp: "League Champ",
+};
+/** The value next to a title-race name: "8", "16 days", "+12%". */
+export function titleValue(t: TitleId, v: number): string {
+  if (t === "biggestLeap") return `+${nf.format(v)}%`;
+  if (t === "ironStreak") return plural(v, "day");
+  if (t === "leagueChamp") return plural(v, "crown");
+  return nf.format(v);
+}
+export const crownsLine = (n: number) => `×${nf.format(n)}`;
+
+const andList = (xs: readonly string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 export const RECORD_LABEL = {
   liftBench: "Bench press: heaviest estimated max",
@@ -485,6 +477,9 @@ export function notificationTarget(item: NotificationView["item"]): string {
   if (item.kind === "badge" && item.club) return `you joining the ${CLUB_LABEL[item.club]}`;
   if (item.kind === "protein_streak") return "your 7-day protein streak";
   if (item.kind === "step_streak") return "your 7-day step streak";
+  if (item.kind === "league_pass") return "your climb in the league";
+  if (item.kind === "league_champion") return "your league win";
+  if (item.kind === "title") return "your title";
   return "your first workout";
 }
 export const notificationLine = (n: NotificationView) => ` reacted ${reactionEmoji(n.types)} to ${notificationTarget(n.item)}`;

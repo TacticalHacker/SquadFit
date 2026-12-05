@@ -1,8 +1,9 @@
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyHandlerV2WithJWTAuthorizer } from "aws-lambda";
-import type { MeResponse } from "@calci/shared";
+import { NO_LEAGUE_BADGES, type MeResponse } from "@calci/shared";
 import { getCaller } from "../lib/auth";
 import { getDeps, type Deps } from "../lib/deps";
 import { apiError, ok } from "../lib/http";
+import { leagueBadges } from "../lib/league";
 import { unreadFor } from "../lib/notifications";
 import { toOwnProfile } from "../lib/views";
 import { handle as notifications } from "./me-notifications-get";
@@ -11,13 +12,15 @@ import { handle as seen } from "./me-notifications-seen-put";
 export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, deps: Deps) {
   const caller = getCaller(event);
   // Feature 022: the unread count rides on GET /me (one query, in parallel with the profile read).
-  const [item, unread] = await Promise.all([deps.profiles.get(caller.userId), unreadFor(caller.userId, deps)]);
+  // Feature 026: the crown and title chips ride along too (and freeze last week on first need).
+  const [item, unread, league] = await Promise.all([deps.profiles.get(caller.userId), unreadFor(caller.userId, deps), leagueBadges(caller.userId, deps)]);
   const body: MeResponse = {
     username: caller.username,
     userId: caller.userId,
     isAdmin: caller.isAdmin,
     profile: item ? await toOwnProfile(item, deps.avatars) : null,
     unreadNotifications: item ? unread : 0,
+    league: item ? league : NO_LEAGUE_BADGES,
   };
   return ok(body);
 }

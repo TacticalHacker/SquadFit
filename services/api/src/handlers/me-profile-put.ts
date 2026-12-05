@@ -1,5 +1,5 @@
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyHandlerV2WithJWTAuthorizer } from "aws-lambda";
-import { ProfileInputSchema, type MeResponse } from "@calci/shared";
+import { NO_LEAGUE_BADGES, ProfileInputSchema, type MeResponse } from "@calci/shared";
 import { getCaller } from "../lib/auth";
 import { getDeps, type Deps } from "../lib/deps";
 import { ok, parseBody } from "../lib/http";
@@ -30,7 +30,8 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
     if (!logged.ok) return logged.response;
   }
   const item = (await deps.profiles.get(caller.userId))!;
-  const body: MeResponse = { username: caller.username, userId: caller.userId, unreadNotifications: 0, isAdmin: caller.isAdmin, profile: await toOwnProfile(item, deps.avatars) };
+  const body: MeResponse = { username: caller.username, userId: caller.userId, unreadNotifications: 0,
+    league: NO_LEAGUE_BADGES, isAdmin: caller.isAdmin, profile: await toOwnProfile(item, deps.avatars) };
   return ok(body);
 }
 

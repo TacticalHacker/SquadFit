@@ -1,6 +1,9 @@
 <!--
 Sync Impact Report
-- Version change: 2.8.0 → 2.9.0 (MINOR: principle VI allows the Workouts squad strip, opt-in "training now" and the raid contributor list, feature 023)
+- Version change: 2.9.0 → 2.10.0 (MINOR: principle VI states the weekly points league rule, feature 026)
+- Modified principles: VI. Members-Only Visibility (a weekly points league may rank visible members; points never come from absolute weight lifted, volume or bodyweight; steps and protein points only under the member's own sharing switches)
+- Templates requiring updates: none ✅
+- Previous: 2.8.0 → 2.9.0 (MINOR: principle VI allows the Workouts squad strip, opt-in "training now" and the raid contributor list, feature 023)
 - Modified principles: VI. Members-Only Visibility (visible members' trained-today status and latest save time today, for ordering; an opt-in 45-minute "training now" signal, default off; on a raid with "Show contributors" on, an unranked contributor list with counted kg and kg today in first-contributed order, plus an unnamed count of visible members still to contribute)
 - Templates requiring updates: none ✅
 - Previous: 2.7.0 → 2.8.0 (MINOR: principle VI allows the raid split bar, feature 021)
@@ -114,7 +117,9 @@ contributed. The Workouts squad strip (feature 023) may show, for members visibl
 trained today (a workout day on their own local date) and the time of their latest qualifying save today, used only to
 order the strip. A member may opt in (setting "Show squad when I'm training", default off) to a "training now" signal,
 shown for at most 45 minutes after their latest newly ticked set or added activity for their own today; it is never
-shown for hidden members or with the setting off. Personal data is never written to logs. Passwords are stored only as
+shown for hidden members or with the setting off. A weekly points league (feature 026) may rank members visible on the
+leaderboard by points; points never come from absolute weight lifted, volume or bodyweight, and steps or protein points
+are earned only while the member shares steps or nutrition (with confirmed targets). Personal data is never written to logs. Passwords are stored only as
 slow salted hashes. Rate limits (sign-in attempts, nudges) are enforced server-side.
 
 ### VII. Simplicity
@@ -146,4 +151,4 @@ principle or section is added; PATCH: wording only), and propagates the change t
 `.specify/templates/*`. Reviewers check plans against the "Constitution Check" gate. Runtime
 guidance for agents lives in `CLAUDE.md`.
 
-**Version**: 2.9.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-01
+**Version**: 2.10.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-05

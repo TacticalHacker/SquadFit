@@ -1,6 +1,7 @@
 import { PROTEIN_STREAK_DAYS, SQUAD_ID, addDays, isProteinRun, localDate, proteinByDay } from "@calci/shared";
 import type { Deps } from "./deps";
 import { NO_REACTIONS } from "./squad-repo";
+import { safeRefreshLeague, type LeagueDeps } from "./league";
 import { squadSettingsOf } from "./profile-repo";
 
 const PREFIX = "protein7#";
@@ -50,10 +51,12 @@ export async function refreshProteinEvents(userId: string, deps: Pick<Deps, "pro
 }
 
 /** Never throws: the food write already succeeded; the next write repairs it. Logs only the error name. */
-export async function safeRefreshProtein(userId: string, deps: Pick<Deps, "profiles" | "food" | "squad" | "now">): Promise<void> {
+export async function safeRefreshProtein(userId: string, deps: LeagueDeps): Promise<void> {
   try {
     await refreshProteinEvents(userId, deps);
   } catch (err) {
     console.error("protein events refresh failed", err instanceof Error ? err.name : "unknown");
   }
+  // Feature 026: protein days (and target/sharing changes) move league points.
+  await safeRefreshLeague(userId, deps);
 }

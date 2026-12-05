@@ -30,7 +30,7 @@ export function NotificationList({ data, now }: { data: Notifications; now: stri
             className={`flex min-h-14 items-center gap-3 px-3 py-3 transition-colors duration-150 hover:bg-surface-2 active:bg-line active:duration-0`}
           >
             {n.reactor ? (
-              <Avatar displayName={n.reactor.displayName} avatarUrl={n.reactor.avatarUrl} size={36} />
+              <Avatar displayName={n.reactor.displayName} avatarUrl={n.reactor.avatarUrl} userId={n.reactor.userId} size={36} />
             ) : (
               <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-2 text-muted">
                 <UserRound size={18} strokeWidth={1.75} />

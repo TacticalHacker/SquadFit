@@ -52,7 +52,7 @@ export function SquadFeed({ items }: { items: SquadFeedItem[] }) {
         <li key={i.id} className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center">
           <div className="flex min-w-0 flex-1 items-start gap-3">
             <Link href={`/squad/${i.member.userId}`} aria-label={`${i.member.displayName}'s profile`} className="shrink-0">
-              <Avatar displayName={i.member.displayName} avatarUrl={i.member.avatarUrl} size={36} />
+              <Avatar displayName={i.member.displayName} avatarUrl={i.member.avatarUrl} userId={i.member.userId} size={36} />
             </Link>
             <div className="min-w-0 flex-1">
               <p className="text-sm text-ink">

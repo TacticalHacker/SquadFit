@@ -143,7 +143,7 @@ export class ApiStack extends Stack {
     route("me-targets-put", HttpMethod.PUT, "/me/targets", { write: true });
     route("gym-entry-confirm-put", HttpMethod.PUT, "/workouts/gym/entries/{date}/{exerciseId}/confirm", { write: true });
     // Feature 013: boards and Hall of Fame replace /squad/leaderboard; reactions replace high-fives.
-    route("squad-boards-get", HttpMethod.GET, "/squad/boards", { avatars: "read" });
+    route("squad-league-get", HttpMethod.GET, "/squad/league", { avatars: "read", write: true }); // feature 026 replaced GET /squad/boards
     route("squad-hall-of-fame-get", HttpMethod.GET, "/squad/hall-of-fame", { avatars: "read" });
     const squadFeedFn = route("squad-feed-get", HttpMethod.GET, "/squad/feed", { avatars: "read", sharePhotos: "read" });
     // Feature 022: "who reacted" joins the feed function.
