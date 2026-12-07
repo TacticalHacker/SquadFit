@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
-import { LeagueResponseSchema, RaidCardResponseSchema, SquadFeedSchema, WeightViewSchema } from "@calci/shared";
+import { LeagueResponseSchema, ProgramCardResponseSchema, RaidCardResponseSchema, SquadFeedSchema, WeightViewSchema, localDate } from "@calci/shared";
 import { BodyweightSquadCard } from "@/components/bodyweight-squad-card";
 import { linkClass, noticeWarnClass } from "@/components/form-bits";
 import { LeagueBoard } from "@/components/league-board";
 import { NutritionCard } from "@/components/nutrition-card";
+import { ProgramCard } from "@/components/program-card";
 import { RaidCard } from "@/components/raid-card";
 import { RivalCard } from "@/components/rival-card";
 import { SquadFeed } from "@/components/squad-feed";
@@ -23,7 +24,7 @@ export const metadata = { title: "Squad · SquadFit" };
 async function SquadContent() {
   const { profile } = await requireProfile();
 
-  const [league, feed, raid, weight] = await Promise.all([
+  const [league, feed, raid, weight, program] = await Promise.all([
     apiFetch("/squad/league", { schema: LeagueResponseSchema }),
     // The feed is secondary: a failed fetch must not take the league down.
     apiFetch("/squad/feed?limit=5", { schema: SquadFeedSchema }).catch(() => null),
@@ -31,6 +32,8 @@ async function SquadContent() {
     apiFetch("/squad/raid", { schema: RaidCardResponseSchema }).catch(() => null),
     // Feature 017: own weight card; optional, a failure hides it.
     apiFetch("/me/weight?range=M", { schema: WeightViewSchema }).catch(() => null),
+    // Feature 027: the live/upcoming program card; a failure just hides it.
+    apiFetch("/squad/program", { schema: ProgramCardResponseSchema }).catch(() => null),
   ]);
 
   return (
@@ -50,6 +53,7 @@ async function SquadContent() {
 
       <LeagueBoard data={league} />
       <RivalCard data={league} />
+      {program ? <ProgramCard data={program} today={localDate(new Date(), profile.timezone)} /> : null}
       {raid ? <RaidCard data={raid} timezone={profile.timezone} /> : null}
 
       <section aria-labelledby="activity-heading" className="flex flex-col gap-2">

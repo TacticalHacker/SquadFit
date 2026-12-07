@@ -236,6 +236,9 @@ export function feedLine(i: SquadFeedItem): string {
   if (i.kind === "league_pass" && i.league?.passed) return ` passed ${i.league.passed.displayName}${i.league.rank ? ` → #${i.league.rank}` : ""}`;
   if (i.kind === "league_champion") return " is this week's league champion";
   if (i.kind === "title" && i.title) return ` earned ${TITLE_NAME[i.title.title as TitleId] ?? i.title.title}`;
+  // Feature 027: program moments (joined, 7/14-day milestones, cleared); never a goal or weight.
+  if ((i.kind === "program_joined" || i.kind === "program_milestone" || i.kind === "program_cleared") && i.program)
+    return ` ${programMomentLine(i.kind, i.program.name, i.program.days)}`;
   return " logged their first workout";
 }
 
@@ -492,6 +495,9 @@ export function notificationTarget(item: NotificationView["item"]): string {
   if (item.kind === "league_pass") return "your climb in the league";
   if (item.kind === "league_champion") return "your league win";
   if (item.kind === "title") return "your title";
+  if (item.kind === "program_joined") return item.program ? `you joining the ${item.program.name}` : "you joining a program";
+  if (item.kind === "program_milestone") return item.program?.days ? `your ${item.program.days} days in the ${item.program.name}` : "your program milestone";
+  if (item.kind === "program_cleared") return item.program ? `you clearing the ${item.program.name}` : "you clearing a program";
   return "your first workout";
 }
 export const notificationLine = (n: NotificationView) => ` reacted ${reactionEmoji(n.types)} to ${notificationTarget(n.item)}`;
@@ -525,3 +531,138 @@ export const notTickedLabel = (n: number) => `${nf.format(n)} not ticked`;
 /** Morning line: "Yesterday: 3 sets not ticked". */
 export const draftReviewLine = (date: string, yesterday: string, n: number) =>
   `${weightDayLabel(date, "", yesterday)}: ${untickedTitle(n)}`;
+
+// ---------------------------------------------------------------- Feature 027: squad programs
+// Encouraging, plain wording only: never "missed", "failed" or "broken" (FR-011, SC-006).
+
+export const PROGRAM_COPY = {
+  join: "Join",
+  joinTitle: "Join the program",
+  joinConfirm: "I'm in",
+  leave: "Leave program",
+  leaveConfirm: "Leave",
+  leaveTitle: "Leave the program?",
+  leaveBody: "Your stickers stay. You can rejoin while joining is open.",
+  changeGoal: "Change goal",
+  saveGoal: "Save goal",
+  goalTitle: "Your goal",
+  goalPrivate: "Only you (and your AI coach) can see your goal.",
+  goalLose: "Lose weight",
+  goalProtein: "Hit protein",
+  goalHabit: "Build the habit",
+  proteinConfirm: "Confirm your daily protein target",
+  useTargets: "Use the program's targets",
+  howItWorks: "How it works",
+  guidelines: "The plan",
+  guidelinesNote: "Suggestions, not rules. Swap meals freely; only showing up counts.",
+  whoIsIn: "Who's in",
+  closed: "Joining closed · next time!",
+  inOther: "You're in another program. Leave it to join this one.",
+  calendar: "Your days",
+  weeks: "Your weeks",
+  finale: "Program finished",
+  share: "Share",
+  showWeight: "Show my weight change",
+  viewProgram: "View program",
+  programs: "Programs",
+  newProgram: "New program",
+  admin: "Squad programs",
+  weighInNudge: "Log a weigh-in to see your trend",
+} as const;
+
+export const GOAL_LABEL = { lose: PROGRAM_COPY.goalLose, protein: PROGRAM_COPY.goalProtein, habit: PROGRAM_COPY.goalHabit } as const;
+
+export const goalLabel = (g: { type: "lose"; kg: number } | { type: "protein" } | { type: "habit" }) =>
+  g.type === "lose" ? `Lose ${kg(g.kg)}` : GOAL_LABEL[g.type];
+
+/** "Log 2 meals and move (a session or your step goal)". */
+export function checksLine(c: { meals?: { min: number }; moved?: true; protein?: true; steps?: { min: number } }): string {
+  const parts: string[] = [];
+  if (c.meals) parts.push(`log ${plural(c.meals.min, "meal")}`);
+  if (c.moved) parts.push("move (a session or your step goal)");
+  if (c.protein) parts.push("hit your protein target");
+  if (c.steps) parts.push(`walk ${plural(c.steps.min, "step")}`);
+  const s = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? "");
+  return `A day counts when you ${s}.`;
+}
+
+export const clearLine = (target: number, days: number) => `Count ${target} of ${days} days to clear it.`;
+export const programStartLine = (name: string, startDate: string) => `${name} · starts ${shortDate(startDate)}`;
+export const programLengthLine = (lengthDays: number, joined: number) => `${plural(lengthDays, "day")} · ${nf.format(joined)} in`;
+export const joinedStartsLine = (startDate: string, today: string) => {
+  const n = Math.max(0, Math.round((Date.parse(startDate) - Date.parse(today)) / 86_400_000));
+  return n === 0 ? "You're in · starts today" : n === 1 ? "You're in · starts tomorrow" : `You're in · starts in ${n} days`;
+};
+export const joinTargetLine = (target: number, windowDays: number, lengthDays: number) =>
+  windowDays < lengthDays ? `Join now: ${target} of ${windowDays} days to clear` : `${target} of ${windowDays} days to clear`;
+export const joinUntilLine = (date: string) => `Join by ${shortDate(date)}`;
+
+/** "Day 12 of 30 · 9 days counted · 11 to clear" (or "Cleared!" once done). */
+export function progressLine(day: number | null, lengthDays: number, counted: number, target: number): string {
+  const head = day !== null ? `Day ${day} of ${lengthDays} · ` : "";
+  const left = target - counted;
+  return `${head}${plural(counted, "day")} counted · ${left > 0 ? `${nf.format(left)} to clear` : "cleared"}`;
+}
+export const squadLine = (day: number | null, lengthDays: number, joined: number, showedUp: number) =>
+  `${day !== null ? `Day ${day} of ${lengthDays} · ` : ""}${nf.format(joined)} in · ${nf.format(showedUp)} showed up today`;
+
+/** What's left today, in plain words. */
+export function todayOpenLine(open: readonly string[], mealsNeeded: number): string {
+  const meal = mealsNeeded === 1 ? "one more meal" : mealsNeeded > 1 ? `${nf.format(mealsNeeded)} more meals` : null;
+  const parts: string[] = [];
+  if (open.includes("meals") && meal) parts.push(meal);
+  if (open.includes("moved")) parts.push("a session or your step goal");
+  if (open.includes("protein")) parts.push("your protein target");
+  if (open.includes("steps")) parts.push("your steps");
+  if (parts.length === 0) return "Today counts ✓";
+  const s = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0]!;
+  return `${s[0]!.toUpperCase()}${s.slice(1)} and today counts`;
+}
+export const todayCountsLine = (day: number) => `Day ${day} counts`;
+/** Gym save toast: "Day 9 counts", after the league line when both apply. */
+export const programToast = (day: number, before: string | null) => (before ? `${before} · Day ${day} counts` : `Day ${day} counts`);
+export const welcomeBackLine = (day: number) => `Welcome back, Day ${day} counts`;
+/** `lastEditDay` = end + 2: the last day a late log for the final days can still count. */
+export const settleLine = (lastEditDay: string) => `Finished · late logs count until ${shortDate(lastEditDay)}`;
+export const pulseProgramLine = (p: { name: string; status: string; startDate: string; joined: boolean; day: number | null; lengthDays: number; countedDays: number; target: number; todayCounted: boolean; open: readonly string[]; mealsNeeded: number }) => {
+  if (!p.joined) return p.status === "upcoming" ? `${p.name} starts ${shortDate(p.startDate)} · Join` : `${p.name} is on · join now`;
+  if (p.status === "upcoming") return `${p.name} starts ${shortDate(p.startDate)}`;
+  const head = p.day !== null ? `Day ${p.day} of ${p.lengthDays}` : p.name;
+  if (p.status === "settling") return `${p.name} · ${plural(p.countedDays, "day")} counted`;
+  return `${head} · ${p.todayCounted ? "today counts ✓" : todayOpenLine(p.open, p.mealsNeeded).toLowerCase()}`;
+};
+
+export const weekLine = (w: { week: number; counted: number; days: number }) => `Week ${w.week}: ${nf.format(w.counted)} of ${plural(w.days, "day")} counted`;
+export const liftsImprovedLine = (n: number) => (n > 0 ? `${plural(n, "lift")} improved` : null);
+export const proteinDaysLine = (n: number | null) => (n === null ? null : `${plural(n, "protein day")}`);
+export const weightChangeLine = (n: number | null) => (n === null ? null : `${n > 0 ? "+" : n < 0 ? "−" : "±"}${kg(Math.abs(n))} (7-day average)`);
+export const goalProgressLine = (changeKg: number | null, goalKg: number) =>
+  changeKg === null ? `Goal: lose ${kg(goalKg)}` : `${changeKg <= 0 ? "−" : "+"}${nf.format(Math.abs(changeKg))} of ${kg(goalKg)}`;
+export const HINT_COPY = {
+  quick_loss: "Down more than a kilo this week. That's quick; a bit more food may help you keep strength.",
+  recovery: "Lifts have dipped for two weeks. An easier day or more sleep may help.",
+} as const;
+
+export const programMomentLine = (kind: string, name: string, days: number | null) =>
+  kind === "program_joined" ? `joined the ${name}` : kind === "program_cleared" ? `cleared the ${name}` : `hit ${plural(days ?? 0, "day")} in the ${name}`;
+export const profileProgramLine = (name: string, counted: number) => `In the ${name} · ${plural(counted, "day")}`;
+export const programsClearedLabel = (n: number) => `Program Cleared ×${nf.format(n)}`;
+export function finaleLine(counted: number, cleared: boolean): string {
+  if (cleared) return `Cleared with ${plural(counted, "day")}. Strong work.`;
+  if (counted === 0) return "This one's done. The next program is a fresh start.";
+  return `You showed up ${plural(counted, "day")}. That's ${nf.format(counted)} more than zero.`;
+}
+export const startsLine = (startDate: string) => `Starts ${shortDate(startDate)}`;
+export const weekFocusLine = (week: number, focus: string) => `Week ${week}: ${focus}`;
+export const suggestedTargetsLine = (kcal: number, protein: number) => `Suggested: ${nf.format(kcal)} kcal · ${nf.format(protein)} g protein a day`;
+/** A row in "Who's in": counted days only (constitution VI 2.11.0), never ranked. */
+export const memberProgramLine = (counted: number, cleared: boolean, todayCounted: boolean) =>
+  `${cleared ? "Cleared" : plural(counted, "day")}${todayCounted ? " · today ✓" : ""}`;
+export const FINALE_COPY = {
+  cleared: "PROGRAM CLEARED",
+  finished: "PROGRAM FINISHED",
+  countedOf: (days: number) => `of ${days} days counted`,
+  weightNote: "7-day average change",
+} as const;
+export const STICKER_LABEL = { d7: "7 days", d14: "14 days", cleared: "Cleared" } as const;
+export const checkLabel = { meals: "Meals", moved: "Moved", protein: "Protein", steps: "Steps" } as const;

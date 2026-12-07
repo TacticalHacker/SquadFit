@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { LeagueSaveSchema } from "./league";
+import { ProgramSaveSchema } from "./program";
 import { DateSchema } from "../domain/day";
 import {
   ExerciseNameSchema,
@@ -140,6 +141,8 @@ export const GymSaveResultSchema = z.object({
   raidKg: z.number().nonnegative().default(0),
   /** Feature 026: the caller's league change from this save (toast); null when the week's points didn't move. */
   league: LeagueSaveSchema.nullable().default(null),
+  /** Feature 027: program day after this save (toast "Day 12 counts"); null when not in a live program. */
+  program: ProgramSaveSchema.default(null),
 });
 export type GymSaveResult = z.infer<typeof GymSaveResultSchema>;
 

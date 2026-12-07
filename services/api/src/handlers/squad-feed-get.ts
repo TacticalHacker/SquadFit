@@ -37,6 +37,8 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
         if (!passed || !visibleTo(passed, caller.userId) || !isListed(author) || !isListed(passed)) continue;
       }
       if ((item.kind === "league_champion" || item.kind === "title") && !isListed(author)) continue;
+      // Feature 027: program moments are never shown for a member hidden from the leaderboard (constitution VI 2.11.0).
+      if (item.kind.startsWith("program_") && !isListed(author)) continue;
       if (item.kind === "protein_streak" && sharedLevel(author) === "off") continue;
       if (item.kind === "step_streak" && !stepsShared(author)) continue;
       picked.push(item);
@@ -84,6 +86,7 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
               }
             : null,
         title: f.kind === "title" ? { title: p.title as string, month: p.month as string, value: p.value as number } : null,
+        program: f.kind.startsWith("program_") ? { programId: p.programId as string, name: p.name as string, days: (p.days as number | undefined) ?? null } : null,
         reactions: reactionsView(f.reactions, mine, f.userId, f.eventId),
         canReact: f.userId !== caller.userId,
         createdAt: f.postedAt ?? f.createdAt,

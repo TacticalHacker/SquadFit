@@ -2,12 +2,13 @@ import { SQUAD_ID, STEP_STREAK_DAYS, addDays, isStepRun, localDate } from "@calc
 import type { Deps } from "./deps";
 import { NO_REACTIONS } from "./squad-repo";
 import { safeRefreshLeague, type LeagueDeps } from "./league";
+import { safeRefreshProgram } from "./program";
 import { stepsShared } from "./member-access";
 import { stepSettingsOf } from "./profile-repo";
 
 const PREFIX = "steps7#";
 
-type StepDeps = LeagueDeps;
+type StepDeps = LeagueDeps & Pick<Deps, "programs">;
 
 /**
  * Feature 012 (research R10): keep a member's "hit their step goal 7 days in a row" feed items true. An item is
@@ -60,4 +61,6 @@ export async function safeRefreshSteps(userId: string, deps: StepDeps): Promise<
   }
   // Feature 026: steps days earn league points.
   await safeRefreshLeague(userId, deps);
+  // Feature 027: steps can make a program day count ("moved").
+  await safeRefreshProgram(userId, deps);
 }

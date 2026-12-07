@@ -115,7 +115,7 @@ export interface SquadStats {
   lastDone?: { at: string; date: string } | null;
 }
 
-export type SquadEventKind = "pr" | "streak_week" | "first_workout" | "workout_day" | "protein_streak" | "step_streak" | "badge" | "league_pass" | "league_champion" | "title";
+export type SquadEventKind = "pr" | "streak_week" | "first_workout" | "workout_day" | "protein_streak" | "step_streak" | "badge" | "league_pass" | "league_champion" | "title" | "program_joined" | "program_milestone" | "program_cleared";
 export interface SquadEvent {
   id: string;
   kind: SquadEventKind;

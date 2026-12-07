@@ -23,6 +23,13 @@ export const ApiErrorCodeSchema = z.enum([
   "DAY_FULL",
   // Feature 021 (squad volume raid).
   "RAID_RULE",
+  // Feature 027 (squad programs).
+  "PROGRAM_RULE",
+  "JOIN_CLOSED",
+  "IN_PROGRAM",
+  "PROTEIN_TARGET_REQUIRED",
+  "NOT_JOINED",
+  "PROGRAM_ENDED",
 ]);
 export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
 

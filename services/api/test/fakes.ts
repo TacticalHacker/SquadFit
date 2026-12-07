@@ -21,6 +21,8 @@ import { feedId, reactionKey, type FeedItem, type FeedKey, type ReactionCounts, 
 import type { RaidContribution, RaidPatch, RaidRepo, RaidSticker } from "../src/lib/raid-repo";
 import type { Raid } from "@calci/shared";
 import type { FrozenWeek, LeagueRepo, LeagueWeekItem, TitleAwards } from "../src/lib/league-repo";
+import type { Membership, ProgramRepo } from "../src/lib/program-repo";
+import type { Program } from "@calci/shared";
 
 export class InMemoryProfileRepo implements ProfileRepo {
   readonly items = new Map<string, ProfileItem>();
@@ -866,6 +868,52 @@ export class InMemoryLeagueRepo implements LeagueRepo {
   }
 }
 
+export class InMemoryProgramRepo implements ProgramRepo {
+  readonly programs = new Map<string, Program>();
+  readonly memberships = new Map<string, Membership>();
+  private key = (userId: string, programId: string) => `${userId}|${programId}`;
+  async listPrograms(squadId: string) {
+    return [...this.programs.values()].filter((p) => p.squadId === squadId).map((p) => structuredClone(p));
+  }
+  async getProgram(programId: string) {
+    const p = this.programs.get(programId);
+    return p ? structuredClone(p) : null;
+  }
+  async putProgram(program: Program, expectedUpdatedAt: string | null) {
+    const have = this.programs.get(program.programId);
+    if (expectedUpdatedAt === null ? have !== undefined : have?.updatedAt !== expectedUpdatedAt) return "stale" as const;
+    this.programs.set(program.programId, structuredClone(program));
+    return "ok" as const;
+  }
+  async deleteProgram(programId: string, expectedUpdatedAt: string) {
+    if (this.programs.get(programId)?.updatedAt !== expectedUpdatedAt) return "stale" as const;
+    this.programs.delete(programId);
+    return "ok" as const;
+  }
+  async getMembership(userId: string, programId: string) {
+    const m = this.memberships.get(this.key(userId, programId));
+    return m ? structuredClone(m) : null;
+  }
+  async listMemberships(userId: string) {
+    return [...this.memberships.values()].filter((m) => m.userId === userId).map((m) => structuredClone(m));
+  }
+  async listJoined(programId: string) {
+    return [...this.memberships.values()]
+      .filter((m) => m.programId === programId && !m.leftAt)
+      .sort((a, b) => `${a.joinedAt}#${a.userId}`.localeCompare(`${b.joinedAt}#${b.userId}`))
+      .map((m) => structuredClone(m));
+  }
+  async putMembership(m: Membership, expectedVersion: number) {
+    const have = this.memberships.get(this.key(m.userId, m.programId));
+    if ((have?.version ?? 0) !== expectedVersion || (expectedVersion === 0 && have)) return "stale" as const;
+    this.memberships.set(this.key(m.userId, m.programId), structuredClone(m));
+    return "ok" as const;
+  }
+  async deleteMembership(userId: string, programId: string) {
+    this.memberships.delete(this.key(userId, programId));
+  }
+}
+
 export function makeDeps(now = "2026-11-11T10:00:00.000Z") {
   const profiles = new InMemoryProfileRepo();
   const workouts = new InMemoryWorkoutRepo();
@@ -885,9 +933,10 @@ export function makeDeps(now = "2026-11-11T10:00:00.000Z") {
   const users = new InMemoryUserDirectory();
   const raids = new InMemoryRaidRepo();
   const league = new InMemoryLeagueRepo();
+  const programs = new InMemoryProgramRepo();
   let clock = new Date(now);
-  const deps: Deps = { profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, now: () => clock };
-  return { deps, profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, setNow: (iso: string) => (clock = new Date(iso)) };
+  const deps: Deps = { profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, programs, now: () => clock };
+  return { deps, profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, programs, setNow: (iso: string) => (clock = new Date(iso)) };
 }
 
 export function makeEvent(opts: {

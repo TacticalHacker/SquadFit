@@ -91,7 +91,8 @@ describe("stacks", () => {
       "POST /integrations/activity", "GET /me/health-sync", "POST /me/health-token", "DELETE /me/health-token", "PUT /me/steps",
       "GET /admin/exercises", "POST /admin/exercises", "PUT /admin/exercises/{exerciseId}", "POST /admin/exercises/{exerciseId}/merge", "POST /admin/users",
       "GET /me/share/{date}", "PUT /squad/posts/{date}", "DELETE /squad/posts/{date}",
-      "GET /me/weight", "POST /me/weight", "DELETE /me/weight/{date}/{entryId}"]) {
+      "GET /me/weight", "POST /me/weight", "DELETE /me/weight/{date}/{entryId}",
+      "GET /squad/program", "PUT /me/program", "GET /admin/programs", "POST /admin/programs", "PUT /admin/programs/{programId}"]) {
       apiT.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: key });
     }
   });
@@ -106,6 +107,10 @@ describe("stacks", () => {
       if (["GET /health", "ANY /mcp", "ANY /mcp/{key}", "GET /public/pulse", "POST /public/waitlist", "POST /integrations/activity"].includes(props.RouteKey)) expect(props.AuthorizationType).toBe("NONE");
       else expect(props.AuthorizationType, props.RouteKey).toBe("JWT");
     }
+  });
+
+  it("stays within CloudFormation's 500-resource limit (feature 027: 496 expected)", () => {
+    expect(Object.keys(apiT.toJSON().Resources).length).toBeLessThanOrEqual(500);
   });
 
   it("has no CORS configuration (only the Next.js server calls the API)", () => {

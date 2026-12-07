@@ -9,10 +9,10 @@ import {
 } from "../src/domain/foods";
 
 describe("STANDARD_FOODS", () => {
-  it("has 40 unique, well-formed items", () => {
-    expect(STANDARD_FOODS).toHaveLength(40);
-    expect(new Set(STANDARD_FOODS.map((f) => f.id)).size).toBe(40);
-    expect(new Set(STANDARD_FOODS.map((f) => f.name.toLowerCase())).size).toBe(40);
+  it("has 44 unique, well-formed items", () => {
+    expect(STANDARD_FOODS).toHaveLength(44);
+    expect(new Set(STANDARD_FOODS.map((f) => f.id)).size).toBe(44);
+    expect(new Set(STANDARD_FOODS.map((f) => f.name.toLowerCase())).size).toBe(44);
     for (const f of STANDARD_FOODS) {
       expect(f.id).toMatch(/^sf-[a-z0-9-]+$/);
       expect(f.name.length).toBeGreaterThanOrEqual(1);

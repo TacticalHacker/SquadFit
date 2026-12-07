@@ -17,6 +17,7 @@ import { DynamoCatalogRepo, type CatalogRepo } from "./catalog-repo";
 import { CognitoUserDirectory, type UserDirectory } from "./user-directory";
 import { DynamoRaidRepo, type RaidRepo } from "./raid-repo";
 import { DynamoLeagueRepo, type LeagueRepo } from "./league-repo";
+import { DynamoProgramRepo, type ProgramRepo } from "./program-repo";
 
 export interface Deps {
   profiles: ProfileRepo;
@@ -43,6 +44,8 @@ export interface Deps {
   raids: RaidRepo;
   /** Feature 026: weekly league items, frozen weeks and title awards. */
   league: LeagueRepo;
+  /** Feature 027: squad programs and memberships. */
+  programs: ProgramRepo;
   now: () => Date;
 }
 
@@ -68,6 +71,7 @@ export function getDeps(): Deps {
     catalog: new DynamoCatalogRepo(requireEnv("TABLE_NAME")),
     raids: new DynamoRaidRepo(requireEnv("TABLE_NAME")),
     league: new DynamoLeagueRepo(requireEnv("TABLE_NAME")),
+    programs: new DynamoProgramRepo(requireEnv("TABLE_NAME")),
     // Lazy: every other function has no USER_POOL_ID and never touches it.
     users: { create: (u, p) => new CognitoUserDirectory(requireEnv("USER_POOL_ID")).create(u, p) },
     now: () => new Date(),
