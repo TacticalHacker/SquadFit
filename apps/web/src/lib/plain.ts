@@ -568,6 +568,7 @@ export const PROGRAM_COPY = {
   newProgram: "New program",
   admin: "Squad programs",
   weighInNudge: "Log a weigh-in to see your trend",
+  upcoming: "Upcoming",
 } as const;
 
 export const GOAL_LABEL = { lose: PROGRAM_COPY.goalLose, protein: PROGRAM_COPY.goalProtein, habit: PROGRAM_COPY.goalHabit } as const;
@@ -619,6 +620,10 @@ export function todayOpenLine(open: readonly string[], mealsNeeded: number): str
   return `${s[0]!.toUpperCase()}${s.slice(1)} and today counts`;
 }
 export const todayCountsLine = (day: number) => `Day ${day} counts`;
+/** Today's line on the card and page: counted ("Welcome back" after a gap) or what's still open. */
+export const programTodayLine = (t: { counts: boolean; afterGap: boolean; day: number; open: readonly string[]; mealsNeeded: number }) =>
+  t.counts ? (t.afterGap ? welcomeBackLine(t.day) : todayCountsLine(t.day)) : todayOpenLine(t.open, t.mealsNeeded);
+export const myGoalLine = (g: Parameters<typeof goalLabel>[0]) => `${PROGRAM_COPY.goalTitle}: ${goalLabel(g)} · only you see this`;
 /** Gym save toast: "Day 9 counts", after the league line when both apply. */
 export const programToast = (day: number, before: string | null) => (before ? `${before} · Day ${day} counts` : `Day ${day} counts`);
 export const welcomeBackLine = (day: number) => `Welcome back, Day ${day} counts`;

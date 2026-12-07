@@ -7,7 +7,8 @@ import { addDays, type ProgramCardResponse } from "@calci/shared";
 import {
   PROGRAM_COPY,
   finaleLine,
-  goalLabel,
+  myGoalLine,
+  programTodayLine,
   joinUntilLine,
   joinedStartsLine,
   programLengthLine,
@@ -15,8 +16,6 @@ import {
   progressLine,
   settleLine,
   squadLine,
-  todayOpenLine,
-  welcomeBackLine,
 } from "@/lib/plain";
 import { Avatar } from "./avatar";
 import { ProgramJoinSheet } from "./program-join-sheet";
@@ -50,7 +49,7 @@ export function ProgramCard({ data, today }: { data: ProgramCardResponse; today:
         {t ? (
           <p className={`flex items-center gap-1.5 text-sm ${t.counts ? "text-success" : "text-ink-2"}`}>
             {t.counts ? <Check aria-hidden size={16} strokeWidth={1.75} /> : null}
-            {t.counts ? (t.afterGap ? welcomeBackLine(t.day) : `Day ${t.day} counts`) : todayOpenLine(t.open, t.mealsNeeded)}
+            {programTodayLine(t)}
           </p>
         ) : null}
       </div>
@@ -79,11 +78,11 @@ export function ProgramCard({ data, today }: { data: ProgramCardResponse; today:
           </h2>
           {program.status === "upcoming" && !joined && program.pitch ? <p className="text-sm text-ink-2">{program.pitch}</p> : null}
         </div>
-        {program.status === "upcoming" ? <span className={badgeClass}>Upcoming</span> : null}
+        {program.status === "upcoming" ? <span className={badgeClass}>{PROGRAM_COPY.upcoming}</span> : null}
       </div>
 
       {status}
-      {joined && you.goal ? <p className="text-xs text-muted">{`${PROGRAM_COPY.goalTitle}: ${goalLabel(you.goal)} · only you see this`}</p> : null}
+      {joined && you.goal ? <p className="text-xs text-muted">{myGoalLine(you.goal)}</p> : null}
 
       {squad ? (
         <div className="flex flex-col gap-2">

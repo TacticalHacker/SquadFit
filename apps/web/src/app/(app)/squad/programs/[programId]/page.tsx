@@ -21,8 +21,7 @@ import {
   squadLine,
   startsLine,
   suggestedTargetsLine,
-  todayOpenLine,
-  welcomeBackLine,
+  programTodayLine,
   weekFocusLine,
 } from "@/lib/plain";
 import { ApiRequestError, apiFetch } from "@/server/api";
@@ -63,7 +62,7 @@ async function ProgramContent({ params }: { params: PageProps<"/squad/programs/[
       {you.joined && program.status === "live" ? (
         <div className={`${cardClass} flex flex-col gap-1 p-4`}>
           <p className="font-medium tabular-nums">{progressLine(program.day, program.lengthDays, you.countedDays, you.target)}</p>
-          {t ? <p className={`text-sm ${t.counts ? "text-success" : "text-ink-2"}`}>{t.counts ? (t.afterGap ? welcomeBackLine(t.day) : `Day ${t.day} counts`) : todayOpenLine(t.open, t.mealsNeeded)}</p> : null}
+          {t ? <p className={`text-sm ${t.counts ? "text-success" : "text-ink-2"}`}>{programTodayLine(t)}</p> : null}
         </div>
       ) : null}
 
