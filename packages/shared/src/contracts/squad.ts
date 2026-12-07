@@ -54,7 +54,7 @@ export type Streak = z.infer<typeof StreakSchema>;
 export const SquadFeedItemSchema = z.strictObject({
   id: z.string(),
   member: SquadMemberSchema,
-  kind: z.enum(["pr", "streak_week", "first_workout", "protein_streak", "step_streak", "badge", "workout_day", "league_pass", "league_champion", "title"]),
+  kind: z.enum(["pr", "streak_week", "first_workout", "protein_streak", "step_streak", "badge", "workout_day", "league_pass", "league_champion", "title", "program_joined", "program_milestone", "program_cleared"]),
   date: DateSchema,
   pr: z
     .strictObject({
@@ -81,6 +81,8 @@ export const SquadFeedItemSchema = z.strictObject({
     .default(null),
   /** Feature 026: a monthly title won (TitleId; kept as a string here to avoid a contracts cycle). */
   title: z.strictObject({ title: z.string(), month: z.string(), value: z.number() }).nullable().default(null),
+  /** Feature 027: program moments (joined, 7/14 counted days, cleared). `days` is null for `program_joined`. */
+  program: z.strictObject({ programId: z.string(), name: z.string(), days: z.number().int().nullable() }).nullable().default(null),
   reactions: z.strictObject({
     fire: z.strictObject({ count: z.number().int().min(0), mine: z.boolean() }),
     muscle: z.strictObject({ count: z.number().int().min(0), mine: z.boolean() }),

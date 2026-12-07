@@ -95,5 +95,6 @@ export async function loadGymSaveResult(userId: string, ctx: DayContext, date: s
     streakDays: profile ? streakOf(profile, stats, ctx.today).currentDays : 0,
     raidKg: 0,
     league: null,
+    program: null,
   };
 }

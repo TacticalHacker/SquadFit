@@ -57,3 +57,5 @@ export * from "./contracts/raids";
 export * from "./contracts/squad-pulse";
 export * from "./domain/notifications";
 export * from "./contracts/notifications";
+export * from "./domain/program";
+export * from "./contracts/program";

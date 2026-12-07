@@ -210,6 +210,9 @@ export class ApiStack extends Stack {
     this.api.addRoutes({ path: "/squad/raids", methods: [HttpMethod.GET], integration: squadRaidsMore, authorizer });
     // Feature 023: the Workouts squad strip rides on the same function and integration (no new Lambda).
     this.api.addRoutes({ path: "/squad/pulse", methods: [HttpMethod.GET], integration: squadRaidsMore, authorizer });
+    // Feature 027: squad programs ride on the raid functions too (2 resources per route; the stack is at the limit).
+    this.api.addRoutes({ path: "/squad/program", methods: [HttpMethod.GET], integration: squadRaidsMore, authorizer });
+    this.api.addRoutes({ path: "/me/program", methods: [HttpMethod.PUT], integration: squadRaidsMore, authorizer });
     // Admins (each handler checks the group): create/edit recount members through the stats rebuild when a raid starts now.
     const adminRaidsFn = route("admin-raids", HttpMethod.GET, "/admin/raids", { write: true, timeoutSeconds: 60, sharePhotos: "delete" });
     const adminRaidsIntegration = new HttpLambdaIntegration("adminRaidsMoreIntegration", adminRaidsFn);
@@ -219,6 +222,9 @@ export class ApiStack extends Stack {
       [HttpMethod.PUT, "/admin/raids/{raidId}"],
       [HttpMethod.POST, "/admin/raids/{raidId}/cancel"],
       [HttpMethod.DELETE, "/admin/raids/{raidId}"],
+      [HttpMethod.GET, "/admin/programs"],
+      [HttpMethod.POST, "/admin/programs"],
+      [HttpMethod.PUT, "/admin/programs/{programId}"],
     ] as const) {
       this.api.addRoutes({ path: routePath, methods: [method], integration: adminRaidsIntegration, authorizer });
     }

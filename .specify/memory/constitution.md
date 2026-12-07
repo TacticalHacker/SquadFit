@@ -1,6 +1,9 @@
 <!--
 Sync Impact Report
-- Version change: 2.9.0 → 2.10.0 (MINOR: principle VI states the weekly points league rule, feature 026)
+- Version change: 2.10.0 → 2.11.0 (MINOR: principle VI allows squad program progress, feature 027)
+- Modified principles: VI. Members-Only Visibility (joined, counted-day count, today counted, milestones and cleared for visible program members, in join order and never ranked; derived from food, workouts and steps whatever the sharing settings, revealing no other food or step figure; goal, weight, food and calories never shown)
+- Templates requiring updates: none ✅
+- Previous: 2.9.0 → 2.10.0 (MINOR: principle VI states the weekly points league rule, feature 026)
 - Modified principles: VI. Members-Only Visibility (a weekly points league may rank visible members; points never come from absolute weight lifted, volume or bodyweight; steps and protein points only under the member's own sharing switches)
 - Templates requiring updates: none ✅
 - Previous: 2.8.0 → 2.9.0 (MINOR: principle VI allows the Workouts squad strip, opt-in "training now" and the raid contributor list, feature 023)
@@ -119,7 +122,7 @@ order the strip. A member may opt in (setting "Show squad when I'm training", de
 shown for at most 45 minutes after their latest newly ticked set or added activity for their own today; it is never
 shown for hidden members or with the setting off. A weekly points league (feature 026) may rank members visible on the
 leaderboard by points; points never come from absolute weight lifted, volume or bodyweight, and steps or protein points
-are earned only while the member shares steps or nutrition (with confirmed targets). Personal data is never written to logs. Passwords are stored only as
+are earned only while the member shares steps or nutrition (with confirmed targets). A squad program (feature 027) may show signed-in members, for each member visible on the leaderboard who joined it: that they joined, their counted-day count, whether today counted, milestones reached and whether they cleared, in join order and never ranked or sorted by progress; hidden members appear only in unnamed counts. The counted yes/no and counts are derived from the member's food logs, workouts and steps whatever their nutrition and step sharing settings, and reveal no other food or step figure. A member's program goal, weight, weight change, food and calories are never shown to other members. Personal data is never written to logs. Passwords are stored only as
 slow salted hashes. Rate limits (sign-in attempts, nudges) are enforced server-side.
 
 ### VII. Simplicity
@@ -151,4 +154,4 @@ principle or section is added; PATCH: wording only), and propagates the change t
 `.specify/templates/*`. Reviewers check plans against the "Constitution Check" gate. Runtime
 guidance for agents lives in `CLAUDE.md`.
 
-**Version**: 2.10.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-05
+**Version**: 2.11.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-07

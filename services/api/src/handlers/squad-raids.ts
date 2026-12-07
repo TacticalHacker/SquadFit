@@ -4,6 +4,8 @@ import { apiError } from "../lib/http";
 import { handle as card } from "./squad-raid-get";
 import { handle as history } from "./squad-raids-get";
 import { handle as pulse } from "./squad-pulse-get";
+import { handle as program } from "./squad-program-get";
+import { handle as meProgram } from "./me-program-put";
 
 /**
  * Feature 021: one function for the members' raid routes (and feature 023's squad pulse) (the Api stack is near CloudFormation's 500-resource
@@ -17,6 +19,10 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
       return history(event, deps);
     case "GET /squad/pulse": // feature 023: the Workouts squad strip
       return pulse(event, deps);
+    case "GET /squad/program": // feature 027
+      return program(event, deps);
+    case "PUT /me/program": // feature 027
+      return meProgram(event, deps);
     default:
       return apiError(404, "NOT_FOUND", "Not found");
   }

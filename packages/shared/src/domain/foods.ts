@@ -15,7 +15,7 @@ const f = (id: string, name: string, serving: string, calories: number, protein:
 
 /** Built-in foods (research R1): rough estimates for a typical serving. Ids are never reused. */
 export const STANDARD_FOODS: readonly StandardFood[] = [
-  f("roti", "Roti / chapati", "1 medium", 100, 3, 18, 2),
+  f("roti", "Roti / chapati / chapathi", "1 medium", 100, 3, 18, 2),
   f("paratha", "Plain paratha", "1 medium", 200, 4, 28, 8),
   f("rice", "Steamed rice", "1 cup", 200, 4, 45, 0.5),
   f("dal", "Dal", "1 cup", 180, 10, 27, 4),
@@ -55,6 +55,11 @@ export const STANDARD_FOODS: readonly StandardFood[] = [
   f("fries", "French fries", "1 medium", 365, 4, 48, 17),
   f("protein-shake", "Protein shake", "1 scoop in water", 120, 24, 3, 1.5),
   f("soft-drink", "Soft drink", "1 can", 140, 0, 35, 0),
+  // Feature 027: staples of the 30-Day Lean Cut program.
+  f("paneer-bhurji", "Paneer bhurji", "1 cup", 320, 18, 8, 24),
+  f("palak-paneer", "Palak paneer", "1 cup", 280, 13, 10, 21),
+  f("veg-kootu", "Vegetable kootu / kurma", "1 cup", 180, 6, 20, 9),
+  f("cucumber-salad", "Cucumber-carrot salad", "1 bowl", 45, 1.5, 9, 0.3),
 ];
 
 export const findStandardFood = (id: string) => STANDARD_FOODS.find((x) => x.id === id);

@@ -1,6 +1,7 @@
 import type { ShareSummary } from "@calci/shared";
 import { coverScale, type LoadedPhoto, type PhotoTransform } from "./share-photo";
 import {
+  FINALE_COPY,
   NEW_PB,
   SHARE_SITE,
   exercisesCount,
@@ -342,5 +343,83 @@ export function exportShare(canvas: HTMLCanvasElement, template: ShareTemplate, 
   const type = template === "sticker" ? "image/png" : "image/jpeg";
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(new File([blob], shareFileName(date, template), { type })) : reject(new Error("Couldn't make the image."))), type, 0.9),
+  );
+}
+
+// ---------------------------------------------------------------- Feature 027: program finale card
+
+export interface ProgramFinaleInput {
+  name: string;
+  countedDays: number;
+  windowDays: number;
+  cleared: boolean;
+  /** Only when the member ticked "Show my weight change" (off by default, FR-021). */
+  weightChangeKg: number | null;
+  /** Earned sticker labels, e.g. ["7 days", "14 days", "Cleared"]. */
+  stickers: readonly string[];
+  fonts: ShareFonts;
+}
+
+/** Dark Card template; everything inside the safe area. Never calories, targets or absolute weight. */
+export function drawProgramFinale(ctx: Ctx, input: ProgramFinaleInput) {
+  const { fonts } = input;
+  ctx.clearRect(0, 0, SHARE_W, SHARE_H);
+  ctx.fillStyle = DARK.bg;
+  ctx.fillRect(0, 0, SHARE_W, SHARE_H);
+
+  const margin = 72;
+  const x = margin + 56;
+  const w = SHARE_W - 2 * x;
+  const top = SAFE_TOP + 120;
+  const height = SAFE_BOTTOM - SAFE_TOP - 240;
+  roundRect(ctx, margin, top, SHARE_W - 2 * margin, height, 24);
+  ctx.fillStyle = DARK.surface;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = DARK.border;
+  ctx.stroke();
+
+  let y = top + 130;
+  drawText(ctx, input.cleared ? FINALE_COPY.cleared : FINALE_COPY.finished, x, y, 600, 34, fonts.sans, DARK.accent);
+  y += 100;
+  const title = fitText(ctx, input.name, w, 600, 72, fonts.sans);
+  drawText(ctx, title.text, x, y, 600, title.size, fonts.sans, DARK.text);
+  if (input.cleared) drawTrophy(ctx, x + w - 96, top + 70, 96, DARK.accent);
+
+  y += 230;
+  drawText(ctx, String(input.countedDays), x, y, 600, 200, fonts.sans, DARK.text);
+  y += 80;
+  drawText(ctx, FINALE_COPY.countedOf(input.windowDays), x, y, 400, 44, fonts.sans, DARK.muted);
+
+  if (input.weightChangeKg !== null) {
+    y += 150;
+    const n = input.weightChangeKg;
+    const sign = n > 0 ? "+" : n < 0 ? "−" : "±";
+    drawText(ctx, `${sign}${Math.abs(n).toFixed(1)} kg`, x, y, 600, 96, fonts.sans, DARK.text);
+    y += 64;
+    drawText(ctx, FINALE_COPY.weightNote, x, y, 400, 40, fonts.sans, DARK.muted);
+  }
+
+  if (input.stickers.length) {
+    y += 140;
+    let cx = x;
+    for (const label of input.stickers) {
+      ctx.font = font(500, 36, fonts.sans);
+      const tw = ctx.measureText(label).width + 56;
+      roundRect(ctx, cx, y - 54, tw, 76, 38);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = DARK.accent;
+      ctx.stroke();
+      drawText(ctx, label, cx + 28, y - 4, 500, 36, fonts.sans, DARK.accent);
+      cx += tw + 20;
+    }
+  }
+
+  drawText(ctx, SHARE_SITE, SHARE_W / 2, top + height - 70, 500, 36, fonts.sans, DARK.muted, "center");
+}
+
+export function exportProgramFinale(canvas: HTMLCanvasElement, programId: string): Promise<File> {
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(new File([blob], `squadfit-${programId}.jpg`, { type: "image/jpeg" })) : reject(new Error("Couldn't make the image."))), "image/jpeg", 0.9),
   );
 }

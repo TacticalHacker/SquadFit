@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import type { PulseMember, PulseRaid, SquadPulse } from "@calci/shared";
-import { PULSE_COPY, raidGainLabel, raidTodayLine, raidTonnesLine, trainedTodayLine, trainingNowLine, stripLeagueLine } from "@/lib/plain";
+import { PULSE_COPY, raidGainLabel, raidTodayLine, raidTonnesLine, trainedTodayLine, trainingNowLine, stripLeagueLine, pulseProgramLine } from "@/lib/plain";
 import { onSaved } from "@/lib/saved-event";
 import { answerTrainingPrompt, loadSquadPulse } from "@/server/actions/squad";
 import { Avatar } from "./avatar";
@@ -54,7 +54,7 @@ export function SquadStrip({ initial }: { initial: SquadPulse }) {
   }, [gain]);
 
   const showMembers = pulse.members.length > 1;
-  if (!showMembers && !pulse.raid && !pulse.you.askTrainingNow) return null;
+  if (!showMembers && !pulse.raid && !pulse.you.askTrainingNow && !pulse.program) return null;
 
   return (
     <section aria-label="Your squad today" className="flex flex-col gap-2">
@@ -63,6 +63,12 @@ export function SquadStrip({ initial }: { initial: SquadPulse }) {
         // Feature 026: "#2 this week · 12 behind Amit", or the join line before scoring; opens the league.
         <Link href="/squad#league" className="inline-flex min-h-8 items-center self-start text-xs font-medium text-ink-2 tabular-nums hover:text-ink">
           {stripLeagueLine(pulse.league)}
+        </Link>
+      ) : null}
+      {pulse.program ? (
+        // Feature 027: "Day 12 of 30 · one more meal and today counts", or the upcoming teaser; opens the program card.
+        <Link href="/squad#program" className="inline-flex min-h-8 items-center self-start text-xs font-medium text-ink-2 tabular-nums hover:text-ink">
+          {pulseProgramLine(pulse.program)}
         </Link>
       ) : null}
       {pulse.you.askTrainingNow ? <TrainingPrompt onAnswered={() => loadSquadPulse().then((p) => p && setPulse(p))} /> : null}

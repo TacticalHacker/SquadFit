@@ -108,3 +108,27 @@ describe("get_full_context", () => {
     expect(r.text).not.toMatch(/Bob|999|bob|alice|America\/New_York/);
   });
 });
+
+describe("get_full_context program block (feature 027)", () => {
+  it("carries only the key member's own program, goal and today's checks", async () => {
+    const { deps, token, programs } = await setup();
+    const t = "2026-11-01T00:00:00.000Z";
+    await programs.putProgram(
+      {
+        programId: "pg-1", squadId: "global", name: "30-Day Lean Cut", pitch: "", startDate: "2026-11-09", lengthDays: 30,
+        checks: { meals: { min: 2 }, moved: true }, clearDays: 20, sections: [{ title: "Meals", body: "x" }], weekFocus: [],
+        suggestedTargets: null, publishedAt: t, createdBy: "a", createdAt: t, updatedBy: "a", updatedAt: t,
+      },
+      null,
+    );
+    const m = { programId: "pg-1", joinedAt: t, joinDate: "2026-11-09", counted: ["2026-11-10"], milestones: {}, version: 1, updatedAt: t };
+    await programs.putMembership({ ...m, userId: "user-1", goal: { type: "lose", kg: 3 } }, 0);
+    await programs.putMembership({ ...m, userId: "user-2", goal: { type: "protein" } }, 0);
+    const body = JSON.parse((await full(deps, token)).text);
+    expect(body.program).toMatchObject({
+      name: "30-Day Lean Cut", status: "live", day: 3, lengthDays: 30, goal: { type: "lose", kg: 3 }, countedDays: 1, target: 20,
+      today: { counts: false, open: ["meals"], mealsNeeded: 1 },
+    });
+    expect(JSON.stringify(body.program)).not.toContain("protein\"}");
+  });
+});

@@ -73,6 +73,7 @@ export async function notificationsView(ownerId: string, deps: Deps): Promise<No
         exerciseName: f.kind === "pr" ? ((p.exerciseName as string | undefined) ?? null) : null,
         week: f.kind === "streak_week" ? ((p.week as number | undefined) ?? null) : null,
         club: f.kind === "badge" ? ((p.club as NotificationView["item"]["club"] | undefined) ?? null) : null,
+        program: f.kind.startsWith("program_") ? { name: (p.name as string | undefined) ?? "", days: (p.days as number | undefined) ?? null } : null,
       },
       at: n.latestAt,
       unread: seenAt === null || n.latestAt > seenAt,

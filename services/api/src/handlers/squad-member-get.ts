@@ -7,6 +7,7 @@ import { resolveMember, stepsShared, stepsVisibleTo } from "../lib/member-access
 import { squadSettingsOf, stepSettingsOf } from "../lib/profile-repo";
 import { squadMember } from "../lib/squad-view";
 import { memberLeague } from "../lib/league";
+import { memberProgram } from "../lib/program";
 
 /** GET /squad/members/{memberId} : header, PR board and heatmap of a visible member (feature 011). Nothing is logged. */
 export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, deps: Deps) {
@@ -72,6 +73,7 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
       // Feature 026: weekly crowns and this month's titles (none while hidden: resolveMember already refused others).
       crowns: league.crowns,
       titles: league.titles,
+      ...(await memberProgram(profile.userId, deps)),
       weightLifted: weekVolumes(entries, today),
       ...(steps ? { steps } : {}),
     }),

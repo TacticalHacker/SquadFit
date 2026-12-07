@@ -4,7 +4,8 @@ import { NO_REACTIONS } from "./squad-repo";
 import { squadSettingsOf } from "./profile-repo";
 import { refreshRaids } from "./raid-refresh";
 import { safeRefreshLeague } from "./league";
-import type { LeagueSave } from "@calci/shared";
+import { safeRefreshProgram } from "./program";
+import type { LeagueSave, ProgramSave } from "@calci/shared";
 
 /** What the rebuild needs, so the operator backfill can run it without the S3 stores. */
 export type StatsDeps = Pick<Deps, "profiles" | "workouts" | "squad" | "raids" | "now"> & Partial<Pick<Deps, "sharePhotos">>;
@@ -61,6 +62,8 @@ export async function refreshSquadStats(userId: string, deps: StatsDeps, opts: {
       if (f.eventId.startsWith("protein7#") || f.eventId.startsWith("steps7#")) derived.add(f.eventId);
       // Feature 026: league cards belong to league.ts and stay true once posted.
       if (f.eventId.startsWith("lgpass#") || f.eventId.startsWith("lgchamp#") || f.eventId.startsWith("title#")) derived.add(f.eventId);
+      // Feature 027: program moments belong to program.ts.
+      if (f.eventId.startsWith("prog#")) derived.add(f.eventId);
     }
     // Feature 026: every workout day in the edit window is a listed session card (one per member per day).
     if (!opts.seed) {
@@ -102,7 +105,7 @@ export async function refreshSquadStats(userId: string, deps: StatsDeps, opts: {
 }
 
 /** Never throws: the workout write already succeeded, and the next write or a backfill repairs the stats (R2). */
-export async function safeRefresh(userId: string, deps: Deps): Promise<{ raidKg: number; league: LeagueSave | null }> {
+export async function safeRefresh(userId: string, deps: Deps): Promise<{ raidKg: number; league: LeagueSave | null; program: ProgramSave }> {
   let raidKg = 0;
   try {
     ({ raidKg } = await refreshSquadStats(userId, deps));
@@ -110,5 +113,7 @@ export async function safeRefresh(userId: string, deps: Deps): Promise<{ raidKg:
     console.error("squad-stats refresh failed", err instanceof Error ? err.name : "unknown");
   }
   // Feature 026: league points read the stats just rebuilt (PR days), so this runs after them.
-  return { raidKg, league: await safeRefreshLeague(userId, deps) };
+  const league = await safeRefreshLeague(userId, deps);
+  // Feature 027: workout days count toward program days.
+  return { raidKg, league, program: await safeRefreshProgram(userId, deps) };
 }

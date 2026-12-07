@@ -8,6 +8,7 @@ import { memberTodayKg, raidTodayFigures } from "../lib/raid-view";
 import { streakOf, visibleTo } from "../lib/squad-view";
 import { avatarUrl } from "../lib/views";
 import { pulseLeague } from "../lib/league";
+import { loadPulseProgram } from "../lib/program";
 
 /**
  * GET /squad/pulse (feature 023): the Workouts squad strip in one request. Members visible to the caller (the caller
@@ -85,6 +86,7 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
     },
     raid,
     league: await pulseLeague(me, profiles, deps),
+    program: await loadPulseProgram(me, deps),
   };
   return ok(SquadPulseSchema.parse(body));
 }

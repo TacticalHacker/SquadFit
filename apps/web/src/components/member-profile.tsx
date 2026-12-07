@@ -1,7 +1,19 @@
 import Link from "next/link";
-import { Crown, Settings, Trophy } from "lucide-react";
+import { CalendarCheck, Crown, Settings, Trophy } from "lucide-react";
 import type { MemberProfile as Profile } from "@calci/shared";
-import { INFO, crownsLine, estMax, heaviestLift, kg, raidsClearedLabel, streakDaysValue, weekCompare, workoutsThisWeek } from "@/lib/plain";
+import {
+  INFO,
+  crownsLine,
+  estMax,
+  heaviestLift,
+  kg,
+  profileProgramLine,
+  programsClearedLabel,
+  raidsClearedLabel,
+  streakDaysValue,
+  weekCompare,
+  workoutsThisWeek,
+} from "@/lib/plain";
 import { Avatar } from "./avatar";
 import { ClubBadge } from "./club-badge";
 import { InfoTip } from "./info-tip";
@@ -79,6 +91,19 @@ export function MemberProfileView({ profile }: { profile: Profile }) {
             <Trophy aria-hidden size={14} strokeWidth={1.75} />
             {raidsClearedLabel(profile.raidsCleared)}
           </p>
+        ) : null}
+        {profile.programsCleared > 0 ? (
+          <p className="inline-flex items-center gap-1.5 self-start rounded-full border border-accent bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-accent">
+            <Trophy aria-hidden size={14} strokeWidth={1.75} />
+            {programsClearedLabel(profile.programsCleared)}
+          </p>
+        ) : null}
+        {profile.program ? (
+          // Feature 027: "In the 30-Day Lean Cut · 9 days" (counted days only; never a goal or weight).
+          <Link href={`/squad/programs/${profile.program.programId}`} className={`${linkClass} inline-flex min-h-11 items-center gap-1.5 self-start text-sm`}>
+            <CalendarCheck aria-hidden size={16} strokeWidth={1.75} />
+            {profileProgramLine(profile.program.name, profile.program.countedDays)}
+          </Link>
         ) : null}
         {profile.isYou ? (
           <Link href="/settings#squad" className={`${linkClass} inline-flex min-h-11 items-center gap-1.5 text-sm`}>
