@@ -1,26 +1,37 @@
 {
+  // Run with Terminal → Run Task… (or Ctrl/Cmd+Shift+B for "Deploy dev").
+  // AWS profile: $AWS_PROFILE if set (e.g. "nikhil"), else "macmini-raj". Region is always ap-south-1.
+  // On Windows the tasks run in Git Bash so the same bash commands work everywhere.
   "version": "2.0.0",
+  "options": {
+    "env": {
+      "AWS_REGION": "ap-south-1",
+      "AWS_DEFAULT_REGION": "ap-south-1"
+    }
+  },
+  "windows": {
+    "options": {
+      "shell": {
+        "executable": "C:\\Program Files\\Git\\bin\\bash.exe",
+        "args": ["-lc"]
+      }
+    }
+  },
   "inputs": [
     {
       "id": "confirmProd",
       "type": "pickString",
       "description": "Deploy to PROD?",
-      "options": [
-        "no",
-        "yes"
-      ],
+      "options": ["no", "yes"],
       "default": "no"
     }
   ],
   "tasks": [
     {
-      "label": "AWS login (macmini-raj)",
+      "label": "AWS login",
       "type": "shell",
-      "command": "aws sts get-caller-identity --profile macmini-raj >/dev/null 2>&1 && echo 'AWS session still valid.' || aws sso login --profile macmini-raj",
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated"
-      },
+      "command": "[ -n \"$AWS_PROFILE\" ] || export AWS_PROFILE=macmini-raj; echo \"AWS profile: $AWS_PROFILE\"; aws sts get-caller-identity >/dev/null 2>&1 && echo 'AWS session still valid.' || aws sso login",
+      "presentation": { "reveal": "always", "panel": "dedicated" },
       "problemMatcher": []
     },
     {
@@ -28,77 +39,35 @@
       "type": "shell",
       "command": "pnpm check",
       "group": "test",
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated",
-        "clear": true
-      },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
       "problemMatcher": []
-      
+    },
     {
       "label": "Synth (dev)",
       "type": "shell",
-      "command": "pnpm synth",
-      "options": {
-        "env": {
-          "AWS_PROFILE": "macmini-raj",
-          "AWS_REGION": "ap-south-1",
-          "AWS_DEFAULT_REGION": "ap-south-1"
-        }
-      },
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated"
-      },
+      "command": "[ -n \"$AWS_PROFILE\" ] || export AWS_PROFILE=macmini-raj; pnpm synth",
+      "presentation": { "reveal": "always", "panel": "dedicated" },
       "problemMatcher": []
     },
     {
       "label": "Deploy stacks (dev)",
       "type": "shell",
-      "command": "pnpm deploy:dev",
-      "options": {
-        "env": {
-          "AWS_PROFILE": "macmini-raj",
-          "AWS_REGION": "ap-south-1",
-          "AWS_DEFAULT_REGION": "ap-south-1"
-        }
-      },
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated"
-      },
+      "command": "[ -n \"$AWS_PROFILE\" ] || export AWS_PROFILE=macmini-raj; echo \"Deploying dev as $AWS_PROFILE from $(git branch --show-current) @ $(git rev-parse --short HEAD)\"; pnpm deploy:dev",
+      "presentation": { "reveal": "always", "panel": "dedicated" },
       "problemMatcher": []
     },
     {
       "label": "Deploy dev (login → check → synth → deploy)",
-      "dependsOn": [
-        "AWS login (macmini-raj)",
-        "Check (typecheck + lint + test)",
-        "Synth (dev)",
-        "Deploy stacks (dev)"
-      ],
+      "dependsOn": ["AWS login", "Check (typecheck + lint + test)", "Synth (dev)", "Deploy stacks (dev)"],
       "dependsOrder": "sequence",
-      "group": {
-        "kind": "build",
-        "isDefault": true
-      },
+      "group": { "kind": "build", "isDefault": true },
       "problemMatcher": []
     },
     {
       "label": "Deploy prod (login → check → deploy)",
       "type": "shell",
-      "command": "if [ \"${input:confirmProd}\" = \"yes\" ]; then (aws sts get-caller-identity --profile macmini-raj >/dev/null 2>&1 || aws sso login --profile macmini-raj) && pnpm check && pnpm deploy:prod; else echo 'Prod deploy cancelled.'; fi",
-      "options": {
-        "env": {
-          "AWS_PROFILE": "macmini-raj",
-          "AWS_REGION": "ap-south-1",
-          "AWS_DEFAULT_REGION": "ap-south-1"
-        }
-      },
-      "presentation": {
-        "reveal": "always",
-        "panel": "dedicated"
-      },
+      "command": "[ -n \"$AWS_PROFILE\" ] || export AWS_PROFILE=macmini-raj; if [ \"${input:confirmProd}\" = \"yes\" ]; then (aws sts get-caller-identity >/dev/null 2>&1 || aws sso login) && pnpm check && pnpm deploy:prod; else echo 'Prod deploy cancelled.'; fi",
+      "presentation": { "reveal": "always", "panel": "dedicated" },
       "problemMatcher": []
     }
   ]
