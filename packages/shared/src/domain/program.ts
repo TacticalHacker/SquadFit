@@ -109,6 +109,16 @@ export function memberWindow(joinDate: string, p: Dated): { from: string; to: st
   return { from, to, days: Math.max(0, daysBetween(from, to) + 1) };
 }
 
+/**
+ * The join date to store on a (re)join: the start when joining before it, else the member's today. A rejoin keeps its
+ * first join date, unless that date is later than a join today would give: the start was moved earlier after they
+ * joined, and keeping it would start their window in the future.
+ */
+export function joinDateFor(startDate: string, memberToday: string, existing?: string | null): string {
+  const fresh = memberToday > startDate ? memberToday : startDate;
+  return existing && existing <= fresh ? existing : fresh;
+}
+
 /** ceil(clearDays × windowDays ÷ lengthDays), in integers (no float rounding traps). */
 export const clearTarget = (clearDays: number, windowDays: number, lengthDays: number) => Math.floor((clearDays * windowDays + lengthDays - 1) / lengthDays);
 export const defaultClearDays = (lengthDays: number) => Math.floor((2 * lengthDays + 2) / 3);

@@ -6,6 +6,7 @@ import {
   dayResult,
   defaultClearDays,
   programGoalProgress,
+  joinDateFor,
   joinUntil,
   lockedProgramChanges,
   memberWindow,
@@ -87,6 +88,14 @@ describe("windows and targets", () => {
   });
   it("joining closes after day 7", () => {
     expect(joinUntil(program())).toBe("2026-12-20");
+  });
+  it("stores the start for an early join, today for a late one, and repairs a join date the start moved past", () => {
+    expect(joinDateFor("2026-12-14", "2026-12-10")).toBe("2026-12-14");
+    expect(joinDateFor("2026-12-14", "2026-12-18")).toBe("2026-12-18");
+    // A rejoin keeps the first join date...
+    expect(joinDateFor("2026-12-14", "2026-12-20", "2026-12-16")).toBe("2026-12-16");
+    // ...unless the start moved earlier after joining: joined for 16 Dec, the start became 9 Dec, today is the 9th.
+    expect(joinDateFor("2026-12-09", "2026-12-09", "2026-12-16")).toBe("2026-12-09");
   });
 });
 
