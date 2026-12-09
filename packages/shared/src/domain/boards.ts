@@ -1,6 +1,6 @@
 import { addDays, dateRange, localDate } from "./day";
 import { GYM_EXERCISES } from "./gym";
-import { BIG3_LIFT_IDS, CLUBS, longestStreak, rankRows, streakFigures, type ClubId, type SquadStats } from "./squad";
+import { BIG3_LIFT_IDS, CLUBS, bigLift, longestStreak, rankRows, streakFigures, type ClubId, type SquadStats } from "./squad";
 
 /**
  * Feature 013 (squad v2): the Hall of Fame records and month helpers (the monthly boards were replaced by feature 026's titles). Pure; see specs/013-squad-v2/research.md R1–R8.
@@ -59,7 +59,7 @@ export function prJumpOf(stats: SquadStats | null, month: string) {
   let byKg: { kg: number; pct: number; lift: string } | null = null;
   let byPct: { kg: number; pct: number; lift: string } | null = null;
   for (const id of PR_JUMP_LIFTS) {
-    const j = liftJump(stats?.lifts[id]?.monthBests, month);
+    const j = liftJump(bigLift(stats, id)?.monthBests, month);
     if (!j) continue;
     const row = { ...j, lift: liftName(id) };
     if (!byKg || row.kg > byKg.kg) byKg = row;
@@ -83,7 +83,7 @@ export function liftJump(monthBests: Record<string, { e1rm: number }> | undefine
  * whichever Big 3 lifts are logged, so members still missing one can be listed (unranked) with what they have.
  */
 export function strengthOf(stats: SquadStats | null) {
-  const best = (id: string) => stats?.lifts[id]?.bestE1rm?.e1rm;
+  const best = (id: string) => bigLift(stats, id)?.bestE1rm?.e1rm;
   const ids = [...BIG3_LIFT_IDS, OHP];
   const missing = ids.filter((id) => best(id) === undefined).map(liftName);
   const big3 = BIG3_LIFT_IDS.every((id) => best(id) !== undefined) ? round1(BIG3_LIFT_IDS.reduce((t, id) => t + best(id)!, 0)) : null;
@@ -125,7 +125,7 @@ export function buildHallOfFame(input: {
   const found: Record<RecordId, { c: Cand | null; kind: "date" | "month" }> = {} as never;
   for (const [id, liftId] of Object.entries(RECORD_LIFTS) as [RecordId, string][]) {
     const c = pick(members.flatMap((m) => {
-      const b = m.stats?.lifts[liftId]?.bestE1rm;
+      const b = bigLift(m.stats, liftId)?.bestE1rm;
       return b ? [{ holderId: m.userId, value: b.e1rm, when: b.date }] : [];
     }));
     found[id] = { c, kind: "date" };
@@ -135,7 +135,7 @@ export function buildHallOfFame(input: {
     c: pick(members.flatMap((m) => {
       const total = strengthOf(m.stats).big3;
       if (total === null) return [];
-      const when = BIG3_LIFT_IDS.map((id) => m.stats!.lifts[id]!.bestE1rm!.date).sort().at(-1)!;
+      const when = BIG3_LIFT_IDS.map((id) => bigLift(m.stats, id)!.bestE1rm!.date).sort().at(-1)!;
       return [{ holderId: m.userId, value: total, when }];
     })),
   };
@@ -154,7 +154,7 @@ export function buildHallOfFame(input: {
     kind: "month",
     c: pick(members.flatMap((m) =>
       PR_JUMP_LIFTS.flatMap((id) => {
-        const mb = m.stats?.lifts[id]?.monthBests ?? {};
+        const mb = bigLift(m.stats, id)?.monthBests ?? {};
         return Object.keys(mb).flatMap((ym) => {
           const j = liftJump(mb, ym);
           return j ? [{ holderId: m.userId, value: j.kg, when: ym, liftName: liftName(id) }] : [];

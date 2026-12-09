@@ -18,7 +18,8 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
     return apiError(409, "LIMIT_REACHED", `You can have at most ${GYM_MAX_OWN} of your own exercises`);
   }
   const nowIso = deps.now().toISOString();
-  const item = { exerciseId: `gc-${randomUUID()}`, ...input.data, createdAt: nowIso, updatedAt: nowIso };
+  const { name, group, equipment, oneArm } = input.data;
+  const item = { exerciseId: `gc-${randomUUID()}`, name, group, ...(equipment ? { equipment } : {}), ...(oneArm ? { oneArm: true } : {}), createdAt: nowIso, updatedAt: nowIso };
   await deps.gym.putOwnExercise(caller.userId, item);
   return json(201, toExerciseResponse(item));
 }

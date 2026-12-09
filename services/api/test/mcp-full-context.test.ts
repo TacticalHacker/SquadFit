@@ -60,7 +60,7 @@ describe("get_full_context", () => {
       logId: "2026-11-11#gx-bench-press", kind: "gym", muscleGroup: "chest", exerciseKind: "strength",
       calories: 62, aiNote: "6 MET @ 78kg", volumeKg: 1440,
     });
-    expect(bench.sets[0]).toEqual({ set: 1, reps: 8, weightKg: 60, done: true });
+    expect(bench.sets[0]).toEqual({ set: 1, reps: 8, weightKg: 60, done: true, equipment: "unknown", oneArm: false });
     expect(out.days[5].workouts[0]).toMatchObject({ logId: "2026-11-10#c-run", kind: "activity" });
     for (const d of out.days) {
       for (const line of [...d.workouts, ...d.food]) expect(parseLogId(line.logId), line.logId).not.toBeNull();

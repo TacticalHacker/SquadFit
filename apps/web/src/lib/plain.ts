@@ -1,3 +1,4 @@
+import { formatSetShort, isOneArm, variantOf, type SetVariant } from "@calci/shared";
 import type { Club, NotificationView, PointType, ReactionType, ShareRowDto, SquadFeedItem, TitleId } from "@calci/shared";
 
 /**
@@ -248,28 +249,32 @@ export const sessionCardLine = (w: { label: string | null; exerciseCount: number
 
 // ---------------------------------------------------------------- workouts and sets
 
-const DUMBBELL_IDS = new Set(["gx-hammer-curl", "gx-lateral-raises"]);
-/** Dumbbell lifts are logged per dumbbell (research R10). */
-export const isDumbbell = (id: string, name: string) => DUMBBELL_IDS.has(id) || /dumbbell/i.test(name);
-const w = (n: number, perDumbbell: boolean) => `${kg(n)}${perDumbbell ? " per dumbbell" : ""}`;
+type Lifted = SetVariant & { weightKg: number; reps: number };
+const perDumbbell = (v: SetVariant) => v.equipment === "dumbbell" && !isOneArm(v);
+const w = (n: number, v: SetVariant) => `${kg(n)}${perDumbbell(v) ? " per dumbbell" : ""}`;
+const repWord = (n: number, v: SetVariant) => `${plural(n, "rep")}${isOneArm(v) ? " per arm" : ""}`;
 
 /** "3 sets of 10 reps at 15 kg" or "3 sets · 25 kg → 30 kg → 35 kg · 10 reps each". Completed sets only. */
-export function setSummary(sets: readonly { weightKg: number; reps: number; completed: boolean }[], perDumbbell: boolean): string {
+export function setSummary(sets: readonly (Lifted & { completed: boolean })[]): string {
   const done = sets.filter((s) => s.completed);
   if (done.length === 0) return "No sets finished";
+  const first = done[0]!;
   const n = plural(done.length, "set");
-  const sameW = done.every((s) => s.weightKg === done[0]!.weightKg);
-  const sameR = done.every((s) => s.reps === done[0]!.reps);
+  // Sets done differently (equipment or arms) are listed one by one.
+  if (new Set(done.map((s) => variantOf(s))).size > 1) return `${n} · ${done.map(formatSetShort).join(", ")}`;
+  const arm = isOneArm(first) ? " per arm" : "";
+  const sameW = done.every((s) => s.weightKg === first.weightKg);
+  const sameR = done.every((s) => s.reps === first.reps);
   if (done.every((s) => s.weightKg === 0)) {
-    return sameR ? `${n} of ${plural(done[0]!.reps, "rep")}` : `${n} · ${done.map((s) => s.reps).join(", ")} reps`;
+    return sameR ? `${n} of ${repWord(first.reps, first)}` : `${n} · ${done.map((s) => s.reps).join(", ")} reps${arm}`;
   }
-  if (sameW && sameR) return `${n} of ${plural(done[0]!.reps, "rep")} at ${w(done[0]!.weightKg, perDumbbell)}`;
-  const reps = sameR ? `${plural(done[0]!.reps, "rep")} each` : `${done.map((s) => s.reps).join(", ")} reps`;
-  if (sameW) return `${n} at ${w(done[0]!.weightKg, perDumbbell)} · ${reps}`;
-  return `${n} · ${done.map((s) => kg(s.weightKg)).join(" → ")}${perDumbbell ? " per dumbbell" : ""} · ${reps}`;
+  if (sameW && sameR) return `${n} of ${repWord(first.reps, first)} at ${w(first.weightKg, first)}`;
+  const reps = sameR ? `${repWord(first.reps, first)} each` : `${done.map((s) => s.reps).join(", ")} reps${arm}`;
+  if (sameW) return `${n} at ${w(first.weightKg, first)} · ${reps}`;
+  return `${n} · ${done.map((s) => kg(s.weightKg)).join(" → ")}${perDumbbell(first) ? " per dumbbell" : ""} · ${reps}`;
 }
 
-export const bestSet = (weightKg: number, reps: number, perDumbbell = false) => `Best: ${w(weightKg, perDumbbell)} × ${plural(reps, "rep")}`;
+export const bestSet = (s: Lifted) => `Best: ${w(s.weightKg, s)} × ${repWord(s.reps, s)}`;
 export const bestRepsLine = (reps: number) => `Best: ${plural(reps, "rep")}`;
 export const heaviestLift = (name: string | null, weightKg: number, reps: number) => `Heaviest lift: ${name ? `${name} ` : ""}${kg(weightKg)} × ${plural(reps, "rep")}`;
 export const cardioLine = (name: string, mins: number) => `${name} · ${minutes(mins)}`;
@@ -299,7 +304,7 @@ export const moreRows = (n: number) => `+${nf.format(n)} more`;
 export function shareRowValue(r: ShareRowDto): string {
   if (r.kind === "minutes") return minutes(r.minutes);
   if (r.top.weightKg === 0) return plural(r.top.reps, "rep");
-  return `${w(r.top.weightKg, isDumbbell(r.exerciseId, r.name))} × ${nf.format(r.top.reps)}`;
+  return `${w(r.top.weightKg, r.top)} × ${nf.format(r.top.reps)}${isOneArm(r.top) ? "/arm" : ""}`;
 }
 export const shareRow = (r: ShareRowDto) => `${r.name} · ${shareRowValue(r)}`;
 /** "82.5 kg × 5 (+2.5 kg)". */
@@ -671,3 +676,34 @@ export const FINALE_COPY = {
 } as const;
 export const STICKER_LABEL = { d7: "7 days", d14: "14 days", cleared: "Cleared" } as const;
 export const checkLabel = { meals: "Meals", moved: "Moved", protein: "Protein", steps: "Steps" } as const;
+
+// ---------------------------------------------------------------- equipment (feature 029)
+
+export const EQUIPMENT_COPY = {
+  dumbbell: { header: "kg per dumbbell", tip: "Type the number written on the dumbbell. We count both arms for you." },
+  barbell: { header: "kg total (bar + plates)", tip: "Type the bar plus all the plates. An EZ bar counts as a barbell." },
+  cable: { header: "kg on stack", tip: "Type the pin number on the stack." },
+  machine: { header: "kg on stack / plates", tip: "Type the stack pin, or the plates you loaded." },
+  bodyweight: { header: "added kg", tip: "Type only the extra weight. Use 0 for none." },
+  oneArm: "One arm",
+  bothArms: "Both arms",
+} as const;
+
+export const PLATES_COPY = {
+  title: "Plates",
+  bar: "Bar",
+  perSide: "Plates on each side",
+  none: "No plates yet",
+  clear: "Clear",
+  use: (total: number) => `Use ${kg(total)}`,
+};
+
+export const PAST_COPY = {
+  title: (name: string) => `Your past ${name}:`,
+  ask: "Was that…",
+  perDumbbell: "Per dumbbell",
+  bothDumbbells: "Both dumbbells together",
+  barbell: "Barbell / machine",
+  cable: "Cable / machine",
+  skip: "Skip",
+};

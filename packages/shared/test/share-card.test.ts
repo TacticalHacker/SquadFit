@@ -15,7 +15,7 @@ const lift = (id: string, group: MuscleGroup, sets: [number, number, boolean?][]
   exerciseKind: "strength",
   muscleGroup: group,
   minutes: sets.length * 2.5,
-  sets: sets.map(([weightKg, reps, completed], i) => ({ setNumber: i + 1, weightKg, reps, completed: completed ?? true })),
+  sets: sets.map(([weightKg, reps, completed], i) => ({ setNumber: i + 1, weightKg, reps, completed: completed ?? true, ...(weightKg > 0 ? { equipment: "barbell" as const } : {}) })),
   createdAt: at(),
 });
 const cardio = (id: string, minutes: number): ShareEntry => ({ date: DATE, workoutId: id, name: id, kind: "gym", exerciseKind: "cardio", muscleGroup: "cardio", minutes, createdAt: at() });
@@ -27,7 +27,7 @@ const build = (entries: ShareEntry[], stats: SquadStats | null = null, steps: nu
 describe("buildShareSummary", () => {
   it("picks each exercise's top set and working-set volume", () => {
     const s = build([lift("gx-bench-press", "chest", [[60, 10], [70, 5], [70, 6], [80, 1, false]]), lift("gx-pull-ups", "back", [[0, 12], [0, 10]])]);
-    expect(s.rows[0]).toEqual({ kind: "strength", exerciseId: "gx-bench-press", name: "gx-bench-press", top: { weightKg: 70, reps: 6 }, volumeKg: 1370 });
+    expect(s.rows[0]).toEqual({ kind: "strength", exerciseId: "gx-bench-press", name: "gx-bench-press", top: { weightKg: 70, reps: 6, equipment: "barbell" }, volumeKg: 1370 });
     // Bodyweight sets still give a top set (0 kg) but no volume.
     expect(s.rows[1]).toMatchObject({ top: { weightKg: 0, reps: 12 }, volumeKg: 0 });
   });

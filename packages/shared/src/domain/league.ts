@@ -1,7 +1,7 @@
 import { addDays, dateRange, localDate } from "./day";
 import { isProteinHit, type ProteinDay } from "./nutrition-share";
 import { zonedInstant } from "./raid";
-import { isWorkoutEntry, streakFigures, type SquadEntry, type SquadStats, type WeekRecord } from "./squad";
+import { isWorkoutEntry, streakFigures, type SquadEntry, type SquadStats, type WeekRecord, liftList } from "./squad";
 import { weekStart } from "./week";
 
 /**
@@ -116,9 +116,16 @@ export function weekFactsFor(input: {
 }): WeekFacts {
   const dates = new Set(weekDates(input.weekStart));
   const workoutDays = uniqSorted(input.entries.filter((e) => dates.has(e.date) && isWorkoutEntry(e)).map((e) => e.date));
-  const prs = Object.entries(input.stats?.lifts ?? {}).flatMap(([exerciseId, lift]) =>
-    lift.prDays.filter((p) => dates.has(p.date) && (p.sessionsBefore ?? 0) >= MIN_PR_SESSIONS).map((p) => ({ date: p.date, exerciseId })),
-  );
+  // Feature 029: a new equipment/arm combination needs its own sessions; one PR per exercise per day still holds.
+  const prs = [
+    ...new Map(
+      liftList(input.stats).flatMap((lift) =>
+        lift.prDays
+          .filter((p) => dates.has(p.date) && (p.sessionsBefore ?? 0) >= MIN_PR_SESSIONS)
+          .map((p) => [`${p.date}|${lift.exerciseId}`, { date: p.date, exerciseId: lift.exerciseId }] as const),
+      ),
+    ).values(),
+  ];
   const stepsDays = input.steps ? [...dates].filter((d) => (input.steps!.get(d) ?? 0) >= LEAGUE_STEPS) : [];
   const proteinDays = input.protein ? [...dates].filter((d) => isProteinHit(input.protein!.byDay.get(d), input.protein!.target)) : [];
   return {

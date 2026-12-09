@@ -1,15 +1,4 @@
-import {
-  DayCardSchema,
-  buildDayCard,
-  buildFoodDay,
-  isStepGoalHit,
-  localDate,
-  nutritionFor,
-  type DayCard,
-  type NutritionLevel,
-  type PrDay,
-  type SquadStats,
-} from "@calci/shared";
+import { DayCardSchema, buildDayCard, buildFoodDay, isStepGoalHit, localDate, nutritionFor, type DayCard, type NutritionLevel, type PrDay, type SquadStats, liftList } from "@calci/shared";
 import type { Deps } from "./deps";
 import { stepsVisibleTo } from "./member-access";
 import { stepSettingsOf, type ProfileItem } from "./profile-repo";
@@ -21,7 +10,11 @@ import type { EntryItem } from "./workout-repo";
 export const dayEventId = (date: string) => `day#${date}`;
 
 export const prsOf = (stats: SquadStats | null): Record<string, readonly PrDay[]> =>
-  Object.fromEntries(Object.entries(stats?.lifts ?? {}).map(([id, l]) => [id, l.prDays]));
+{
+  const out: Record<string, PrDay[]> = {};
+  for (const l of liftList(stats)) (out[l.exerciseId] ??= []).push(...l.prDays);
+  return out;
+};
 
 /** The member's own `FEED#` items by event id, plus the viewer's reactions on them (feature 013). */
 export async function loadReactions(ownerId: string, viewerId: string, deps: Deps) {

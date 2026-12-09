@@ -1,4 +1,4 @@
-import { EDIT_WINDOW_DAYS, SQUAD_ID, addDays, buildGymLastIndex, buildMemberStats, isWorkoutEntry, localDate } from "@calci/shared";
+import { BIG3_LIFT_IDS, EDIT_WINDOW_DAYS, SQUAD_ID, addDays, buildGymLastIndex, buildMemberStats, isWorkoutEntry, localDate } from "@calci/shared";
 import type { Deps } from "./deps";
 import { NO_REACTIONS } from "./squad-repo";
 import { squadSettingsOf } from "./profile-repo";
@@ -57,7 +57,12 @@ export async function refreshSquadStats(userId: string, deps: StatsDeps, opts: {
     // Day high-five targets (feature 011) stay while that date is still a workout day; they are never created here.
     // Protein and step-run events belong to protein-events.ts and step-events.ts.
     const workoutDays = new Set(entries.filter((e) => isWorkoutEntry(e)).map((e) => e.date));
+    // Feature 029: between deploy and the equipment migration old big-lift sets are unclassified; keep their badge cards.
+    const bigLiftsUnclassified = BIG3_LIFT_IDS.some((id) => stats.unclassified?.[id]);
     for (const f of feed) {
+      if (bigLiftsUnclassified && f.eventId.startsWith("badge#")) derived.add(f.eventId);
+      // Feature 029 renamed PR event ids; old PR cards (hidden since 026) keep their reactions for migrate-sessions.
+      if (f.kind === "pr" && !f.eventId.includes("@")) derived.add(f.eventId);
       if (f.eventId.startsWith("day#") && workoutDays.has(f.eventId.slice("day#".length))) derived.add(f.eventId);
       if (f.eventId.startsWith("protein7#") || f.eventId.startsWith("steps7#")) derived.add(f.eventId);
       // Feature 026: league cards belong to league.ts and stay true once posted.

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { TitleIdSchema } from "./league";
 import { MemberProgramSchema } from "./program";
 import { DateSchema } from "../domain/day";
+import { SetEquipmentSchema } from "../domain/equipment";
 import { MealSchema } from "../domain/nutrition";
 import { SquadMemberSchema, StreakSchema } from "./squad";
 import { ClubSchema, ReactionsSchema } from "./squad-boards";
@@ -45,8 +46,10 @@ export const NutritionMealsSchema = NutritionTotalsSchema.extend({
 /** Level off never reaches a schema: the `nutrition` key is simply absent. */
 export const NutritionSchema = z.union([NutritionMealsSchema, NutritionTotalsSchema]);
 
-const SetRowSchema = z.strictObject({ weightKg: z.number(), reps: z.number().int(), completed: z.boolean() });
-const TopSetSchema = z.strictObject({ weightKg: z.number(), reps: z.number().int() });
+/** Feature 029: what the kg means; optional so the web accepts an API from before it. */
+const variant = { equipment: SetEquipmentSchema.optional(), oneArm: z.boolean().optional() };
+const SetRowSchema = z.strictObject({ weightKg: z.number(), reps: z.number().int(), completed: z.boolean(), ...variant });
+const TopSetSchema = z.strictObject({ weightKg: z.number(), reps: z.number().int(), ...variant });
 export const ExerciseSummarySchema = z.strictObject({
   exerciseId: z.string(),
   exerciseName: z.string(),
@@ -67,8 +70,8 @@ export const DayCardSchema = z.strictObject({
   sessions: z.array(SessionSchema),
   volumeKg: z.number(),
   durationMin: z.number(),
-  topSet: z.strictObject({ exerciseName: z.string(), weightKg: z.number(), reps: z.number().int() }).nullable(),
-  prBadges: z.array(z.strictObject({ exerciseName: z.string(), weightKg: z.number(), reps: z.number().int(), e1rm: z.number().nullable() })),
+  topSet: z.strictObject({ exerciseName: z.string(), weightKg: z.number(), reps: z.number().int(), ...variant }).nullable(),
+  prBadges: z.array(z.strictObject({ exerciseName: z.string(), weightKg: z.number(), reps: z.number().int(), e1rm: z.number().nullable(), ...variant })),
   /** `<authorSub>~day#<date>`, the id the reaction endpoints take. */
   id: z.string(),
   reactions: ReactionsSchema,
@@ -95,7 +98,7 @@ export const MemberProfileSchema = z.strictObject({
   streak: StreakSchema,
   weeklyTarget: z.number().int(),
   week: z.strictObject({ days: z.number().int(), target: z.number().int() }),
-  prs: z.array(z.strictObject({ exerciseId: z.string(), exerciseName: z.string(), best: LiftSetSchema.nullable(), bestE1rm: LiftSetSchema.nullable() })),
+  prs: z.array(z.strictObject({ exerciseId: z.string(), exerciseName: z.string(), best: LiftSetSchema.nullable(), bestE1rm: LiftSetSchema.nullable(), ...variant })),
   heatmap: z.strictObject({
     cells: z.array(
       z.strictObject({

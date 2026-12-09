@@ -7,6 +7,7 @@ import {
   GymExerciseInputSchema,
   GymExerciseResponseSchema,
   GymSaveResultSchema,
+  PastLogsSchema,
   type GymExerciseView,
   type GymSaveResult,
 } from "@calci/shared";
@@ -56,6 +57,14 @@ export async function saveGymEntry(date: string, exerciseId: string, body: unkno
   return r.ok ? { ok: true, result: r.value } : r;
 }
 
+/** Feature 029: the one-time answer about old logs of one exercise. */
+export async function answerPastLogs(date: string, exerciseId: string, pastLogs: string): Promise<GymRemoveResult> {
+  const parsed = PastLogsSchema.safeParse({ pastLogs });
+  if (!DateSchema.safeParse(date).success || !ID_RE.test(exerciseId) || !parsed.success) return fail(GENERIC);
+  const r = await call(() => apiFetch(`${entryPath(date, exerciseId)}/confirm`, { method: "PUT", body: parsed.data, schema: z.object({ ok: z.literal(true) }) }));
+  return r.ok ? { ok: true } : r;
+}
+
 export async function removeGymEntry(date: string, exerciseId: string): Promise<GymEntryActionResult> {
   if (!DateSchema.safeParse(date).success || !ID_RE.test(exerciseId)) return fail(GENERIC);
   const r = await call(() => apiFetch(entryPath(date, exerciseId), { method: "DELETE", schema: GymSaveResultSchema }));
@@ -72,14 +81,16 @@ function fieldFail(error: z.ZodError): ActionFail {
   return fail("Check the highlighted fields", "VALIDATION_FAILED", fields);
 }
 
-export async function createGymExercise(input: { name: string; group: string }): Promise<GymExerciseActionResult> {
+type ExerciseForm = { name: string; group: string; equipment?: string; oneArm?: boolean };
+
+export async function createGymExercise(input: ExerciseForm): Promise<GymExerciseActionResult> {
   const parsed = parseExercise(input);
   if (!parsed.success) return fieldFail(parsed.error);
   const r = await call(() => apiFetch("/workouts/gym/exercises", { method: "POST", body: parsed.data, schema: GymExerciseResponseSchema }));
   return r.ok ? { ok: true, exercise: r.value.exercise } : r;
 }
 
-export async function updateGymExercise(exerciseId: string, input: { name: string; group: string }): Promise<GymExerciseActionResult> {
+export async function updateGymExercise(exerciseId: string, input: ExerciseForm): Promise<GymExerciseActionResult> {
   if (!OWN_RE.test(exerciseId)) return fail(GENERIC);
   const parsed = parseExercise(input);
   if (!parsed.success) return fieldFail(parsed.error);

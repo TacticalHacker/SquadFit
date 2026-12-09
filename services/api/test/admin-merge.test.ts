@@ -57,10 +57,10 @@ describe("merge a member-made exercise into a differently named one (Story 6)", 
     await gym.putOwnExercise("user-1", { exerciseId: "gc-1", name: "DB Bench", group: "chest", createdAt: "t", updatedAt: "t" });
     await gymPut(deps, "2026-11-10", "gc-1", { sets: sets(3, 20, 10, true) });
     const admin = makeEvent({ groups: "[admin]" });
-    expect((await list(admin, deps).then(parse)).body.memberExercises[0].suggestion).toMatchObject({ exerciseId: "gx-flat-dumbbell-press" });
+    expect((await list(admin, deps).then(parse)).body.memberExercises[0].suggestion).toMatchObject({ exerciseId: "gx-bench-press" });
 
-    const r = await merge(makeEvent({ groups: "[admin]", pathParameters: { exerciseId: "gx-flat-dumbbell-press" }, body: { sourceName: "db  bench" } }), deps).then(parse);
+    const r = await merge(makeEvent({ groups: "[admin]", pathParameters: { exerciseId: "gx-bench-press" }, body: { sourceName: "db  bench" } }), deps).then(parse);
     expect(r.body).toEqual({ members: 1, moved: 1, skipped: 0, removed: 1 });
-    expect(await workouts.getEntry("user-1", "2026-11-10", "gx-flat-dumbbell-press")).toMatchObject({ name: "Flat Dumbbell Press" });
+    expect(await workouts.getEntry("user-1", "2026-11-10", "gx-bench-press")).toMatchObject({ name: "Bench Press", sets: expect.arrayContaining([expect.objectContaining({ equipment: "dumbbell" })]) });
   });
 });

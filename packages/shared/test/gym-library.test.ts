@@ -18,8 +18,8 @@ describe("buildLibrary (feature 015)", () => {
     const lib = buildLibrary([item("gx-zottman-curl", "Zottman Curl"), item("gx-cable-kickback", "Cable Kickback"), item("gx-old", "Old", "retired")]);
     expect(lib.slice(0, GYM_EXERCISES.length)).toEqual(GYM_EXERCISES);
     expect(lib.slice(GYM_EXERCISES.length)).toEqual([
-      { id: "gx-cable-kickback", name: "Cable Kickback", group: "arms", kind: "strength", source: "catalog" },
-      { id: "gx-zottman-curl", name: "Zottman Curl", group: "arms", kind: "strength", source: "catalog" },
+      expect.objectContaining({ id: "gx-cable-kickback", name: "Cable Kickback", group: "arms", kind: "strength", source: "catalog" }),
+      expect.objectContaining({ id: "gx-zottman-curl", name: "Zottman Curl", group: "arms", kind: "strength", source: "catalog" }),
     ]);
   });
 });

@@ -1,3 +1,4 @@
+import { withVariant } from "@calci/shared";
 import Link from "next/link";
 import { CalendarCheck, Crown, Settings, Trophy } from "lucide-react";
 import type { MemberProfile as Profile } from "@calci/shared";
@@ -125,8 +126,8 @@ export function MemberProfileView({ profile }: { profile: Profile }) {
         ) : (
           <ul className={`${cardClass} divide-y divide-line`}>
             {profile.prs.map((p) => (
-              <li key={p.exerciseId} className="flex flex-col gap-0.5 px-3 py-2.5 text-sm">
-                <span className="font-medium text-ink">{p.exerciseName}</span>
+              <li key={`${p.exerciseId}:${p.equipment ?? ""}:${p.oneArm ?? ""}`} className="flex flex-col gap-0.5 px-3 py-2.5 text-sm">
+                <span className="font-medium text-ink">{withVariant(p.exerciseName, p)}</span>
                 <span className="flex flex-col tabular-nums text-muted">
                   {p.bestE1rm ? (
                     <span>

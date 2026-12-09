@@ -3,11 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Trophy } from "lucide-react";
+import { withVariant } from "@calci/shared";
 import type { DayCard as DayCardData, DayLog } from "@calci/shared";
 import { loadDay } from "@/server/actions/squad";
 import { Avatar } from "./avatar";
 import { cardClass, badgeClass } from "./form-bits";
-import { INFO, bestRepsLine, bestSet, cardioLine, heaviestLift, isDumbbell, kg, minutes, sessionLine, setSummary } from "@/lib/plain";
+import { INFO, bestRepsLine, bestSet, cardioLine, heaviestLift, kg, minutes, sessionLine, setSummary } from "@/lib/plain";
 import { InfoTip } from "./info-tip";
 import { Reactions } from "./reactions";
 import { NutritionDay } from "./nutrition-view";
@@ -41,12 +42,15 @@ export function SessionList({ sessions, detailed }: { sessions: Sessions; detail
                   </li>
                 ) : (
                   <li key={e.exerciseId} className="flex flex-col text-sm">
-                    <span className="text-ink">{e.exerciseName}</span>
+                    <span className="text-ink">
+                      {e.exerciseName}
+                      {e.topSet?.oneArm ? " (one arm)" : ""}
+                    </span>
                     <span className="tabular-nums text-muted">
                       {detailed && e.sets
-                        ? setSummary(e.sets, isDumbbell(e.exerciseId, e.exerciseName))
+                        ? setSummary(e.sets)
                         : e.topSet
-                          ? bestSet(e.topSet.weightKg, e.topSet.reps, isDumbbell(e.exerciseId, e.exerciseName))
+                          ? bestSet(e.topSet)
                           : e.bestReps
                             ? bestRepsLine(e.bestReps)
                             : "No sets finished"}
@@ -72,9 +76,9 @@ export function PrBadges({ badges }: { badges: DayCardData["prBadges"] }) {
   return (
     <ul className="flex flex-wrap gap-1.5" aria-label="Personal bests">
       {badges.map((b) => (
-        <li key={`${b.exerciseName}-${b.weightKg}`} className={`${badgeClass} border-accent/40 text-accent`}>
+        <li key={`${withVariant(b.exerciseName, b)}-${b.weightKg}`} className={`${badgeClass} border-accent/40 text-accent`}>
           <Trophy aria-hidden size={12} strokeWidth={1.75} />
-          PR · {b.exerciseName} {kg(b.weightKg)} × {b.reps} {b.reps === 1 ? "rep" : "reps"}
+          PR · {withVariant(b.exerciseName, b)} {kg(b.weightKg)} × {b.reps} {b.reps === 1 ? "rep" : "reps"}
         </li>
       ))}
     </ul>

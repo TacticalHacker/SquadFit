@@ -1,4 +1,5 @@
 import { addDays, localDate } from "./day";
+import { liftKey, setVolumeTenths, variantOf, type SetEquipment } from "./equipment";
 import { GYM_LAST_KEEP } from "./gym";
 import { addToBests, comparePr, classifySet, e1rm, EMPTY_BESTS, isSuspicious, type PrBase, type PrBests, type PrHit, type PrType } from "./pr";
 import { isWeekEnded, weekStart } from "./week";
@@ -33,7 +34,7 @@ export interface SquadEntry {
   name: string;
   kind?: "gym";
   exerciseKind?: "strength" | "cardio";
-  sets?: readonly { reps: number; weightKg: number; completed: boolean; doneAt?: string }[];
+  sets?: readonly { reps: number; weightKg: number; completed: boolean; doneAt?: string; equipment?: SetEquipment | null; oneArm?: boolean }[];
   jumpConfirmedAt?: string;
   updatedAt?: string;
   /** Feature 023: when the entry was first saved (cardio and activity "training now"). */
@@ -59,6 +60,9 @@ export interface PrDay {
   records?: PrRecord[];
   /** Feature 026: earlier dates with a working set for this exercise (league PRs need 3). Absent on old stats. */
   sessionsBefore?: number;
+  /** Feature 029: the variant the PR was set in. */
+  equipment?: SetEquipment;
+  oneArm?: boolean;
 }
 /** Feature 019: one PR set (the spec's "personal record"). */
 export interface PrRecord {
@@ -71,6 +75,10 @@ export interface PrRecord {
   achievedAt: string;
 }
 export interface LiftStats {
+  /** Feature 029: one record per exercise + equipment + arm setting, keyed by `liftKey`. Absent on old stats. */
+  exerciseId?: string;
+  equipment?: SetEquipment;
+  oneArm?: boolean;
   name: string;
   builtIn: boolean;
   best: LiftSet | null;
@@ -109,6 +117,10 @@ export interface SquadStats {
   badges: Partial<Record<ClubId, string>>;
   /** Feature 019: set once stats carry `prBase` and Rep PRs. */
   prRules?: 1;
+  /** Feature 029: set once `lifts` is keyed per variant. */
+  liftRules?: 1;
+  /** Feature 029: per exercise, the latest ticked set with no equipment yet (the one-time question). */
+  unclassified?: Record<string, { date: string; weightKg: number; reps: number }>;
   /** Feature 023: the latest workout day (any date). Absent on old stats. */
   lastWorkoutDate?: string | null;
   /** Feature 023: the latest qualifying save whose time falls on the entry's own local date. Never sent to others. */
@@ -131,6 +143,22 @@ export interface BuildOptions {
   /** Feature 023: the member's timezone, to tell a save on the entry's own day from a backfill. */
   timezone?: string;
 }
+
+// ---------------------------------------------------------------- lift keys (feature 029)
+
+/** The variant squad figures use for a built-in big lift: barbell, both arms (pull-ups: bodyweight). */
+export const mainLiftKey = (exerciseId: string) => liftKey(exerciseId, exerciseId === "gx-pull-ups" ? "bodyweight" : "barbell");
+
+/** The big-lift record the boards read. Stats built before 029 are still keyed by the plain id. */
+export const bigLift = (stats: SquadStats | null | undefined, exerciseId: string): LiftStats | undefined =>
+  stats?.lifts[stats.liftRules ? mainLiftKey(exerciseId) : exerciseId];
+
+/** Every lift record with its exercise id. */
+export const liftList = (stats: SquadStats | null | undefined): (LiftStats & { exerciseId: string })[] =>
+  Object.entries(stats?.lifts ?? {}).map(([key, l]) => ({ ...l, exerciseId: l.exerciseId ?? key }));
+
+/** One exercise's records across equipment and arm settings. */
+export const liftsOfExercise = (stats: SquadStats | null | undefined, exerciseId: string) => liftList(stats).filter((l) => l.exerciseId === exerciseId);
 
 // ---------------------------------------------------------------- lift math
 
@@ -160,8 +188,8 @@ interface SetView {
 /** More weight at the same or more reps, or more reps at the same weight (top set against top set). */
 const beats = (now: SetView, prev: SetView) => (now.weightKg > prev.weightKg && now.reps >= prev.reps) || (now.weightKg === prev.weightKg && now.reps > prev.reps);
 
-/** Walk one exercise's days in date order, producing PRs, bests and flags. */
-function walkLift(entries: readonly SquadEntry[], trustedBefore: string | undefined, today: string) {
+/** Walk one exercise's days in date order for one equipment/arm variant, producing PRs, bests and flags. */
+function walkLift(entries: readonly SquadEntry[], trustedBefore: string | undefined, today: string, variant: string) {
   const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
   let best = null as LiftSet | null;
   let bestE = null as (LiftSet & { e1rm: number }) | null;
@@ -184,7 +212,7 @@ function walkLift(entries: readonly SquadEntry[], trustedBefore: string | undefi
   for (const entry of sorted) {
     snapshots.push([entry.date, bests]);
     const working: SetView[] = (entry.sets ?? []).flatMap((s, setIndex) =>
-      isWorkingSet(s) ? [{ weightKg: s.weightKg, reps: s.reps, e1rm: e1rm(s.weightKg, s.reps), setIndex }] : [],
+      isWorkingSet(s) && variantOf(s) === variant ? [{ weightKg: s.weightKg, reps: s.reps, e1rm: e1rm(s.weightKg, s.reps), setIndex }] : [],
     );
     if (working.length === 0) continue;
 
@@ -327,45 +355,64 @@ export function buildMemberStats(
   const steps = new Map<string, { date: string; e1rm: number }[]>();
   /** Feature 021: `<date>|<exerciseId>` → set indexes held as an unusual jump (same walk as `flags`). */
   const held: Record<string, number[]> = {};
+  const unclassified: NonNullable<SquadStats["unclassified"]> = {};
   for (const [exerciseId, list] of byExercise) {
-    const walked = walkLift(list, trustedBefore, today);
-    for (const [date, idx] of Object.entries(walked.held)) held[`${date}|${exerciseId}`] = idx;
-    if (!walked.best && walked.flagged.length === 0) continue;
     const latest = [...list].sort((a, b) => b.date.localeCompare(a.date))[0]!;
-    lifts[exerciseId] = {
-      name: latest.name,
-      builtIn: exerciseId.startsWith("gx-"),
-      best: walked.best,
-      bestE1rm: walked.bestE,
-      prDays: walked.prDays,
-      dayBests: walked.dayBests,
-      monthBests: walked.monthBests,
-      improvedDays: walked.improved,
-      prBase: walked.prBase,
-    };
-    steps.set(exerciseId, walked.bestSteps);
-    for (const d of walked.improved) month(d.slice(0, 7)).liftsImproved++;
-    for (const date of walked.flagged) flags.push({ date, exerciseId });
-    for (const pr of walked.prDays) {
-      events.push({
-        id: `pr#${exerciseId}#${pr.date}`,
-        kind: "pr",
-        date: pr.date,
-        payload: {
-          exerciseName: latest.name,
-          weightKg: pr.weightKg,
-          reps: pr.reps,
-          e1rm: pr.e1rm,
-          gainKg: pr.gainKg ?? null,
-          type: pr.type ?? null,
-          gainReps: pr.gainReps ?? null,
-        },
-      });
+    for (const e of [...list].sort((a, b) => b.date.localeCompare(a.date))) {
+      const old = [...(e.sets ?? [])].reverse().find((s) => s.completed && !s.equipment);
+      if (old) {
+        unclassified[exerciseId] = { date: e.date, weightKg: old.weightKg, reps: old.reps };
+        break;
+      }
     }
+    // Feature 029: each equipment/arm combination is its own lift; unknown equipment is never compared.
+    const variants = new Set(list.flatMap((e) => (e.sets ?? []).flatMap((s) => variantOf(s) ?? [])));
+    const flagged = new Set<string>();
+    for (const variant of [...variants].sort()) {
+      const walked = walkLift(list, trustedBefore, today, variant);
+      for (const [date, idx] of Object.entries(walked.held)) (held[`${date}|${exerciseId}`] ??= []).push(...idx);
+      if (!walked.best && walked.flagged.length === 0) continue;
+      const [equipment, arm] = variant.split("@") as [SetEquipment, string | undefined];
+      const shape = { equipment, ...(arm ? { oneArm: true } : {}) };
+      const key = liftKey(exerciseId, variant);
+      lifts[key] = {
+        exerciseId,
+        ...shape,
+        name: latest.name,
+        builtIn: exerciseId.startsWith("gx-"),
+        best: walked.best,
+        bestE1rm: walked.bestE,
+        prDays: walked.prDays.map((p) => ({ ...p, ...shape })),
+        dayBests: walked.dayBests,
+        monthBests: walked.monthBests,
+        improvedDays: walked.improved,
+        prBase: walked.prBase,
+      };
+      steps.set(key, walked.bestSteps);
+      for (const d of walked.improved) month(d.slice(0, 7)).liftsImproved++;
+      for (const date of walked.flagged) flagged.add(date);
+      for (const pr of walked.prDays) {
+        events.push({
+          id: `pr#${key}#${pr.date}`,
+          kind: "pr",
+          date: pr.date,
+          payload: {
+            exerciseName: latest.name,
+            weightKg: pr.weightKg,
+            reps: pr.reps,
+            e1rm: pr.e1rm,
+            gainKg: pr.gainKg ?? null,
+            type: pr.type ?? null,
+            gainReps: pr.gainReps ?? null,
+          },
+        });
+      }
+    }
+    for (const date of [...flagged].sort()) flags.push({ date, exerciseId });
   }
 
   // Club badges (feature 013): derived like PRs, so a badge that stops being true disappears with its event.
-  const clubs = clubDates(BIG3_LIFT_IDS.map((id) => steps.get(id) ?? []));
+  const clubs = clubDates(BIG3_LIFT_IDS.map((id) => steps.get(mainLiftKey(id)) ?? []));
   for (const c of CLUBS) {
     const date = clubs.badges[c.id];
     if (date) events.push({ id: `badge#${c.id}`, kind: "badge", date, payload: { club: c.id, totalKg: clubs.totals[c.id]! } });
@@ -399,6 +446,8 @@ export function buildMemberStats(
     flags,
     badges: clubs.badges,
     prRules: 1,
+    liftRules: 1,
+    unclassified,
   };
   return { stats, events: events.filter((e) => !seeded.has(e.id)), held };
 }
@@ -484,7 +533,7 @@ export function weekVolumes(entries: readonly SquadEntry[], today: string): { th
   let lastT = 0;
   for (const e of entries) {
     if (!isGymStrength(e) || e.date < lastStart || e.date > today) continue;
-    const t = (e.sets ?? []).filter(isWorkingSet).reduce((sum, s) => sum + s.reps * Math.round(s.weightKg * 10), 0);
+    const t = (e.sets ?? []).filter(isWorkingSet).reduce((sum, s) => sum + setVolumeTenths(s), 0);
     if (e.date >= thisStart) thisT += t;
     else lastT += t;
   }

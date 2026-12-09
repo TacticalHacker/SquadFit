@@ -12,12 +12,15 @@ import {
   workedRegions,
   exercisesForRegion,
   filterExercises,
+  formatSetShort,
   hasMuscleLoad,
+  searchPreset,
   type GymExerciseView,
   type GymSaveResult,
   type GymView,
   type MuscleGroup,
   type MuscleRegion,
+  type Preset,
 } from "@calci/shared";
 import { browserStorage, listDraftExerciseIds, loadDraft, pruneDrafts, saveDraft, subscribeDrafts } from "@/lib/gym-draft";
 import { pickRepeatSession } from "@/lib/gym-repeat";
@@ -102,6 +105,8 @@ export function GymScreen({
   const [openId, setOpenId] = useState<string | null>(() =>
     initialOpenId && initialView.exercises.some((e) => e.exerciseId === initialOpenId) ? initialOpenId : null,
   );
+  // Feature 029: opened through a search for an old name, the sheet starts on that name's equipment and arm setting.
+  const [preset, setPreset] = useState<Preset | null>(null);
   const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
   const [sheet, setSheet] = useState<{ editing: GymExerciseView | null } | null>(null);
 
@@ -176,7 +181,7 @@ export function GymScreen({
     for (const e of repeat.exercises) {
       if (loadDraft(storage, username, date, e.exerciseId)) continue;
       const state = initDrawer({
-        exercise: { kind: e.kind, rateMinutes: e.rateMinutes, rateCalories: e.rateCalories, treadmill: e.treadmill, bodyWeightKg: view.bodyWeightKg },
+        exercise: { ...e, bodyWeightKg: view.bodyWeightKg },
         last: e.last,
       });
       saveDraft(storage, username, date, e.exerciseId, { ...state, dirty: true }, null, now);
@@ -215,7 +220,9 @@ export function GymScreen({
     setView((v) => {
       const exists = v.exercises.some((e) => e.exerciseId === ex.exerciseId);
       const exercises = exists
-        ? v.exercises.map((e) => (e.exerciseId === ex.exerciseId ? { ...e, name: ex.name, group: ex.group } : e))
+        ? v.exercises.map((e) =>
+            e.exerciseId === ex.exerciseId ? { ...e, name: ex.name, group: ex.group, defaultEquipment: ex.defaultEquipment, defaultOneArm: ex.defaultOneArm } : e,
+          )
         : [...v.exercises, ex];
       return { ...v, exercises };
     });
@@ -355,14 +362,20 @@ export function GymScreen({
         showGroup={query.trim() !== "" || region !== null}
         canAdd={editable}
         editable={editable}
-        onOpen={setOpenId}
+        onOpen={(id) => {
+          const target = view.exercises.find((e) => e.exerciseId === id);
+          setPreset(target ? searchPreset(target, query) : null);
+          setOpenId(id);
+        }}
         onEdit={(id) => setSheet({ editing: view.exercises.find((e) => e.exerciseId === id) ?? null })}
         onAddCustom={() => setSheet({ editing: null })}
       />
 
       {open ? (
         <GymDrawer
-          key={`${date}:${open.exerciseId}`}
+          key={`${date}:${open.exerciseId}:${open.pastQuestion ? "ask" : "ready"}`}
+          preset={preset}
+          onAnswered={() => router.refresh()}
           exercise={open}
           date={date}
           editable={editable}
@@ -410,7 +423,7 @@ export function GymScreen({
                 <span className="min-w-0 truncate font-medium">{e.name}</span>
                 <span className="shrink-0 text-muted tabular-nums">
                   {e.last?.sets ? `${e.last.sets.length} ${e.last.sets.length === 1 ? "set" : "sets"}` : e.last ? `${e.last.minutes} min` : ""}
-                  {e.last?.top ? ` · ${e.last.top.weightKg}×${e.last.top.reps}` : ""}
+                  {e.last?.top ? ` · ${formatSetShort(e.last.top)}` : ""}
                 </span>
               </li>
             ))}

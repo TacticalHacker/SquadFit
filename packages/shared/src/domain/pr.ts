@@ -1,3 +1,5 @@
+import { variantOf, type SetVariant } from "./equipment";
+
 /**
  * Feature 019: the one PR definition, used by the server's PR walk (`squad.ts`) and the drawer's live badge.
  * Pure. Weight PR > Rep PR > estimate PR; ties never count; the first session is a baseline; 0 kg never counts.
@@ -124,13 +126,21 @@ export function bestsBefore(base: PrBase | undefined, date: string): PrBests | n
   return base.before[later]!;
 }
 
-/** The drawer's live check: every set with weight and reps, ticked or not. */
-export function previewPr(bests: PrBests | null, sets: readonly { weightKg: number; reps: number }[]): PrPreview | null {
-  if (!bests) return null;
+/** The bests of one variant: a variant never logged is a baseline (no PR), null means the server couldn't tell. */
+export const variantBests = (byVariant: Readonly<Record<string, PrBests | null>>, variant: string): PrBests | null =>
+  variant in byVariant ? byVariant[variant]! : EMPTY_BESTS;
+
+/** The drawer's live check: every set with weight and reps, ticked or not, against its own variant (feature 029). */
+export function previewPr(
+  byVariant: Readonly<Record<string, PrBests | null>> | null,
+  sets: readonly (SetVariant & { weightKg: number; reps: number })[],
+): PrPreview | null {
+  if (!byVariant) return null;
   const hits = sets.flatMap((s, i) => {
-    const h = classifySet(bests, s, i);
-    return h ? [h] : [];
+    const variant = variantOf(s);
+    const bests = variant ? variantBests(byVariant, variant) : null;
+    const h = bests ? classifySet(bests, s, i) : null;
+    return h ? [{ ...h, bigJump: isBigJump(bests!, h) }] : [];
   });
-  const top = pickTopPr(hits);
-  return top ? { ...top, bigJump: isBigJump(bests, top) } : null;
+  return pickTopPr(hits);
 }

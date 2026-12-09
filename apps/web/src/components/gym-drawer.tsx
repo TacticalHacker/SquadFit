@@ -10,6 +10,7 @@ import {
   GYM_MIN_SPEED,
   GYM_MAX_SETS,
   GYM_MAX_WEIGHT,
+  EQUIPMENT_LABELS,
   MUSCLE_GROUP_LABELS,
   drawerReducer,
   drawerToBody,
@@ -20,21 +21,29 @@ import {
   pendingCount,
   previewPr,
   resolveDrawer,
+  supportsOneArm,
+  variantBests,
+  variantLabel,
+  variantOf,
   type DrawerAction,
   type DrawerState,
   type GymExerciseView,
   type GymSaveResult,
+  type PastAnswer,
+  type Preset,
   type PrPreview,
   type UntickedChoice,
 } from "@calci/shared";
 import { prHaptic } from "@/lib/haptics";
-import { UNTICKED_COPY, prAnnounce, untickedTitle } from "@/lib/plain";
+import { EQUIPMENT_COPY, PAST_COPY, UNTICKED_COPY, kg, prAnnounce, untickedTitle } from "@/lib/plain";
 import { browserStorage, clearDraft, loadDraft, saveDraft } from "@/lib/gym-draft";
-import { removeGymEntry, saveGymEntry } from "@/server/actions/gym";
+import { answerPastLogs, removeGymEntry, saveGymEntry } from "@/server/actions/gym";
 import { confirmJump } from "@/server/actions/squad";
 import { AlertTriangle, Check, Star } from "lucide-react";
 import { BottomSheet, SheetClose } from "./bottom-sheet";
-import { buttonClass, dangerLinkClass, noticeErrorClass, noticeWarnClass, secondaryButtonClass } from "./form-bits";
+import { buttonClass, chipClass, dangerLinkClass, noticeErrorClass, noticeWarnClass, secondaryButtonClass } from "./form-bits";
+import { InfoTip } from "./info-tip";
+import { PlatesSheet } from "./plates-sheet";
 import { PrSummaryLine } from "./pr-badge";
 import { NumberField, Stepper } from "./stepper";
 
@@ -47,9 +56,9 @@ const prOf = (exercise: GymExerciseView, s: DrawerState): PrPreview | null =>
 const prKey = (p: PrPreview | null) => (p ? `${p.setIndex}:${p.type}:${p.value}` : null);
 
 /** A locked day shows ticked sets only: unticked ones are drafts that never counted (feature 025). */
-function freshState(exercise: GymExerciseView, editable: boolean): DrawerState {
+function freshState(exercise: GymExerciseView, editable: boolean, preset: Preset | null = null): DrawerState {
   const entry = !editable && exercise.entry?.sets ? { ...exercise.entry, sets: exercise.entry.sets.filter((s) => s.completed) } : exercise.entry;
-  return initDrawer({ exercise, entry, last: exercise.entry ? null : exercise.last });
+  return initDrawer({ exercise, entry, last: exercise.entry ? null : exercise.last, preset });
 }
 
 /**
@@ -63,8 +72,10 @@ export function GymDrawer({
   editable,
   username,
   bodyWeightKg,
+  preset,
   onClose,
   onSaved,
+  onAnswered,
 }: {
   exercise: GymExerciseView;
   date: string;
@@ -72,13 +83,20 @@ export function GymDrawer({
   username: string;
   /** Own effective body weight, for the treadmill calorie preview (the server computes the stored value). */
   bodyWeightKg: number;
+  /** Feature 029: equipment and arm setting implied by the old name the member searched for. */
+  preset: Preset | null;
   onClose: () => void;
   onSaved: (result: GymSaveResult) => void;
+  /** The past-log answer was saved: reload the view. */
+  onAnswered: () => void;
 }) {
   const id = exercise.exerciseId;
   // Read the draft once, on the client (the drawer is only ever mounted after a tap or after hydration).
   const [initialDraft] = useState(() => loadDraft(browserStorage(), username, date, id));
-  const [state, setState] = useState<DrawerState>(() => (editable ? initialDraft?.state : null) ?? freshState(exercise, editable));
+  const [state, setState] = useState<DrawerState>(() => {
+    const draft = editable ? initialDraft?.state : null;
+    return draft ? initDrawer({ exercise, draft, preset }) : freshState(exercise, editable, editable ? preset : null);
+  });
   const [hasDraft, setHasDraft] = useState(initialDraft !== null);
   const [locked, setLocked] = useState(!editable);
   const [error, setError] = useState<string | null>(null);
@@ -207,6 +225,16 @@ export function GymDrawer({
     }
     commit(next);
   };
+  const answer = (pastLogs: PastAnswer) => {
+    setError(null);
+    startTransition(async () => {
+      const r = await answerPastLogs(date, id, pastLogs);
+      if (!r.ok) return void setError(r.error);
+      dropDraft();
+      onAnswered();
+    });
+  };
+
   const remove = () => {
     if (!confirmRemove) {
       setConfirmRemove(true);
@@ -219,6 +247,8 @@ export function GymDrawer({
   const savedElsewhere =
     hasDraft && exercise.entry !== null && initialDraft !== null && initialDraft.baseUpdatedAt !== exercise.entry.updatedAt;
   const lastTop = exercise.last?.top;
+  const variant = variantOf(state);
+  const baseline = state.mode === "strength" && variant !== null && exercise.bests != null && variantBests(exercise.bests, variant)?.sessions === 0;
 
   const header = (
     <div className="flex items-start gap-3">
@@ -242,7 +272,7 @@ export function GymDrawer({
 
   const footer = (
     <div className="flex flex-col gap-2">
-      <PrSummaryLine preview={pr} baseline={state.mode === "strength" && exercise.bests?.sessions === 0} volumeKg={totals.volumeKg}>
+      <PrSummaryLine preview={pr} baseline={baseline} volumeKg={totals.volumeKg}>
         {totals.volumeKg !== null ? (
           <>
             <span className="font-semibold text-accent">{nf.format(totals.volumeKg)} kg</span> volume ·{" "}
@@ -310,6 +340,10 @@ export function GymDrawer({
           </div>
         ) : null}
 
+        {exercise.pastQuestion ? (
+          <PastQuestion exercise={exercise} question={exercise.pastQuestion} pending={pending} onAnswer={answer} />
+        ) : null}
+
         <div role="alert" aria-live="assertive">
           {error ? <p className={noticeErrorClass}>{error}</p> : null}
         </div>
@@ -317,7 +351,7 @@ export function GymDrawer({
         {state.mode === "cardio" ? (
           <CardioBody state={state} disabled={locked} dispatch={dispatch} onError={setError} name={exercise.name} treadmill={exercise.treadmill} />
         ) : (
-          <StrengthBody state={state} disabled={locked} dispatch={dispatch} onError={setError} prSet={pr?.setIndex ?? null} />
+          <StrengthBody state={state} options={exercise.equipmentOptions ?? []} disabled={locked} dispatch={dispatch} onError={setError} prSet={pr?.setIndex ?? null} />
         )}
       </div>
     </BottomSheet>
@@ -351,22 +385,85 @@ export function GymDrawer({
   );
 }
 
+/** Feature 029 (FR-020): asked once per exercise, about old sets whose kg could mean different things. */
+function PastQuestion({
+  exercise,
+  question,
+  pending,
+  onAnswer,
+}: {
+  exercise: GymExerciseView;
+  question: { weightKg: number; reps: number };
+  pending: boolean;
+  onAnswer: (a: PastAnswer) => void;
+}) {
+  const choices: [PastAnswer, string][] = [
+    ["perDumbbell", PAST_COPY.perDumbbell],
+    ["bothDumbbells", PAST_COPY.bothDumbbells],
+    ["other", exercise.equipmentOptions?.includes("barbell") ? PAST_COPY.barbell : PAST_COPY.cable],
+  ];
+  return (
+    <section aria-label={PAST_COPY.title(exercise.name)} className="flex flex-col gap-2 rounded-md border border-line bg-surface-2 p-3">
+      <p className="text-sm text-ink">
+        {PAST_COPY.title(exercise.name)}{" "}
+        <span className="font-semibold tabular-nums">
+          {kg(question.weightKg)} × {question.reps}
+        </span>
+        . {PAST_COPY.ask}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {choices.map(([value, label]) => (
+          <button key={value} type="button" disabled={pending} onClick={() => onAnswer(value)} className={`touch-manipulation ${secondaryButtonClass}`}>
+            {label}
+          </button>
+        ))}
+        <button type="button" disabled={pending} onClick={() => onAnswer("skip")} className="min-h-11 touch-manipulation px-2 text-sm text-muted underline underline-offset-4">
+          {PAST_COPY.skip}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function StrengthBody({
   state,
+  options,
   disabled,
   dispatch,
   onError,
   prSet,
 }: {
   state: DrawerState;
+  /** Feature 029: the chips this exercise offers. */
+  options: NonNullable<GymExerciseView["equipmentOptions"]>;
   disabled: boolean;
   dispatch: (a: DrawerAction) => void;
   onError: (m: string | null) => void;
   /** Feature 019: the set behind the PR badge (★ at the end of its row). */
   prSet: number | null;
 }) {
+  const chip = state.equipment;
+  const copy = chip ? EQUIPMENT_COPY[chip] : null;
+  const [platesFor, setPlatesFor] = useState<number | null>(null);
   return (
     <>
+      {chip ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Equipment" className="flex flex-wrap gap-1.5">
+            {options.map((o) => (
+              <button key={o} type="button" disabled={disabled} aria-pressed={o === chip} onClick={() => dispatch({ type: "equipment", value: o })} className={chipClass(o === chip)}>
+                {EQUIPMENT_LABELS[o]}
+              </button>
+            ))}
+          </div>
+          {supportsOneArm(chip) ? (
+            <button type="button" disabled={disabled} aria-pressed={state.oneArm === true} onClick={() => dispatch({ type: "oneArm", value: !state.oneArm })} className={`ml-auto ${chipClass(state.oneArm === true)}`}>
+              {state.oneArm ? EQUIPMENT_COPY.oneArm : EQUIPMENT_COPY.bothArms}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-2 gap-2">
         <div className="flex flex-col items-center gap-1 rounded-md border border-line py-2">
           <span className="eyebrow">Sets</span>
@@ -407,14 +504,26 @@ function StrengthBody({
 
       <div className="eyebrow flex items-center gap-1 rounded-md bg-surface-2 px-1 py-1.5">
         <span className="w-6">#</span>
-        <span className="flex-1 text-center">kg</span>
-        <span className="flex-1 text-center">Reps</span>
+        <span className="flex flex-1 items-center justify-center gap-0.5 text-center">
+          {copy ? copy.header : "kg"}
+          {copy ? (
+            <span className="-my-3">
+              <InfoTip title={copy.header} text={copy.tip} />
+            </span>
+          ) : null}
+        </span>
+        <span className="flex-1 text-center">{state.oneArm ? "Reps per arm" : "Reps"}</span>
         <span className="w-11 text-center">Done</span>
       </div>
 
       <ol className="flex flex-col divide-y divide-line border-b border-line">
         {state.rows.map((row, i) => {
           const n = i + 1;
+          const suffix = row.equipment === "dumbbell" ? (row.oneArm ? "×1" : "×2") : row.equipment === "bodyweight" ? "+BW" : null;
+          // A ticked set keeps its own equipment when the chip changes: say which it was.
+          const other = row.equipment && (row.equipment !== chip || Boolean(row.oneArm) !== Boolean(state.oneArm)) ? variantLabel(row) : null;
+          const note = [other ?? suffix].filter(Boolean).join(" ");
+          const plates = row.equipment === "barbell" && !row.completed && !disabled;
           return (
             <li
               key={i}
@@ -424,7 +533,7 @@ function StrengthBody({
                 <Star aria-hidden size={12} strokeWidth={1.75} className="fade-in absolute right-0 top-0.5 fill-accent-fill text-accent" />
               ) : null}
               <span className="w-6 text-center text-sm text-muted">{n}</span>
-              <div className="flex flex-1 justify-center">
+              <div className="flex flex-1 flex-col items-center">
                 <Stepper
                   label={`set ${n} weight`}
                   onDec={() => dispatch({ type: "weight", index: i, delta: -1 })}
@@ -434,7 +543,7 @@ function StrengthBody({
                 >
                   <NumberField
                     value={row.weightKg}
-                    display={formatWeight(row.weightKg)}
+                    display={row.equipment ? String(row.weightKg) : formatWeight(row.weightKg)}
                     field="weight"
                     label={`Set ${n} weight in kg`}
                     widthClass="w-12"
@@ -443,6 +552,12 @@ function StrengthBody({
                     onError={onError}
                   />
                 </Stepper>
+                {note ? <span className="text-xs text-muted">{note}</span> : null}
+                {plates ? (
+                  <button type="button" onClick={() => setPlatesFor(i)} className="min-h-8 touch-manipulation px-2 text-xs text-ink-2 underline underline-offset-4">
+                    Plates
+                  </button>
+                ) : null}
               </div>
               <div className="flex flex-1 justify-center">
                 <Stepper
@@ -480,6 +595,7 @@ function StrengthBody({
           );
         })}
       </ol>
+      {platesFor !== null ? <PlatesSheet onClose={() => setPlatesFor(null)} onUse={(value) => dispatch({ type: "setWeight", index: platesFor, value })} /> : null}
     </>
   );
 }

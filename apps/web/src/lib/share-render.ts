@@ -1,3 +1,4 @@
+import { withVariant } from "@calci/shared";
 import type { ShareSummary } from "@calci/shared";
 import { coverScale, type LoadedPhoto, type PhotoTransform } from "./share-photo";
 import {
@@ -229,7 +230,7 @@ function buildBlocks(s: ShareSummary, o: ShareOptions, p: Palette, f: ShareFonts
         drawText(ctx, NEW_PB, x + 56, y + 40, 600, 36, f.sans, p.accent);
       },
     });
-    for (const pr of s.prs.slice(0, 3)) blocks.push(pairRow(pr.name, sharePrValue(pr), 38, 62, p.text));
+    for (const pr of s.prs.slice(0, 3)) blocks.push(pairRow(withVariant(pr.name, pr), sharePrValue(pr), 38, 62, p.text));
     if (s.prs.length > 3) blocks.push(note(moreRows(s.prs.length - 3)));
   }
 

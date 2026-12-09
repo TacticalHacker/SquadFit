@@ -1,7 +1,16 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, type GymExerciseView, type MuscleGroup } from "@calci/shared";
+import {
+  EQUIPMENT,
+  EQUIPMENT_LABELS,
+  MUSCLE_GROUPS,
+  MUSCLE_GROUP_LABELS,
+  supportsOneArm,
+  type Equipment,
+  type GymExerciseView,
+  type MuscleGroup,
+} from "@calci/shared";
 import { createGymExercise, removeGymExercise, updateGymExercise } from "@/server/actions/gym";
 import { BottomSheet, SheetClose } from "./bottom-sheet";
 import { buttonClass, chipClass, dangerLinkClass, inputClass, noticeErrorClass } from "./form-bits";
@@ -25,6 +34,8 @@ export function CustomExerciseSheet({
 }) {
   const [name, setName] = useState(editing?.name ?? "");
   const [group, setGroup] = useState<MuscleGroup>(editing?.group ?? (defaultGroup === "cardio" ? "chest" : defaultGroup));
+  const [equipment, setEquipment] = useState<Equipment>(editing?.defaultEquipment ?? "dumbbell");
+  const [oneArm, setOneArm] = useState(editing?.defaultOneArm ?? false);
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [confirm, setConfirm] = useState(false);
@@ -34,7 +45,8 @@ export function CustomExerciseSheet({
     setError(null);
     setFields({});
     startTransition(async () => {
-      const r = editing ? await updateGymExercise(editing.exerciseId, { name, group }) : await createGymExercise({ name, group });
+      const input = { name, group, equipment, oneArm: oneArm && supportsOneArm(equipment) };
+      const r = editing ? await updateGymExercise(editing.exerciseId, input) : await createGymExercise(input);
       if (r.ok) {
         onSaved(r.exercise);
         onClose();
@@ -125,6 +137,22 @@ export function CustomExerciseSheet({
             ))}
           </div>
           {fields.group ? <span className="text-xs text-danger">{fields.group}</span> : null}
+        </fieldset>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">Equipment</legend>
+          <div className="flex flex-wrap gap-2">
+            {EQUIPMENT.map((e) => (
+              <button key={e} type="button" aria-pressed={e === equipment} onClick={() => setEquipment(e)} className={chipClass(e === equipment)}>
+                {EQUIPMENT_LABELS[e]}
+              </button>
+            ))}
+          </div>
+          {supportsOneArm(equipment) ? (
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" checked={oneArm} onChange={(e) => setOneArm(e.target.checked)} />
+              One arm at a time
+            </label>
+          ) : null}
         </fieldset>
       </form>
     </BottomSheet>

@@ -92,11 +92,19 @@ describe("drawerReducer", () => {
     expect(s.rows[0]!.weightKg).toBe(500);
   });
 
-  it("weight steps 2.5 up to 25, then 5; off-ladder values snap", () => {
-    const up = (w: number) => run(initDrawer({ exercise: strength }), { type: "setWeight", index: 0, value: w }, { type: "weight", index: 0, delta: 1 }).rows[0]!.weightKg;
-    const down = (w: number) => run(initDrawer({ exercise: strength }), { type: "setWeight", index: 0, value: w }, { type: "weight", index: 0, delta: -1 }).rows[0]!.weightKg;
-    expect([up(22.5), up(25), up(30), up(27.5)]).toEqual([25, 30, 35, 30]);
-    expect([down(35), down(30), down(25), down(27.5)]).toEqual([30, 25, 22.5, 25]);
+  it("weight steps 2.5 kg, 5 kg on a stack; off-step values snap (feature 029)", () => {
+    const step = (w: number, delta: 1 | -1, equipment?: "cable") =>
+      run(initDrawer({ exercise: { ...strength, equipmentOptions: ["cable"], defaultEquipment: "cable" } }), { type: "setWeight", index: 0, value: w }, { type: "weight", index: 0, delta }).rows[0]!.weightKg;
+    const plain = (w: number) => run(initDrawer({ exercise: strength }), { type: "setWeight", index: 0, value: w }, { type: "weight", index: 0, delta: 1 }).rows[0]!.weightKg;
+    expect([plain(25), plain(27.5)]).toEqual([27.5, 30]);
+    expect([step(25, 1), step(27.5, 1), step(27.5, -1)]).toEqual([30, 30, 25]);
+  });
+
+  it("changes the chip for unticked sets only; one arm only on dumbbell and cable (feature 029)", () => {
+    const curl = { ...strength, equipmentOptions: ["dumbbell", "barbell"] as const, defaultEquipment: "dumbbell" as const };
+    const s = run(initDrawer({ exercise: curl }), { type: "toggleDone", index: 0 }, { type: "equipment", value: "barbell" }, { type: "oneArm", value: true });
+    expect(s.rows.map((r) => r.equipment)).toEqual(["dumbbell", "barbell", "barbell"]);
+    expect(s.oneArm).toBe(false);
   });
 
   it("reps move by 1 within 1–100 and mark the row edited", () => {

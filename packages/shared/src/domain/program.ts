@@ -1,3 +1,4 @@
+import { variantOf } from "./equipment";
 import { addDays, daysBetween } from "./day";
 import { e1rm } from "./pr";
 import { isWorkingSet, type SquadEntry } from "./squad";
@@ -303,14 +304,24 @@ export interface ProgramSession {
 
 /** Gym strength sessions with a working set, each against the previous session of the same exercise (top set). */
 export function sessionTrend(entries: readonly SquadEntry[]): ProgramSession[] {
-  const top = (e: SquadEntry) => Math.max(...(e.sets ?? []).filter(isWorkingSet).map((s) => e1rm(s.weightKg, s.reps) ?? s.weightKg));
   const sorted = entries.filter((e) => e.kind === "gym" && e.exerciseKind !== "cardio" && (e.sets ?? []).some(isWorkingSet)).sort((a, b) => a.date.localeCompare(b.date));
   const last = new Map<string, number>();
   return sorted.map((e) => {
-    const score = top(e);
-    const prev = last.get(e.workoutId);
-    last.set(e.workoutId, score);
-    return { date: e.date, workoutId: e.workoutId, improved: prev !== undefined && score > prev, declined: prev !== undefined && score < prev };
+    // Feature 029: each equipment/arm variant is compared with its own previous session; unclassified sets share one.
+    const top = new Map<string, number>();
+    for (const s of (e.sets ?? []).filter(isWorkingSet)) {
+      const key = `${e.workoutId}|${variantOf(s) ?? ""}`;
+      top.set(key, Math.max(top.get(key) ?? 0, e1rm(s.weightKg, s.reps) ?? s.weightKg));
+    }
+    let improved = false;
+    let declined = false;
+    for (const [key, score] of top) {
+      const prev = last.get(key);
+      last.set(key, score);
+      if (prev !== undefined && score > prev) improved = true;
+      if (prev !== undefined && score < prev) declined = true;
+    }
+    return { date: e.date, workoutId: e.workoutId, improved, declined: declined && !improved };
   });
 }
 

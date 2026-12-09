@@ -1,8 +1,8 @@
 import { exerciseNameKey, type GymExerciseDef, type GymLibrary } from "./gym";
 
 /**
- * Feature 015, Story 6: suggest the library exercise a member-made one probably duplicates ("DB Bench" → Flat
- * Dumbbell Press). Deliberately cautious: a wrong merge mixes lift histories, so equipment or angle clashes, weak
+ * Feature 015, Story 6: suggest the library exercise a member-made one probably duplicates ("DB Bench" → Bench
+ * Press). Deliberately cautious: a wrong merge mixes lift histories, so equipment or angle clashes, weak
  * overlap of the movement words, and ties all give no suggestion. The admin always confirms.
  */
 
@@ -53,9 +53,10 @@ export function suggestLibraryMatch(name: string, library: GymLibrary): GymExerc
 
   let best: { def: GymExerciseDef; score: number } | null = null;
   let tie = false;
-  for (const def of library) {
+  // Feature 029: old names count too; two names of one exercise are never a tie.
+  for (const [def, candidate] of library.flatMap((d) => [d.name, ...(d.aliases ?? []).map((a) => a.name)].map((n) => [d, n] as const))) {
     if (def.kind !== "strength") continue;
-    const c = tokens(def.name);
+    const c = tokens(candidate);
     const cEquip = only(c, EQUIPMENT);
     if (sEquip.size && cEquip.size && shared(sEquip, cEquip) === 0) continue; // dumbbell vs cable…
     const cAngle = only(c, ANGLE);
@@ -68,7 +69,7 @@ export function suggestLibraryMatch(name: string, library: GymLibrary): GymExerc
     if (!best || score > best.score + 1e-9) {
       best = { def, score };
       tie = false;
-    } else if (Math.abs(score - best.score) <= 1e-9) tie = true;
+    } else if (best.def !== def && Math.abs(score - best.score) <= 1e-9) tie = true;
   }
   return best && !tie ? best.def : null;
 }

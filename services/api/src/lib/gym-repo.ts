@@ -1,6 +1,6 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
-import type { MuscleGroup } from "@calci/shared";
+import type { Equipment, MuscleGroup } from "@calci/shared";
 import { toEntry, type EntryItem } from "./workout-repo";
 
 /**
@@ -16,10 +16,15 @@ export interface OwnExerciseItem {
   exerciseId: string;
   name: string;
   group: MuscleGroup;
+  /** Feature 029: the member's default chip and arm setting. */
+  equipment?: Equipment;
+  oneArm?: boolean;
   createdAt: string;
   updatedAt: string;
   removedAt?: string;
 }
+
+export type OwnExerciseFields = Pick<OwnExerciseItem, "name" | "group"> & { equipment?: Equipment | undefined; oneArm?: boolean | undefined };
 
 /** Feature 015: the library exercise a merge moves days onto. */
 export interface MergeTarget {
@@ -40,7 +45,13 @@ export interface GymRepo {
   getOwnExercise(userId: string, exerciseId: string): Promise<OwnExerciseItem | null>;
   putOwnExercise(userId: string, item: OwnExerciseItem): Promise<void>;
   /** False if it does not exist or is removed. */
-  updateOwnExercise(userId: string, exerciseId: string, fields: { name: string; group: MuscleGroup }, nowIso: string): Promise<boolean>;
+  updateOwnExercise(userId: string, exerciseId: string, fields: OwnExerciseFields, nowIso: string): Promise<boolean>;
+  /**
+   * Feature 029: write one day's entry in place of `replaces` (itself, or the same day under duplicate ids), in one
+   * transaction. `entry` is written whole, so `updatedAt`, `aiNote` and `jumpConfirmedAt` stay as given. "conflict"
+   * (nothing changes) when any of them changed since it was read.
+   */
+  rewriteEntries(userId: string, entry: GymEntryItem, replaces: readonly { workoutId: string; updatedAt: string }[]): Promise<"ok" | "conflict">;
   /** Soft remove; false if it does not exist. Idempotent. */
   markOwnRemoved(userId: string, exerciseId: string, nowIso: string): Promise<boolean>;
   /** Feature 015: every gym entry of one exercise (gsi1), any date. */
@@ -68,6 +79,8 @@ function toExercise(i: Record<string, unknown>): OwnExerciseItem {
     group: i.group as MuscleGroup,
     createdAt: i.createdAt as string,
     updatedAt: i.updatedAt as string,
+    ...(typeof i.equipment === "string" ? { equipment: i.equipment as Equipment } : {}),
+    ...(i.oneArm === true ? { oneArm: true } : {}),
     ...(typeof i.removedAt === "string" ? { removedAt: i.removedAt } : {}),
   };
 }
@@ -154,16 +167,38 @@ export class DynamoGymRepo implements GymRepo {
     );
   }
 
-  async updateOwnExercise(userId: string, exerciseId: string, fields: { name: string; group: MuscleGroup }, nowIso: string) {
+  async rewriteEntries(userId: string, entry: GymEntryItem, replaces: readonly { workoutId: string; updatedAt: string }[]) {
+    const item = { pk: pk(userId), sk: entrySk(entry.date, entry.workoutId), gsi1pk: gymGsiPk(userId, entry.workoutId), gsi1sk: entry.date, ...entry };
+    const unchanged = (updatedAt: string) => ({ ConditionExpression: "updatedAt = :u", ExpressionAttributeValues: { ":u": updatedAt } });
+    const self = replaces.find((r) => r.workoutId === entry.workoutId);
+    try {
+      await this.doc.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            { Put: { TableName: this.tableName, Item: item, ...(self ? unchanged(self.updatedAt) : { ConditionExpression: "attribute_not_exists(pk)" }) } },
+            ...replaces
+              .filter((r) => r !== self)
+              .map((r) => ({ Delete: { TableName: this.tableName, Key: { pk: pk(userId), sk: entrySk(entry.date, r.workoutId) }, ...unchanged(r.updatedAt) } })),
+          ],
+        }),
+      );
+      return "ok" as const;
+    } catch (err) {
+      if (err instanceof Error && err.name === "TransactionCanceledException") return "conflict" as const;
+      throw err;
+    }
+  }
+
+  async updateOwnExercise(userId: string, exerciseId: string, fields: OwnExerciseFields, nowIso: string) {
     try {
       await this.doc.send(
         new UpdateCommand({
           TableName: this.tableName,
           Key: { pk: pk(userId), sk: exerciseSk(exerciseId) },
           ConditionExpression: "attribute_exists(pk) AND attribute_not_exists(removedAt)",
-          UpdateExpression: "SET #n = :n, #g = :g, updatedAt = :now",
+          UpdateExpression: `SET #n = :n, #g = :g, updatedAt = :now${fields.equipment ? ", equipment = :e, oneArm = :o" : ""}`,
           ExpressionAttributeNames: { "#n": "name", "#g": "group" },
-          ExpressionAttributeValues: { ":n": fields.name, ":g": fields.group, ":now": nowIso },
+          ExpressionAttributeValues: { ":n": fields.name, ":g": fields.group, ":now": nowIso, ...(fields.equipment ? { ":e": fields.equipment, ":o": fields.oneArm === true } : {}) },
         }),
       );
       return true;

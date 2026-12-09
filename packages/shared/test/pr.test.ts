@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { addToBests, bestsBefore, EMPTY_BESTS, previewPr, type PrBase } from "../src/domain/pr";
 
 const bench = addToBests(EMPTY_BESTS, [{ weightKg: 80, reps: 8 }], "2026-11-25");
-const one = (weightKg: number, reps: number) => previewPr(bench, [{ weightKg, reps }]);
+/** Feature 029: bests are per equipment variant. */
+const barbell = (bests: typeof bench, sets: { weightKg: number; reps: number }[]) =>
+  previewPr({ barbell: bests }, sets.map((s) => ({ ...s, equipment: "barbell" as const })));
+const one = (weightKg: number, reps: number) => barbell(bench, [{ weightKg, reps }]);
 
 describe("PR rules (spec acceptance table, best 80 × 8)", () => {
   it.each([
@@ -22,18 +25,23 @@ describe("PR rules (spec acceptance table, best 80 × 8)", () => {
   ])("%s kg × %s is not a PR", (w, r) => expect(one(w, r)).toBeNull());
 
   it("gives no PR on the first session (baseline)", () => {
-    expect(previewPr(EMPTY_BESTS, [{ weightKg: 100, reps: 5 }])).toBeNull();
+    expect(barbell(EMPTY_BESTS, [{ weightKg: 100, reps: 5 }])).toBeNull();
   });
 
   it("counts an estimate PR only for 1–10 reps", () => {
     const heavy = addToBests(EMPTY_BESTS, [{ weightKg: 100, reps: 2 }], "2026-11-25"); // ~106.7
-    expect(previewPr(heavy, [{ weightKg: 75, reps: 10 }])).toBeNull(); // below 80% of 100, estimate 100
-    expect(previewPr(heavy, [{ weightKg: 95, reps: 5 }])).toMatchObject({ type: "reps" });
-    expect(previewPr(heavy, [{ weightKg: 70, reps: 12 }])).toBeNull();
+    expect(barbell(heavy, [{ weightKg: 75, reps: 10 }])).toBeNull(); // below 80% of 100, estimate 100
+    expect(barbell(heavy, [{ weightKg: 95, reps: 5 }])).toMatchObject({ type: "reps" });
+    expect(barbell(heavy, [{ weightKg: 70, reps: 12 }])).toBeNull();
+  });
+
+  it("never compares across equipment or arm settings (feature 029)", () => {
+    expect(previewPr({ barbell: bench }, [{ weightKg: 90, reps: 8, equipment: "dumbbell" }])).toBeNull();
+    expect(previewPr({ barbell: bench }, [{ weightKg: 90, reps: 8 }])).toBeNull();
   });
 
   it("shows the top PR of several sets", () => {
-    expect(previewPr(bench, [{ weightKg: 80, reps: 10 }, { weightKg: 82.5, reps: 5 }])).toMatchObject({ type: "weight", setIndex: 1 });
+    expect(barbell(bench, [{ weightKg: 80, reps: 10 }, { weightKg: 82.5, reps: 5 }])).toMatchObject({ type: "weight", setIndex: 1 });
   });
 
   it("keeps a frontier of the most reps at or above each weight", () => {

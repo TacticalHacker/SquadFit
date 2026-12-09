@@ -87,9 +87,9 @@ describe("get_user_history: gym entries (feature 006)", () => {
       logId: "2026-11-11#gx-bench-press", kind: "gym", name: "Bench Press", minutes: 8, calories: 45, aiNote: null,
       muscleGroup: "chest", exerciseKind: "strength", volumeKg: 1920,
       sets: [
-        { set: 1, reps: 8, weightKg: 80, done: true },
-        { set: 2, reps: 8, weightKg: 80, done: true },
-        { set: 3, reps: 8, weightKg: 80, done: false },
+        { set: 1, reps: 8, weightKg: 80, done: true, equipment: "unknown", oneArm: false },
+        { set: 2, reps: 8, weightKg: 80, done: true, equipment: "unknown", oneArm: false },
+        { set: 3, reps: 8, weightKg: 80, done: false, equipment: "unknown", oneArm: false },
       ],
     });
     expect(w).toContainEqual({
