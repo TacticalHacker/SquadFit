@@ -20,7 +20,7 @@ function workoutLine(w: StoredEntry & { date: string }) {
     muscleGroup: w.muscleGroup,
     exerciseKind: w.exerciseKind ?? "strength",
     ...(lift && w.sets
-      ? { sets: w.sets.map((s) => ({ set: s.setNumber, reps: s.reps, weightKg: s.weightKg, done: s.completed })), volumeKg: w.volumeKg ?? 0 }
+      ? { sets: w.sets.map((s) => ({ set: s.setNumber, reps: s.reps, weightKg: s.weightKg, done: s.completed, equipment: s.equipment ?? "unknown", oneArm: s.oneArm === true })), volumeKg: w.volumeKg ?? 0 }
       : {}),
     // Treadmill details: with both, the app already computed calories from them (ACSM, body weight).
     ...(w.inclinePct !== undefined ? { inclinePct: w.inclinePct } : {}),

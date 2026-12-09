@@ -1,11 +1,16 @@
 import {
+  MERGED_EXERCISES,
   STRENGTH_RATE,
+  openEquipment,
+  supportsOneArm,
   cardioEntryTotals,
   effectiveBodyWeight,
   findGymExercise,
   gymTotals,
   stampDoneAt,
   type ApiErrorCode,
+  type Equipment,
+  type GymSetDto,
   type ExerciseKind,
   type GymEntryPut,
   type MuscleGroup,
@@ -25,6 +30,9 @@ interface Target {
   rateMinutes: number;
   rateCalories: number;
   treadmill: boolean;
+  /** Feature 029: what a set without equipment gets. */
+  equipment?: Equipment | undefined;
+  oneArm?: boolean;
 }
 
 /**
@@ -40,6 +48,9 @@ export async function saveGymEntry(
   data: GymEntryPut,
   deps: Deps,
 ): Promise<{ ok: true; entry: GymEntryItem; raidKg: number; league: LeagueSave | null; program: ProgramSave } | WriteFailure> {
+  // Feature 029: a merged id (an old tab, or the AI) lands on the exercise it was folded into.
+  const merged = MERGED_EXERCISES[exerciseId];
+  if (merged) exerciseId = merged.into;
   const existing = await deps.gym.getGymEntry(userId, date, exerciseId);
   const existingGym = existing?.kind === "gym" ? existing : null;
 
@@ -55,10 +66,14 @@ export async function saveGymEntry(
       rateMinutes: builtIn.rateMinutes ?? STRENGTH_RATE.rateMinutes,
       rateCalories: builtIn.rateCalories ?? STRENGTH_RATE.rateCalories,
       treadmill: builtIn.treadmill === true,
+      equipment: merged?.equipment ?? builtIn.equipment?.default,
+      oneArm: merged?.oneArm === true,
     };
   } else if (exerciseId.startsWith("gc-")) {
     const own = await deps.gym.getOwnExercise(userId, exerciseId);
-    if (own && !own.removedAt) target = { name: own.name, group: own.group, kind: "strength", ...STRENGTH_RATE, treadmill: false };
+    if (own && !own.removedAt) {
+      target = { name: own.name, group: own.group, kind: "strength", ...STRENGTH_RATE, treadmill: false, equipment: openEquipment(own.name, own.equipment).default, oneArm: own.oneArm === true };
+    }
   }
   // A removed own exercise can still be re-saved on a day it was logged, keeping its stored snapshot (006 FR-018).
   if (!target && existingGym) {
@@ -69,6 +84,7 @@ export async function saveGymEntry(
       rateMinutes: existingGym.rateMinutes,
       rateCalories: existingGym.rateCalories,
       treadmill: existingGym.inclinePct !== undefined || existingGym.speedKmh !== undefined,
+      equipment: openEquipment(existingGym.name).default,
     };
   }
   if (!target) return { ok: false, status: 404, code: "NOT_FOUND", message: "Exercise not found" };
@@ -99,9 +115,10 @@ export async function saveGymEntry(
   };
   let entry: GymEntryItem;
   if ("sets" in data) {
-    const totals = gymTotals(data.sets);
+    const classified = data.sets.map((s) => classify(s, target));
+    const totals = gymTotals(classified);
     // Feature 023: the server stamps when each set was first ticked ("training now"); edits keep the first time.
-    const sets = stampDoneAt(existingGym?.sets ?? [], data.sets, nowIso);
+    const sets = stampDoneAt(existingGym?.sets ?? [], classified, nowIso);
     entry = { ...common, sets, volumeKg: totals.volumeKg, minutes: totals.minutes, calories: totals.calories };
   } else {
     // Treadmill with incline and speed: the ACSM equation at the member's body weight; otherwise minutes × rate.
@@ -125,4 +142,14 @@ export async function saveGymEntry(
   // Feature 010: streaks, PRs and feed follow every gym save, from the app or the AI agent alike.
   const { raidKg, league, program } = await safeRefresh(userId, deps);
   return { ok: true, entry, raidKg, league, program };
+}
+
+/**
+ * Feature 029: omitted equipment = the exercise default (and its arm setting); null = an old set re-saved, left
+ * unclassified. One-arm only ever sticks to dumbbell and cable.
+ */
+function classify({ equipment, oneArm, ...set }: GymSetDto, target: Target) {
+  const used = equipment === null ? undefined : (equipment ?? target.equipment);
+  const one = equipment === undefined ? (oneArm ?? target.oneArm) : oneArm;
+  return { ...set, ...(used ? { equipment: used } : {}), ...(one && supportsOneArm(used) ? { oneArm: true } : {}) };
 }

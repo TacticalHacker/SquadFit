@@ -13,6 +13,7 @@
  *   pnpm admin squad migrate-sessions [--stage dev|prod]           (feature 026: PR cards fold into session cards, safe to re-run)
  *   pnpm admin squad league-backfill [--stage dev|prod]            (feature 026: this week's league points for every member)
  *   pnpm admin gym merge <gx-id> <gc-id>... [--dry-run] [--stage dev|prod]  (members' own exercises → a library exercise, history kept)
+ *   pnpm admin gym equipment-migrate [--apply] [--stage dev|prod]  (feature 029: merge duplicates, assign obvious equipment; preview without --apply)
  *   pnpm admin gym volume-backfill [--stage dev|prod]              (features 023/025: stored volume, minutes and calories from ticked sets only, safe to re-run)
  *   pnpm admin admins add|remove <username> [--stage dev|prod]     (feature 015: the Cognito group "admin" manages the exercise library)
  *   pnpm admin admins list [--stage dev|prod]
@@ -48,7 +49,7 @@ import { DynamoWaitlistRepo } from "../../services/api/src/lib/waitlist-repo";
 import { DynamoWorkoutRepo } from "../../services/api/src/lib/workout-repo";
 import { AWS_REGION } from "../lib/config";
 import { formatSnippets, parseAiKeySubcommand } from "./ai-key";
-import { mergeOwnExercises } from "./gym-merge";
+import { equipmentMigrate, mergeOwnExercises } from "./gym-merge";
 import { backfillGymVolume } from "./gym-volume";
 import { generateTempPassword } from "./temp-password";
 
@@ -65,6 +66,7 @@ const USAGE = `Usage:
   pnpm admin squad migrate-sessions [--stage dev|prod]
   pnpm admin squad league-backfill [--stage dev|prod]
   pnpm admin gym merge <gx-id> <gc-id>... [--dry-run] [--stage dev|prod]
+  pnpm admin gym equipment-migrate [--apply] [--stage dev|prod]
   pnpm admin gym volume-backfill [--stage dev|prod]
   pnpm admin admins add|remove <username> [--stage dev|prod]
   pnpm admin admins list [--stage dev|prod]`;
@@ -199,6 +201,19 @@ async function main() {
       const r = await backfillGymVolume(ddb, await stackOutput("Data", "TableName", stage, region));
       // Counts only (constitution VI).
       return void console.log(`members: ${r.members}, gym entries checked: ${r.checked}, volumes fixed: ${r.updated}`);
+    }
+    if (username === "equipment-migrate") {
+      const apply = [third, ...rest].includes("--apply");
+      const r = await equipmentMigrate(ddb, await stackOutput("Data", "TableName", stage, region), apply);
+      // Exercise names and counts only: never members, sets or weights (constitution VI).
+      console.log(`${apply ? "" : "[preview, nothing written] "}members: ${r.members}`);
+      console.log(`merges (days moved):${Object.keys(r.merges).length ? "" : " none"}`);
+      for (const [line, days] of Object.entries(r.merges).sort()) console.log(`  ${line}: ${days}`);
+      console.log(`own exercises kept as they are: ${r.kept.join(", ") || "none"}`);
+      console.log(`admin exercises retired: ${r.catalogRetired.join(", ") || "none"}`);
+      console.log(`days given equipment: ${r.daysClassified}, days left for the member's question: ${r.daysToAsk}`);
+      console.log(`days not combined (over the set limit): ${r.tooLong}, changed while running: ${r.conflicts}`);
+      return;
     }
     if (username !== "merge" || !third) fail(USAGE);
     const dryRun = rest.includes("--dry-run");

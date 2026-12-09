@@ -26,6 +26,7 @@ import {
   type ParseResult,
 } from "./gym";
 import { DEFAULT_BODY_WEIGHT_KG } from "./profile";
+import { supportsOneArm, type Equipment, type Preset, type SetEquipment } from "./equipment";
 
 /**
  * Pure state machine behind the gym drawer (research R7). Shared so the steppers are unit-tested
@@ -43,6 +44,9 @@ export interface DrawerRow {
    * Rows from a saved entry, rows the member added and rows in drafts saved before this flag existed are the member's own.
    */
   touched?: boolean;
+  /** Feature 029. null = an old set nobody has classified (kept that way until ticked or the chip changes). */
+  equipment?: SetEquipment | null;
+  oneArm?: boolean;
 }
 
 export interface DrawerState {
@@ -53,6 +57,9 @@ export interface DrawerState {
   /** Treadmill details; null = not logged. Optional so drafts saved before them still load. */
   inclinePct?: number | null;
   speedKmh?: number | null;
+  /** Feature 029: the selected chip and arm setting (strength). Applies to sets not yet ticked. */
+  equipment?: Equipment;
+  oneArm?: boolean;
   /** True once anything changed since the drawer opened. */
   dirty: boolean;
 }
@@ -72,7 +79,9 @@ export type DrawerAction =
   | { type: "incline"; delta: number }
   | { type: "setIncline"; value: number | null }
   | { type: "speed"; delta: number }
-  | { type: "setSpeed"; value: number | null };
+  | { type: "setSpeed"; value: number | null }
+  | { type: "equipment"; value: Equipment }
+  | { type: "oneArm"; value: boolean };
 
 export interface DrawerExercise {
   kind: ExerciseKind;
@@ -81,6 +90,37 @@ export interface DrawerExercise {
   /** Incline Treadmill Walk: calories follow incline, speed and the member's body weight once both are set. */
   treadmill?: boolean;
   bodyWeightKg?: number;
+  equipmentOptions?: readonly Equipment[];
+  defaultEquipment?: Equipment | null;
+  defaultOneArm?: boolean;
+}
+
+type Chip = { equipment?: Equipment | undefined; oneArm?: boolean | undefined };
+
+/** FR-002: the search's preset, else the member's latest classified set of this exercise, else the default. */
+function chipFor(exercise: DrawerExercise, sources: readonly (Source | null | undefined)[], preset?: Preset | null): Chip {
+  const options = exercise.equipmentOptions ?? [];
+  const offered = (e: unknown): e is Equipment => options.includes(e as Equipment);
+  const fallback = exercise.defaultEquipment ?? options[0];
+  if (!fallback) return {};
+  const used = sources.map((s) => [...(s?.sets ?? [])].reverse().find((r) => offered(r.equipment))).find(Boolean);
+  const from = used ? { equipment: used.equipment as Equipment, oneArm: used.oneArm === true } : { equipment: fallback, oneArm: exercise.defaultOneArm === true };
+  const equipment = offered(preset?.equipment) ? preset.equipment : from.equipment;
+  const oneArm = preset ? preset.oneArm === true : from.oneArm;
+  return { equipment, oneArm: oneArm && supportsOneArm(equipment) };
+}
+
+const stamp = (chip: Chip): Pick<DrawerRow, "equipment" | "oneArm"> =>
+  chip.equipment ? { equipment: chip.equipment, ...(chip.oneArm ? { oneArm: true } : {}) } : {};
+
+/** The chip as drawer state, without undefined fields. */
+const chipState = (chip: Chip): { equipment?: Equipment; oneArm?: boolean } =>
+  chip.equipment ? { equipment: chip.equipment, oneArm: chip.oneArm === true } : {};
+
+/** Gives a row the selected chip, replacing whatever it had. */
+function withChip(row: DrawerRow, chip: Chip): DrawerRow {
+  const { equipment: _e, oneArm: _o, ...rest } = row;
+  return { ...rest, ...stamp(chip) };
 }
 
 type Source = { sets?: readonly GymSet[] | null; minutes?: number; inclinePct?: number | null; speedKmh?: number | null };
@@ -93,8 +133,15 @@ const clampIncline = (n: number) => clamp(Math.round(n * 2) / 2, 0, GYM_MAX_INCL
 const clampSpeed = (n: number) => clamp(Math.round(n * 10) / 10, GYM_MIN_SPEED, GYM_MAX_SPEED);
 
 /** Starting state: draft → saved entry → last earlier entry → defaults (data-model "Drawer state"). */
-export function initDrawer(input: { exercise: DrawerExercise; draft?: DrawerState | null; entry?: Source | null; last?: Source | null }): DrawerState {
-  if (input.draft) return input.draft;
+export function initDrawer(input: { exercise: DrawerExercise; draft?: DrawerState | null; entry?: Source | null; last?: Source | null; preset?: Preset | null }): DrawerState {
+  const chip = input.exercise.kind === "strength" ? chipFor(input.exercise, [input.draft && { sets: input.draft.rows as unknown as GymSet[] }, input.entry, input.last], input.preset) : {};
+  if (input.draft) {
+    if (input.draft.mode !== "strength" || !chip.equipment) return input.draft;
+    // Drafts saved before 029 have no chip; a search preset re-aims the sets not yet ticked.
+    const current = input.draft.equipment && !input.preset ? chipState({ equipment: input.draft.equipment, oneArm: input.draft.oneArm }) : chip;
+    const rows = input.draft.rows.map((r) => (!r.completed && (input.preset || r.equipment === undefined) ? withChip(r, current) : r));
+    return { ...input.draft, ...chipState(current), rows };
+  }
   const from = input.entry ?? input.last ?? null;
   if (input.exercise.kind === "cardio") {
     return {
@@ -111,11 +158,16 @@ export function initDrawer(input: { exercise: DrawerExercise; draft?: DrawerStat
   const keepTicks = Boolean(input.entry);
   const sets = from?.sets ?? [];
   if (sets.length === 0) {
-    const rows = Array.from({ length: GYM_DEFAULT_SETS }, () => ({ weightKg: 0, reps: GYM_DEFAULT_REPS, completed: false, repsEdited: false, touched: false }));
-    return { mode: "strength", defaultReps: GYM_DEFAULT_REPS, rows, minutes: 0, dirty: false };
+    const rows = Array.from({ length: GYM_DEFAULT_SETS }, () => ({ weightKg: 0, reps: GYM_DEFAULT_REPS, completed: false, repsEdited: false, touched: false, ...stamp(chip) }));
+    return { mode: "strength", defaultReps: GYM_DEFAULT_REPS, rows, minutes: 0, dirty: false, ...chipState(chip) };
   }
-  const rows = sets.map((s) => ({ weightKg: s.weightKg, reps: s.reps, completed: keepTicks && s.completed, repsEdited: false, touched: keepTicks }));
-  return { mode: "strength", defaultReps: rows[rows.length - 1]!.reps, rows, minutes: 0, dirty: false };
+  const rows = sets.map((s) => {
+    const row: DrawerRow = { weightKg: s.weightKg, reps: s.reps, completed: keepTicks && s.completed, repsEdited: false, touched: keepTicks };
+    // A saved set keeps what it was; a prefill from last time takes the selected chip.
+    if (keepTicks && !(input.preset && !row.completed)) return chip.equipment ? { ...row, equipment: s.equipment ?? null, ...(s.oneArm ? { oneArm: true } : {}) } : row;
+    return withChip(row, chip);
+  });
+  return { mode: "strength", defaultReps: rows[rows.length - 1]!.reps, rows, minutes: 0, dirty: false, ...chipState(chip) };
 }
 
 function updateRow(state: DrawerState, index: number, fn: (r: DrawerRow) => DrawerRow): DrawerRow[] {
@@ -132,9 +184,10 @@ function reduce(state: DrawerState, action: DrawerAction): DrawerState {
     case "addSet": {
       if (state.rows.length >= GYM_MAX_SETS) return state;
       const last = state.rows[state.rows.length - 1];
+      const chip = { equipment: state.equipment, oneArm: state.oneArm };
       const row = last
-        ? { ...last, completed: false, touched: true }
-        : { weightKg: 0, reps: state.defaultReps, completed: false, repsEdited: false, touched: true };
+        ? withChip({ ...last, completed: false, touched: true }, chip)
+        : { weightKg: 0, reps: state.defaultReps, completed: false, repsEdited: false, touched: true, ...stamp(chip) };
       return { ...state, rows: [...state.rows, row] };
     }
     case "removeSet":
@@ -144,7 +197,7 @@ function reduce(state: DrawerState, action: DrawerAction): DrawerState {
     case "setDefaultReps":
       return withDefaultReps(state, action.value);
     case "weight":
-      return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, weightKg: clampWeight(stepWeight(r.weightKg, action.delta < 0 ? -1 : 1)), touched: true })) };
+      return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, weightKg: clampWeight(stepWeight(r.weightKg, action.delta < 0 ? -1 : 1, r.equipment)), touched: true })) };
     case "setWeight":
       return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, weightKg: clampWeight(action.value), touched: true })) };
     case "reps":
@@ -152,7 +205,22 @@ function reduce(state: DrawerState, action: DrawerAction): DrawerState {
     case "setReps":
       return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, reps: clampReps(action.value), repsEdited: true, touched: true })) };
     case "toggleDone":
-      return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, completed: !r.completed, touched: true })) };
+      return {
+        ...state,
+        rows: updateRow(state, action.index, (r) => {
+          const next = { ...r, completed: !r.completed, touched: true };
+          // Ticking an unclassified set records the selected chip.
+          return next.completed && next.equipment === null ? withChip(next, { equipment: state.equipment, oneArm: state.oneArm }) : next;
+        }),
+      };
+    case "equipment":
+    case "oneArm": {
+      const equipment = action.type === "equipment" ? action.value : state.equipment;
+      if (!equipment) return state;
+      const oneArm = (action.type === "oneArm" ? action.value : state.oneArm === true) && supportsOneArm(equipment);
+      if (equipment === state.equipment && oneArm === (state.oneArm === true)) return state;
+      return { ...state, equipment, oneArm, rows: state.rows.map((r) => (r.completed ? r : withChip(r, { equipment, oneArm }))) };
+    }
     case "minutes":
       return { ...state, minutes: clampMinutes(state.minutes + action.delta * GYM_CARDIO_STEP) };
     case "setMinutes":
@@ -219,7 +287,16 @@ export function drawerToBody(state: DrawerState): { sets: GymSet[] } | { minutes
       ...(state.speedKmh != null ? { speedKmh: state.speedKmh } : {}),
     };
   }
-  return { sets: state.rows.map((r, i) => ({ setNumber: i + 1, reps: r.reps, weightKg: r.weightKg, completed: r.completed })) };
+  return {
+    sets: state.rows.map((r, i) => ({
+      setNumber: i + 1,
+      reps: r.reps,
+      weightKg: r.weightKg,
+      completed: r.completed,
+      ...(r.equipment !== undefined ? { equipment: r.equipment } : {}),
+      ...(r.oneArm ? { oneArm: true } : {}),
+    })),
+  };
 }
 
 /** Footer preview. Same functions the server uses. */

@@ -14,7 +14,7 @@ import { sharePhotoKey, type SharePhotoStore } from "../src/lib/share-photo-stor
 import type { Deps } from "../src/lib/deps";
 import type { FoodEntryItem, FoodRepo, OwnFoodItem, EntryUpdate } from "../src/lib/food-repo";
 import type { CustomWorkoutItem, EntryItem, WorkoutRepo } from "../src/lib/workout-repo";
-import type { GymEntryItem, GymRepo, MergeTarget, OwnExerciseItem } from "../src/lib/gym-repo";
+import type { GymEntryItem, GymRepo, MergeTarget, OwnExerciseItem, OwnExerciseFields } from "../src/lib/gym-repo";
 import { ProfileMissingError, type ProfileItem, type ProfileRepo } from "../src/lib/profile-repo";
 import type { WaitlistEntry, WaitlistRepo } from "../src/lib/waitlist-repo";
 import { feedId, reactionKey, type FeedItem, type FeedKey, type ReactionCounts, type SquadRepo } from "../src/lib/squad-repo";
@@ -262,10 +262,17 @@ export class InMemoryGymRepo implements GymRepo {
   async putOwnExercise(userId: string, item: OwnExerciseItem) {
     this.exercises.set(`${userId}|${item.exerciseId}`, item);
   }
-  async updateOwnExercise(userId: string, exerciseId: string, fields: { name: string; group: OwnExerciseItem["group"] }, nowIso: string) {
+  async rewriteEntries(userId: string, entry: GymEntryItem, replaces: readonly { workoutId: string; updatedAt: string }[]) {
+    for (const r of replaces) if ((await this.workouts.getEntry(userId, entry.date, r.workoutId))?.updatedAt !== r.updatedAt) return "conflict" as const;
+    if (!replaces.some((r) => r.workoutId === entry.workoutId) && (await this.workouts.getEntry(userId, entry.date, entry.workoutId))) return "conflict" as const;
+    for (const r of replaces) await this.workouts.deleteEntry(userId, entry.date, r.workoutId);
+    await this.putGymEntry(userId, entry);
+    return "ok" as const;
+  }
+  async updateOwnExercise(userId: string, exerciseId: string, fields: OwnExerciseFields, nowIso: string) {
     const e = this.exercises.get(`${userId}|${exerciseId}`);
     if (!e || e.removedAt) return false;
-    this.exercises.set(`${userId}|${exerciseId}`, { ...e, ...fields, updatedAt: nowIso });
+    this.exercises.set(`${userId}|${exerciseId}`, { ...e, ...(fields as Partial<OwnExerciseItem>), updatedAt: nowIso });
     return true;
   }
   async markOwnRemoved(userId: string, exerciseId: string, nowIso: string) {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DateSchema } from "../domain/day";
+import { SetEquipmentSchema } from "../domain/equipment";
 import { MAX_PHOTO_BYTES } from "../domain/photo-entry";
 
 /** Feature 016 API shapes. See specs/016-share-workout-story/contracts/api.md. All strict: no calories, body weight or targets. */
@@ -9,7 +10,7 @@ export const ShareRowSchema = z.discriminatedUnion("kind", [
     kind: z.literal("strength"),
     exerciseId: z.string(),
     name: z.string(),
-    top: z.strictObject({ weightKg: z.number(), reps: z.number().int() }),
+    top: z.strictObject({ weightKg: z.number(), reps: z.number().int(), equipment: SetEquipmentSchema.optional(), oneArm: z.boolean().optional() }),
     volumeKg: z.number(),
   }),
   z.strictObject({ kind: z.literal("minutes"), name: z.string(), minutes: z.number() }),
@@ -23,6 +24,8 @@ export const SharePrSchema = z.strictObject({
   reps: z.number().int(),
   e1rm: z.number().nullable(),
   gainKg: z.number().nullable(),
+  equipment: SetEquipmentSchema.optional(),
+  oneArm: z.boolean().optional(),
 });
 
 export const SharePostStateSchema = z.strictObject({ posted: z.boolean(), hasPhoto: z.boolean(), canPost: z.boolean() });

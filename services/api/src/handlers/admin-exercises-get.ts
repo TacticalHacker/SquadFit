@@ -1,5 +1,5 @@
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyHandlerV2WithJWTAuthorizer } from "aws-lambda";
-import { CATALOG_LIMIT, GYM_EXERCISES, buildLibrary, suggestLibraryMatch, type AdminExercisesResponse, type CatalogGroup } from "@calci/shared";
+import { CATALOG_LIMIT, GYM_EXERCISES, buildLibrary, isShadowed, suggestLibraryMatch, type AdminExercisesResponse, type CatalogGroup } from "@calci/shared";
 import { getCaller, requireAdmin } from "../lib/auth";
 import { getDeps, type Deps } from "../lib/deps";
 import { memberExercises } from "../lib/gym-merge";
@@ -14,7 +14,8 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
   const { matches, memberExercises: fromMembers } = await memberExercises(library, catalog.map((c) => c.name), deps);
   const body: AdminExercisesResponse = {
     builtIn: GYM_EXERCISES.map((e) => ({ exerciseId: e.id, name: e.name, group: e.group, kind: e.kind })),
-    catalog: [...catalog].sort((a, b) => a.name.localeCompare(b.name, "en")),
+    // Feature 029: rows a built-in now covers are not shown.
+    catalog: catalog.filter((c) => !isShadowed(c)).sort((a, b) => a.name.localeCompare(b.name, "en")),
     // Counts of members only, never who (FR-017).
     ownMatches: Object.fromEntries([...matches].map(([id, owners]) => [id, new Set(owners.map((o) => o.userId)).size])),
     // Story 6: own exercises not in the library yet, grouped by name; counts only (FR-024).

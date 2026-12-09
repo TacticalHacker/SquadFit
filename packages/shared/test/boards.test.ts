@@ -10,7 +10,7 @@ const lift = (date: string, weightKg: number, id = "gx-bench-press"): SquadEntry
   name: id,
   kind: "gym",
   exerciseKind: "strength",
-  sets: [{ weightKg, reps: 1, completed: true }],
+  sets: [{ weightKg, reps: 1, completed: true, equipment: id === "gx-pull-ups" ? "bodyweight" : "barbell" }],
 });
 const activity = (date: string): SquadEntry => ({ date, workoutId: "c-walk", name: "Walk" });
 

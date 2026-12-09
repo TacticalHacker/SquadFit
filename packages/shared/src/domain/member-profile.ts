@@ -1,4 +1,5 @@
 import { addDays } from "./day";
+import { setVolumeTenths, variantFields, type SetEquipment } from "./equipment";
 import type { GymSet } from "./gym";
 import type { StoredEntry } from "./day-view";
 import { isWorkingSet, isWorkoutEntry, type PrDay } from "./squad";
@@ -14,6 +15,8 @@ export interface SetRow {
   weightKg: number;
   reps: number;
   completed: boolean;
+  equipment?: SetEquipment;
+  oneArm?: boolean;
 }
 export interface ExerciseSummary {
   exerciseId: string;
@@ -21,7 +24,7 @@ export interface ExerciseSummary {
   kind: "strength" | "cardio";
   minutes: number;
   volumeKg: number;
-  topSet: { weightKg: number; reps: number } | null;
+  topSet: { weightKg: number; reps: number; equipment?: SetEquipment; oneArm?: boolean } | null;
   /** Most reps of a ticked 0 kg set, only when there is no `topSet` (bodyweight moves). */
   bestReps?: number;
   sets?: SetRow[];
@@ -35,13 +38,15 @@ export interface PrBadge {
   weightKg: number;
   reps: number;
   e1rm: number | null;
+  equipment?: SetEquipment;
+  oneArm?: boolean;
 }
 export interface DayCardData {
   date: string;
   sessions: Session[];
   volumeKg: number;
   durationMin: number;
-  topSet: { exerciseName: string; weightKg: number; reps: number } | null;
+  topSet: { exerciseName: string; weightKg: number; reps: number; equipment?: SetEquipment; oneArm?: boolean } | null;
   prBadges: PrBadge[];
   /** Latest `updatedAt` of the day's entries; orders "Today's workouts". Not sent to clients. */
   updatedAt: string;
@@ -63,10 +68,10 @@ function summarize(e: ProfileEntry, withSets: boolean): ExerciseSummary {
     exerciseName: e.name,
     kind,
     minutes: e.minutes,
-    volumeKg: working.reduce((t, s) => t + s.reps * tenths(s.weightKg), 0) / 10,
-    topSet: top ? { weightKg: top.weightKg, reps: top.reps } : null,
+    volumeKg: working.reduce((t, s) => t + setVolumeTenths(s), 0) / 10,
+    topSet: top ? { weightKg: top.weightKg, reps: top.reps, ...variantFields(top) } : null,
     ...(bodyweightReps > 0 ? { bestReps: bodyweightReps } : {}),
-    ...(withSets && kind === "strength" ? { sets: setsOf(e).map((s) => ({ weightKg: s.weightKg, reps: s.reps, completed: s.completed })) } : {}),
+    ...(withSets && kind === "strength" ? { sets: setsOf(e).map((s) => ({ weightKg: s.weightKg, reps: s.reps, completed: s.completed, ...variantFields(s) })) } : {}),
   };
 }
 
@@ -105,7 +110,7 @@ export function buildDayCard(
     }
   }
   const prBadges: PrBadge[] = [];
-  for (const g of gym) for (const pr of prs[g.exerciseId] ?? []) if (pr.date === date) prBadges.push({ exerciseName: g.exerciseName, weightKg: pr.weightKg, reps: pr.reps, e1rm: pr.e1rm });
+  for (const g of gym) for (const pr of prs[g.exerciseId] ?? []) if (pr.date === date) prBadges.push({ exerciseName: g.exerciseName, weightKg: pr.weightKg, reps: pr.reps, e1rm: pr.e1rm, ...variantFields(pr) });
 
   return {
     date,

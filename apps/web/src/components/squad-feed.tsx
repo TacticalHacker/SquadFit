@@ -1,3 +1,4 @@
+import { withVariant } from "@calci/shared";
 import Link from "next/link";
 import { ChevronDown, Trophy } from "lucide-react";
 import type { FeedWorkout, SquadFeedItem } from "@calci/shared";
@@ -38,7 +39,7 @@ function WorkoutPost({ w }: { w: FeedWorkout }) {
                 <li key={p.exerciseId} className="flex items-center gap-1.5 text-accent">
                   <Trophy aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
                   <span className="min-w-0 truncate">
-                    {NEW_PB} · {p.name} {sharePrValue(p)}
+                    {NEW_PB} · {withVariant(p.name, p)} {sharePrValue(p)}
                   </span>
                 </li>
               ))}

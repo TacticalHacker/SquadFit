@@ -1,3 +1,5 @@
+import { MERGED_EXERCISES } from "./gym";
+import { setVolumeTenths, type SetEquipment } from "./equipment";
 import { daysBetween, localDate } from "./day";
 import type { MuscleGroup } from "./gym";
 
@@ -122,12 +124,13 @@ export interface RaidEntry {
   kind?: "gym";
   exerciseKind?: "strength" | "cardio";
   muscleGroup?: MuscleGroup;
-  sets?: readonly { reps: number; weightKg: number; completed: boolean }[];
+  sets?: readonly { reps: number; weightKg: number; completed: boolean; equipment?: SetEquipment | null; oneArm?: boolean }[];
 }
 
 export function inRaidFilter(filter: RaidFilter | null, e: Pick<RaidEntry, "workoutId" | "muscleGroup">): boolean {
   if (!filter) return true;
-  return filter.exerciseIds.includes(e.workoutId) || (e.muscleGroup !== undefined && (filter.groups as readonly MuscleGroup[]).includes(e.muscleGroup));
+  // Feature 029: a filter saved with a merged id keeps counting the exercise it was folded into.
+  return filter.exerciseIds.some((id) => id === e.workoutId || MERGED_EXERCISES[id]?.into === e.workoutId) || (e.muscleGroup !== undefined && (filter.groups as readonly MuscleGroup[]).includes(e.muscleGroup));
 }
 
 /** Key of `held` (sets waiting for "Looks right"): `<date>|<exerciseId>` → set indexes. */
@@ -153,7 +156,7 @@ export function raidContribution(
     const held = ctx.held[heldKey(e.date, e.workoutId)] ?? [];
     (e.sets ?? []).forEach((s, i) => {
       if (!s.completed || s.reps < 1 || held.includes(i)) return;
-      const t = s.reps * Math.round(s.weightKg * 10);
+      const t = setVolumeTenths(s);
       tenths += t;
       dayTenths[e.date] = (dayTenths[e.date] ?? 0) + t;
       setCount++;

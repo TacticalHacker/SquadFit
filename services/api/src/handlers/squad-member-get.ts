@@ -1,5 +1,5 @@
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyHandlerV2WithJWTAuthorizer } from "aws-lambda";
-import { DEFAULT_LIFT_IDS, clubsOf, weekVolumes, MemberProfileSchema, STEPS_CHART_DAYS, addDays, dateRange, heatmapCells, localDate, streakFigures, HEATMAP_WEEKS, weekStart } from "@calci/shared";
+import { DEFAULT_LIFT_IDS, liftList, variantFields, variantOf, clubsOf, weekVolumes, MemberProfileSchema, STEPS_CHART_DAYS, addDays, dateRange, heatmapCells, localDate, streakFigures, HEATMAP_WEEKS, weekStart } from "@calci/shared";
 import { getCaller } from "../lib/auth";
 import { getDeps, type Deps } from "../lib/deps";
 import { apiError, ok } from "../lib/http";
@@ -32,11 +32,12 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
     const i = (DEFAULT_LIFT_IDS as readonly string[]).indexOf(id);
     return i === -1 ? DEFAULT_LIFT_IDS.length : i;
   };
-  const prs = Object.entries(stats?.lifts ?? {})
-    .filter(([id, l]) => (id.startsWith("gx-") || order(id) < DEFAULT_LIFT_IDS.length) && (l.best || l.bestE1rm))
-    .sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b))
-    .map(([exerciseId, l]) => ({
-      exerciseId,
+  const prs = liftList(stats)
+    .filter((l) => (l.exerciseId.startsWith("gx-") || order(l.exerciseId) < DEFAULT_LIFT_IDS.length) && (l.best || l.bestE1rm))
+    .sort((a, b) => order(a.exerciseId) - order(b.exerciseId) || a.exerciseId.localeCompare(b.exerciseId) || (variantOf(a) ?? "").localeCompare(variantOf(b) ?? ""))
+    .map((l) => ({
+      exerciseId: l.exerciseId,
+      ...variantFields(l),
       exerciseName: l.name,
       best: l.best ? { weightKg: l.best.weightKg, reps: l.best.reps, e1rm: l.best.e1rm, date: l.best.date } : null,
       bestE1rm: l.bestE1rm ? { weightKg: l.bestE1rm.weightKg, reps: l.bestE1rm.reps, e1rm: l.bestE1rm.e1rm, date: l.bestE1rm.date } : null,

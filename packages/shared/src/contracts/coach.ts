@@ -12,6 +12,7 @@ import {
   NOTE_SUMMARY_MAX,
 } from "../domain/coach-note";
 import { DateSchema } from "../domain/day";
+import { EquipmentSchema } from "../domain/equipment";
 import { MinutesSchema } from "../domain/calories";
 import { FoodNameSchema } from "../domain/foods";
 import { GYM_MAX_SETS } from "../domain/gym";
@@ -137,6 +138,8 @@ const AiSetSchema = z.object({
   reps: GymSetSchema.shape.reps,
   weightKg: GymSetSchema.shape.weightKg,
   completed: z.boolean().optional().describe("Whether the set was done; default true"),
+  equipment: EquipmentSchema.optional().describe("What this set used, if it differs from the top-level equipment"),
+  oneArm: z.boolean().optional().describe("This set was done one arm at a time (dumbbell or cable)"),
 });
 export const UpsertWorkoutShape = {
   date: DateSchema.describe("Day of the workout, YYYY-MM-DD (today or the 2 previous days)"),
@@ -148,7 +151,11 @@ export const UpsertWorkoutShape = {
     .min(1, "Add at least one set")
     .max(GYM_MAX_SETS, `At most ${GYM_MAX_SETS} sets`)
     .optional()
-    .describe("Strength exercises: each set's reps and weightKg (0 = bodyweight, steps of 0.5)"),
+    .describe(
+      "Strength exercises: each set's reps and weightKg, the number written on the equipment (one dumbbell, bar plus plates, the stack pin, or added kg for bodyweight; 0 = none; steps of 0.5)",
+    ),
+  equipment: EquipmentSchema.optional().describe("Equipment for every set; omit for the exercise's default"),
+  oneArm: z.boolean().optional().describe("Every set was one arm at a time (dumbbell or cable only); reps are per arm. Default false"),
   minutes: MinutesSchema.optional().describe("Cardio exercises only: minutes (1-600)"),
   inclinePct: InclinePctSchema.optional().describe("Incline Treadmill Walk only: incline in % (0-15, steps of 0.5)"),
   speedKmh: SpeedKmhSchema.optional().describe("Incline Treadmill Walk only: speed in km/h (0.5-25, one decimal)"),

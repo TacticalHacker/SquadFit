@@ -4,7 +4,10 @@ import {
   bestsBefore,
   draftSetsByDay,
   buildGymView,
-  EMPTY_BESTS,
+  findGymExercise,
+  liftsOfExercise,
+  openEquipment,
+  variantOf,
   effectiveBodyWeight,
   isEditableDay,
   isGymEntry,
@@ -31,10 +34,10 @@ const flaggedOn = (stats: SquadStats | null, date: string): Set<string> =>
  * Feature 019: the member's bests before `date` for the drawer's live PR check. Unknown (null) for cardio and for
  * stats written before 019; an exercise the rebuilt stats don't list has never been logged (baseline).
  */
-function bestsFor(stats: SquadStats | null, exerciseId: string, date: string): PrBests | null {
-  if (!stats?.prRules) return null;
-  const lift = stats.lifts[exerciseId];
-  return lift ? bestsBefore(lift.prBase, date) : EMPTY_BESTS;
+function bestsFor(stats: SquadStats | null, exerciseId: string, date: string): Record<string, PrBests | null> | null {
+  // Feature 029: one set of bests per equipment/arm variant; a variant not listed has never been logged.
+  if (!stats?.liftRules) return null;
+  return Object.fromEntries(liftsOfExercise(stats, exerciseId).map((l) => [variantOf(l)!, bestsBefore(l.prBase, date)]));
 }
 
 /** GET /workouts/gym: the day's gym list plus, per exercise, the latest earlier entry (research R5, from the GYMLAST index). */
@@ -71,6 +74,11 @@ export async function loadGymView(userId: string, ctx: DayContext, date: string,
       entry: e.entry ? { ...e.entry, jumpFlag: flagged.has(e.exerciseId) } : null,
       last: last[e.exerciseId] ?? null,
       bests: e.kind === "strength" ? bestsFor(stats, e.exerciseId, date) : null,
+      // Feature 029: ask about old logs only where they are ambiguous.
+      pastQuestion:
+        e.kind === "strength" && (findGymExercise(e.exerciseId, library)?.equipment ?? openEquipment(e.name)).ask
+          ? (stats?.unclassified?.[e.exerciseId] ?? null)
+          : null,
     })),
   };
 }
@@ -84,14 +92,14 @@ export async function loadGymSaveResult(userId: string, ctx: DayContext, date: s
   ]);
   const flagged = flaggedOn(stats, date);
   const entry = entries.find((e) => isGymEntry(e) && e.workoutId === exerciseId);
-  const prDay = entry ? stats?.lifts[exerciseId]?.prDays.find((p) => p.date === date) : undefined;
+  const prDays = entry ? liftsOfExercise(stats, exerciseId).flatMap((l) => l.prDays.filter((p) => p.date === date)) : [];
   return {
     date,
     editable: isEditableDay(date, ctx.today),
     exerciseId,
     entry: entry ? { ...toGymEntryView(entry), jumpFlag: flagged.has(exerciseId) } : null,
     summary: summarize(entries),
-    prs: prDay ? (prDay.records?.length ?? 1) : 0,
+    prs: prDays.reduce((n, p) => n + (p.records?.length ?? 1), 0),
     streakDays: profile ? streakOf(profile, stats, ctx.today).currentDays : 0,
     raidKg: 0,
     league: null,

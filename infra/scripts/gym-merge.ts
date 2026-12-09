@@ -3,6 +3,7 @@ import { DynamoDBDocumentClient, ScanCommand } from "@aws-sdk/lib-dynamodb";
 import { buildLibrary, findGymExercise } from "@calci/shared";
 import { DynamoCatalogRepo } from "../../services/api/src/lib/catalog-repo";
 import { DynamoGymRepo } from "../../services/api/src/lib/gym-repo";
+import { migrateEquipment, type MigrateReport } from "../../services/api/src/lib/equipment-migrate";
 import { mergeInto, type MergeCounts } from "../../services/api/src/lib/gym-merge";
 import { DynamoProfileRepo } from "../../services/api/src/lib/profile-repo";
 import { DynamoSquadRepo } from "../../services/api/src/lib/squad-repo";
@@ -55,4 +56,20 @@ async function findOwners(doc: DynamoDBDocumentClient, table: string, ids: strin
     startKey = res.LastEvaluatedKey;
   } while (startKey);
   return owners;
+}
+
+/** `pnpm admin gym equipment-migrate [--apply]` (feature 029): see services/api/src/lib/equipment-migrate.ts. */
+export function equipmentMigrate(client: DynamoDBClient, table: string, apply: boolean): Promise<MigrateReport> {
+  return migrateEquipment(
+    {
+      profiles: new DynamoProfileRepo(table, client),
+      workouts: new DynamoWorkoutRepo(table, client),
+      squad: new DynamoSquadRepo(table, client),
+      raids: new DynamoRaidRepo(table, client),
+      gym: new DynamoGymRepo(table, client),
+      catalog: new DynamoCatalogRepo(table, client),
+      now: () => new Date(),
+    },
+    { apply },
+  );
 }

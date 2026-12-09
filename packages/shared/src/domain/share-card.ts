@@ -1,6 +1,7 @@
+import { setVolumeTenths, variantFields, type SetEquipment } from "./equipment";
 import type { StoredEntry } from "./day-view";
 import { MUSCLE_GROUP_LABELS, type MuscleGroup } from "./gym";
-import { isWorkingSet, isWorkoutEntry, streakFigures, type SquadStats } from "./squad";
+import { isWorkingSet, isWorkoutEntry, streakFigures, type SquadStats, liftsOfExercise } from "./squad";
 
 /**
  * Feature 016: the figures on a member's share card (and a posted feed card) for one of their own days.
@@ -16,7 +17,7 @@ export type ShareEntry = Pick<StoredEntry, "workoutId" | "name" | "minutes" | "k
 };
 
 export type ShareRow =
-  | { kind: "strength"; exerciseId: string; name: string; top: { weightKg: number; reps: number }; volumeKg: number }
+  | { kind: "strength"; exerciseId: string; name: string; top: { weightKg: number; reps: number; equipment?: SetEquipment; oneArm?: boolean }; volumeKg: number }
   | { kind: "minutes"; name: string; minutes: number };
 
 export interface SharePr {
@@ -25,6 +26,8 @@ export interface SharePr {
   weightKg: number;
   reps: number;
   e1rm: number | null;
+  equipment?: SetEquipment;
+  oneArm?: boolean;
   gainKg: number | null;
 }
 
@@ -49,7 +52,7 @@ function topSet(e: ShareEntry) {
   const done = (e.sets ?? []).filter((s) => s.completed && s.reps >= 1);
   if (done.length === 0) return null;
   const top = done.reduce((a, b) => (b.weightKg > a.weightKg || (b.weightKg === a.weightKg && b.reps > a.reps) ? b : a));
-  return { weightKg: top.weightKg, reps: top.reps };
+  return { weightKg: top.weightKg, reps: top.reps, ...variantFields(top) };
 }
 
 /** The day's two biggest muscle groups by completed strength sets ("Chest · Shoulders"); null without strength work. */
@@ -83,16 +86,17 @@ export function buildShareSummary(args: {
   const rows: ShareRow[] = day.map((e) => {
     const top = isStrength(e) ? topSet(e) : null;
     if (!top) return { kind: "minutes", name: e.name, minutes: e.minutes };
-    const volumeKg = (e.sets ?? []).filter(isWorkingSet).reduce((t, s) => t + s.reps * tenths(s.weightKg), 0) / 10;
+    const volumeKg = (e.sets ?? []).filter(isWorkingSet).reduce((t, s) => t + setVolumeTenths(s), 0) / 10;
     return { kind: "strength", exerciseId: e.workoutId, name: e.name, top, volumeKg };
   });
 
   const strength = day.filter(isStrength);
-  const liftsImproved = strength.filter((e) => stats?.lifts[e.workoutId]?.improvedDays?.includes(date)).length;
+  const liftsImproved = strength.filter((e) => liftsOfExercise(stats, e.workoutId).some((l) => l.improvedDays?.includes(date))).length;
   const prs: SharePr[] = strength.flatMap((e) =>
-    (stats?.lifts[e.workoutId]?.prDays ?? [])
+    liftsOfExercise(stats, e.workoutId)
+      .flatMap((l) => l.prDays)
       .filter((p) => p.date === date)
-      .map((p) => ({ exerciseId: e.workoutId, name: e.name, weightKg: p.weightKg, reps: p.reps, e1rm: p.e1rm, gainKg: p.gainKg ?? null })),
+      .map((p) => ({ exerciseId: e.workoutId, name: e.name, weightKg: p.weightKg, reps: p.reps, e1rm: p.e1rm, gainKg: p.gainKg ?? null, ...variantFields(p) })),
   );
   const streak = streakFigures(stats?.weeks ?? {}, date, args.weeklyTarget);
 

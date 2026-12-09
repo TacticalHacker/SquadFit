@@ -2,6 +2,7 @@ import { z } from "zod";
 import { LeagueSaveSchema } from "./league";
 import { ProgramSaveSchema } from "./program";
 import { DateSchema } from "../domain/day";
+import { EquipmentSchema, PastAnswerSchema, SetEquipmentSchema } from "../domain/equipment";
 import {
   ExerciseNameSchema,
   GYM_MAX_REPS,
@@ -32,6 +33,9 @@ export const GymSetSchema = z.object({
     .max(GYM_MAX_WEIGHT, WEIGHT_MESSAGE)
     .refine((n) => Number.isInteger(n * 2), WEIGHT_MESSAGE),
   completed: z.boolean(),
+  /** Feature 029. In a save: omitted = the exercise default; null = leave an old set unclassified. */
+  equipment: SetEquipmentSchema.nullable().optional(),
+  oneArm: z.boolean().optional(),
 });
 export type GymSetDto = z.infer<typeof GymSetSchema>;
 
@@ -87,7 +91,7 @@ export const GymLastSchema = z.object({
   minutes: z.number(),
   inclinePct: z.number().nullable().default(null),
   speedKmh: z.number().nullable().default(null),
-  top: z.object({ weightKg: z.number(), reps: z.number() }).nullable(),
+  top: z.object({ weightKg: z.number(), reps: z.number(), equipment: SetEquipmentSchema.optional(), oneArm: z.boolean().optional() }).nullable(),
 });
 
 /** Feature 019: the member's own bests before the viewed day (the drawer's live PR check). Owner-only. */
@@ -109,8 +113,18 @@ export const GymExerciseSchema = z.object({
   rateCalories: z.number().nullable(),
   entry: GymEntryViewSchema.nullable(),
   last: GymLastSchema.nullable(),
-  /** null = unknown (no badge); cardio is always null. */
-  bests: PrBestsSchema.nullable().default(null),
+  /**
+   * Per equipment/arm variant (feature 029); null = unknown (no badge), cardio is always null. An API from before 029
+   * sends one flat object, which reads as unknown.
+   */
+  bests: z
+    .preprocess((v) => (v && typeof v === "object" && "sessions" in v ? null : v), z.record(z.string(), PrBestsSchema.nullable()).nullable())
+    .default(null),
+  equipmentOptions: z.array(EquipmentSchema).default([]),
+  defaultEquipment: EquipmentSchema.nullable().default(null),
+  defaultOneArm: z.boolean().default(false),
+  aliases: z.array(z.object({ name: z.string(), equipment: EquipmentSchema.optional(), oneArm: z.boolean().optional() })).default([]),
+  pastQuestion: z.object({ date: DateSchema, weightKg: z.number(), reps: z.number() }).nullable().default(null),
 });
 
 export const GymViewSchema = z.object({
@@ -150,6 +164,9 @@ export type GymSaveResult = z.infer<typeof GymSaveResultSchema>;
 export const GymExerciseInputSchema = z.object({
   name: ExerciseNameSchema,
   group: MuscleGroupSchema.exclude(["cardio"], { error: "Choose a muscle group other than Cardio" }),
+  /** Feature 029: the member's default chip and arm setting. */
+  equipment: EquipmentSchema.optional(),
+  oneArm: z.boolean().optional(),
 });
 export type GymExerciseInput = z.infer<typeof GymExerciseInputSchema>;
 
@@ -171,11 +188,19 @@ export const GymDraftSchema = z.object({
           reps: z.number().int().min(1).max(GYM_MAX_REPS),
           completed: z.boolean(),
           repsEdited: z.boolean(),
+          touched: z.boolean().optional(),
+          equipment: SetEquipmentSchema.nullable().optional(),
+          oneArm: z.boolean().optional(),
         }),
       )
       .max(GYM_MAX_SETS),
     minutes: z.number().int().min(0).max(600),
     dirty: z.boolean(),
+    equipment: EquipmentSchema.optional(),
+    oneArm: z.boolean().optional(),
   }),
 });
 export type GymDraft = z.infer<typeof GymDraftSchema>;
+
+/** Feature 029: the one-time answer about old logs, sent to the existing `…/{exerciseId}/confirm` route. */
+export const PastLogsSchema = z.strictObject({ pastLogs: PastAnswerSchema });

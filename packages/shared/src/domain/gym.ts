@@ -2,6 +2,7 @@ import { z } from "zod";
 import { caloriesFor, summarize, type Summary } from "./calories";
 import { isEditableDay } from "./day";
 import type { StoredEntry } from "./day-view";
+import { equipmentStep, formatSetShort, matchDuplicate, openEquipment, presetOf, setVolumeTenths, type Alias, type Equipment, type ExerciseEquipment, type Preset, type SetEquipment } from "./equipment";
 import type { PrBests } from "./pr";
 import { DEFAULT_BODY_WEIGHT_KG } from "./profile";
 
@@ -35,6 +36,10 @@ export interface GymExerciseDef {
   treadmill?: true;
   /** Feature 015: added by an admin at runtime (not in code). */
   source?: "catalog";
+  /** Feature 029: strength only. */
+  equipment?: ExerciseEquipment;
+  /** Feature 029: old names, for search and merging. */
+  aliases?: readonly Alias[];
 }
 
 /**
@@ -51,12 +56,11 @@ export const GYM_MAX_REPS = 100;
 export const GYM_WEIGHT_STEP = 2.5;
 
 /**
- * Weight stepper ladder: 2.5 kg steps up to 25 kg, then 5 kg steps. A typed value off the ladder
- * (e.g. 27.5) steps to the next ladder value in that direction.
+ * Weight stepper (feature 029): a fixed step per equipment. A typed value off the step (e.g. 27.5 on a 5 kg stack)
+ * steps to the next multiple in that direction.
  */
-export function stepWeight(current: number, direction: 1 | -1): number {
-  const step = (w: number) => (w < 25 || (direction < 0 && w <= 25) ? GYM_WEIGHT_STEP : 5);
-  const s = step(current);
+export function stepWeight(current: number, direction: 1 | -1, equipment?: SetEquipment | null): number {
+  const s = equipmentStep(equipment);
   const next = direction > 0 ? Math.floor(current / s + 1e-9) * s + s : Math.ceil(current / s - 1e-9) * s - s;
   return Math.min(GYM_MAX_WEIGHT, Math.max(0, next));
 }
@@ -70,65 +74,110 @@ export const KCAL_PER_SET = 15;
 /** Rate snapshot stored on strength entries so they keep the 002 entry shape (6 kcal/min). Never used for gym math. */
 export const STRENGTH_RATE = { rateMinutes: 5, rateCalories: 30 } as const;
 
-const strength = (slug: string, name: string, group: MuscleGroup): GymExerciseDef => ({ id: `gx-${slug}`, name, group, kind: "strength" });
+const strength = (slug: string, name: string, group: MuscleGroup, options: readonly Equipment[], extra: { ask?: true; aliases?: readonly Alias[] } = {}): GymExerciseDef => ({
+  id: `gx-${slug}`,
+  name,
+  group,
+  kind: "strength",
+  equipment: { options, default: options[0]!, ask: extra.ask === true },
+  ...(extra.aliases ? { aliases: extra.aliases } : {}),
+});
+const oneArm = (name: string, equipment: Equipment): Alias => ({ name, equipment, oneArm: true });
+const named = (name: string, equipment?: Equipment): Alias => ({ name, ...(equipment ? { equipment } : {}) });
 
-/** Built-in library (FR-001). Ids are never reused or renamed once shipped. */
+/**
+ * Built-in library (FR-001). Ids are never reused or renamed once shipped; merged ones live in MERGED_EXERCISES.
+ * Feature 029: the equipment offered (first = default), `ask` where old logs may be per dumbbell or something else,
+ * and old names.
+ */
 export const GYM_EXERCISES: readonly GymExerciseDef[] = [
-  strength("bench-press", "Bench Press", "chest"),
-  strength("incline-dumbbell-press", "Incline Dumbbell Press", "chest"),
-  strength("cable-flyes", "Cable Flyes", "chest"),
-  strength("chest-dips", "Chest Dips", "chest"),
-  strength("machine-chest-press", "Machine Chest Press", "chest"),
-  strength("machine-pec-fly", "Machine Pec Fly", "chest"),
-  strength("flat-dumbbell-press", "Flat Dumbbell Press", "chest"),
-  strength("dumbbell-fly", "Dumbbell Fly", "chest"),
-  strength("dumbbell-pullover", "Dumbbell Pullover", "chest"),
-  strength("deadlift", "Deadlift", "back"),
-  strength("lat-pulldown", "Lat Pulldown", "back"),
-  strength("barbell-row", "Barbell Row", "back"),
-  strength("seated-cable-row", "Seated Cable Row", "back"),
-  strength("pull-ups", "Pull-Ups", "back"),
-  strength("t-bar-row", "T-Bar Row", "back"),
-  strength("straight-arm-pulldown", "Straight Arm Pulldown", "back"),
-  strength("single-arm-dumbbell-row", "Single Arm Dumbbell Row", "back"),
-  strength("dumbbell-bent-over-row", "Dumbbell Bent-Over Row", "back"),
-  strength("back-extension", "Back Extension", "back"),
-  strength("barbell-squat", "Barbell Squat", "legs"),
-  strength("leg-press", "Leg Press", "legs"),
-  strength("romanian-deadlift", "Romanian Deadlift", "legs"),
-  strength("leg-extension", "Leg Extension", "legs"),
-  strength("hamstring-curl", "Hamstring Curl", "legs"),
-  strength("calf-raises", "Calf Raises", "legs"),
-  strength("overhead-press", "Overhead Press", "shoulders"),
-  strength("lateral-raises", "Lateral Raises", "shoulders"),
-  strength("face-pulls", "Face Pulls", "shoulders"),
-  strength("rear-delt-flyes", "Rear Delt Flyes", "shoulders"),
-  strength("front-raises", "Front Raises", "shoulders"),
-  strength("seated-dumbbell-shoulder-press", "Seated Dumbbell Shoulder Press", "shoulders"),
-  strength("arnold-press", "Arnold Press", "shoulders"),
-  strength("upright-rows", "Upright Rows", "shoulders"),
-  strength("barbell-curl", "Barbell Curl", "arms"),
-  strength("hammer-curl", "Hammer Curl", "arms"),
-  strength("tricep-pushdown", "Tricep Pushdown", "arms"),
-  strength("skullcrushers", "Skullcrushers", "arms"),
-  strength("ez-bar-curl", "EZ-Bar Curl", "arms"),
-  strength("wrist-curl", "Wrist Curl", "arms"),
-  strength("reverse-wrist-curl", "Reverse Wrist Curl", "arms"),
-  strength("incline-dumbbell-curl", "Incline Dumbbell Curl", "arms"),
-  strength("overhead-cable-extension", "Overhead Cable Extension", "arms"),
-  strength("single-arm-cable-pushdown", "Single-Arm Cable Pushdown", "arms"),
-  strength("hanging-leg-raises", "Hanging Leg Raises", "core"),
-  strength("cable-crunch", "Cable Crunch", "core"),
-  strength("sit-ups", "Sit-Ups", "core"),
-  strength("russian-twists", "Russian Twists", "core"),
-  strength("bicycle-crunches", "Bicycle Crunches", "core"),
-  strength("palloff-press", "Pallof Press", "core"), // id keeps the old spelling: ids never change
-  strength("bird-dog", "Bird Dog", "core"),
-  strength("dead-bug", "Dead Bug", "core"),
-  strength("v-up", "V-Up", "core"),
+  strength("bench-press", "Bench Press", "chest", ["barbell", "dumbbell", "machine"], {
+    aliases: [named("Flat Dumbbell Press", "dumbbell"), named("Dumbbell Bench Press", "dumbbell"), named("Barbell Bench Press", "barbell"), named("Flat Bench Press")],
+  }),
+  strength("incline-dumbbell-press", "Incline Dumbbell Press", "chest", ["dumbbell"]),
+  strength("cable-flyes", "Cable Flyes", "chest", ["cable"], { aliases: [oneArm("Single Arm Cable Fly", "cable")] }),
+  strength("chest-dips", "Chest Dips", "chest", ["bodyweight", "machine"]),
+  strength("machine-chest-press", "Machine Chest Press", "chest", ["machine"]),
+  strength("machine-pec-fly", "Machine Pec Fly", "chest", ["machine"]),
+  strength("dumbbell-fly", "Dumbbell Fly", "chest", ["dumbbell"]),
+  strength("dumbbell-pullover", "Dumbbell Pullover", "chest", ["dumbbell"]),
+  strength("deadlift", "Deadlift", "back", ["barbell", "dumbbell", "machine"]),
+  strength("lat-pulldown", "Lat Pulldown", "back", ["cable", "machine"], { aliases: [oneArm("Single Arm Lat Pulldown", "cable")] }),
+  strength("barbell-row", "Bent-Over Row", "back", ["barbell", "dumbbell", "machine"], {
+    aliases: [
+      named("Barbell Row", "barbell"),
+      named("Dumbbell Bent-Over Row", "dumbbell"),
+      named("Dumbbell Row", "dumbbell"),
+      oneArm("Single Arm Dumbbell Row", "dumbbell"),
+    ],
+  }),
+  strength("seated-cable-row", "Seated Cable Row", "back", ["cable", "machine"], { aliases: [oneArm("Single Arm Cable Row", "cable")] }),
+  strength("pull-ups", "Pull-Ups", "back", ["bodyweight", "machine"]),
+  strength("t-bar-row", "T-Bar Row", "back", ["barbell", "machine"]),
+  strength("straight-arm-pulldown", "Straight Arm Pulldown", "back", ["cable"]),
+  strength("back-extension", "Back Extension", "back", ["bodyweight", "machine"]),
+  strength("barbell-squat", "Barbell Squat", "legs", ["barbell", "machine"]),
+  strength("leg-press", "Leg Press", "legs", ["machine"]),
+  strength("romanian-deadlift", "Romanian Deadlift", "legs", ["barbell", "dumbbell"], { ask: true }),
+  strength("leg-extension", "Leg Extension", "legs", ["machine"]),
+  strength("hamstring-curl", "Hamstring Curl", "legs", ["machine", "cable"]),
+  strength("calf-raises", "Calf Raises", "legs", ["machine", "dumbbell", "barbell", "bodyweight"], { ask: true }),
+  strength("overhead-press", "Overhead Press", "shoulders", ["barbell", "dumbbell", "machine"]),
+  strength("lateral-raises", "Lateral Raises", "shoulders", ["dumbbell", "cable", "machine"], { ask: true, aliases: [oneArm("Single Arm Lateral Raise", "dumbbell")] }),
+  strength("face-pulls", "Face Pulls", "shoulders", ["cable"]),
+  strength("rear-delt-flyes", "Rear Delt Flyes", "shoulders", ["dumbbell", "cable", "machine"], { ask: true }),
+  strength("front-raises", "Front Raises", "shoulders", ["dumbbell", "cable", "barbell"], { ask: true }),
+  strength("seated-dumbbell-shoulder-press", "Seated Dumbbell Shoulder Press", "shoulders", ["dumbbell"]),
+  strength("arnold-press", "Arnold Press", "shoulders", ["dumbbell"]),
+  strength("upright-rows", "Upright Rows", "shoulders", ["barbell", "dumbbell", "cable"], { ask: true }),
+  strength("bicep-curl", "Bicep Curl", "arms", ["dumbbell", "barbell", "cable", "machine"], {
+    ask: true,
+    aliases: [
+      named("Barbell Curl", "barbell"),
+      named("EZ-Bar Curl", "barbell"),
+      named("Dumbbell Bicep Curl", "dumbbell"),
+      named("Dumbbell Curl", "dumbbell"),
+      named("Cable Curl", "cable"),
+      named("Biceps Curl"),
+      oneArm("Single Arm Bicep Curl", "dumbbell"),
+      oneArm("Single Arm Dumbbell Curl", "dumbbell"),
+      oneArm("Single Arm Cable Curl", "cable"),
+    ],
+  }),
+  strength("hammer-curl", "Hammer Curl", "arms", ["dumbbell", "cable"], { ask: true }),
+  strength("tricep-pushdown", "Tricep Pushdown", "arms", ["cable", "machine"], {
+    aliases: [oneArm("Single-Arm Cable Pushdown", "cable"), oneArm("Single Arm Tricep Pushdown", "cable")],
+  }),
+  strength("skullcrushers", "Skullcrushers", "arms", ["barbell", "dumbbell", "cable"], { ask: true }),
+  strength("wrist-curl", "Wrist Curl", "arms", ["dumbbell", "barbell", "cable"], { ask: true }),
+  strength("reverse-wrist-curl", "Reverse Wrist Curl", "arms", ["dumbbell", "barbell", "cable"], { ask: true }),
+  strength("incline-dumbbell-curl", "Incline Dumbbell Curl", "arms", ["dumbbell"]),
+  strength("overhead-cable-extension", "Overhead Cable Extension", "arms", ["cable"]),
+  strength("hanging-leg-raises", "Hanging Leg Raises", "core", ["bodyweight"]),
+  strength("cable-crunch", "Cable Crunch", "core", ["cable", "machine"]),
+  strength("sit-ups", "Sit-Ups", "core", ["bodyweight"]),
+  strength("russian-twists", "Russian Twists", "core", ["bodyweight", "dumbbell", "cable"]),
+  strength("bicycle-crunches", "Bicycle Crunches", "core", ["bodyweight"]),
+  strength("palloff-press", "Pallof Press", "core", ["cable"]), // id keeps the old spelling: ids never change
+  strength("bird-dog", "Bird Dog", "core", ["bodyweight"]),
+  strength("dead-bug", "Dead Bug", "core", ["bodyweight"]),
+  strength("v-up", "V-Up", "core", ["bodyweight"]),
   { id: "gx-incline-treadmill-walk", name: "Incline Treadmill Walk", group: "cardio", kind: "cardio", rateMinutes: 20, rateCalories: 140, treadmill: true },
   { id: "gx-stairmaster", name: "Stairmaster", group: "cardio", kind: "cardio", rateMinutes: 20, rateCalories: 180 },
 ];
+
+/** Feature 029: built-ins folded into another exercise. Their ids are never reused. */
+export const MERGED_EXERCISES: Readonly<Record<string, { into: string; name: string } & Preset>> = {
+  "gx-barbell-curl": { into: "gx-bicep-curl", name: "Barbell Curl", equipment: "barbell" },
+  "gx-ez-bar-curl": { into: "gx-bicep-curl", name: "EZ-Bar Curl", equipment: "barbell" },
+  "gx-single-arm-cable-pushdown": { into: "gx-tricep-pushdown", name: "Single-Arm Cable Pushdown", equipment: "cable", oneArm: true },
+  "gx-single-arm-dumbbell-row": { into: "gx-barbell-row", name: "Single Arm Dumbbell Row", equipment: "dumbbell", oneArm: true },
+  "gx-dumbbell-bent-over-row": { into: "gx-barbell-row", name: "Dumbbell Bent-Over Row", equipment: "dumbbell" },
+  "gx-flat-dumbbell-press": { into: "gx-bench-press", name: "Flat Dumbbell Press", equipment: "dumbbell" },
+};
+
+/** A library exercise's name or one of its old names, as comparison keys. */
+export const namesOf = (e: { name: string; aliases?: readonly Alias[] }) => [e.name, ...(e.aliases ?? []).map((a) => a.name)].map(exerciseNameKey);
 
 /** Built-ins plus active admin-added exercises (feature 015). Always pass it explicitly; only boards use built-ins alone. */
 export type GymLibrary = readonly GymExerciseDef[];
@@ -145,6 +194,9 @@ export interface GymSet {
   reps: number;
   weightKg: number;
   completed: boolean;
+  /** Feature 029. Absent = an old set nobody has classified. */
+  equipment?: SetEquipment | null;
+  oneArm?: boolean;
   /** Feature 023: when the set was first ticked (server-set, kept while ticked). Absent on older sets. */
   doneAt?: string;
 }
@@ -206,13 +258,13 @@ export function cardioEntryTotals(input: {
  * "every set counts" for minutes and calories; volume has been ticked-only since 023). Volume is summed in tenths of a
  * kg to avoid float drift.
  */
-export function gymTotals(sets: readonly { reps: number; weightKg: number; completed: boolean }[]): GymTotals {
+export function gymTotals(sets: readonly { reps: number; weightKg: number; completed: boolean; equipment?: SetEquipment | null; oneArm?: boolean }[]): GymTotals {
   let tenths = 0;
   let ticked = 0;
   for (const s of sets) {
     if (!s.completed) continue;
     ticked++;
-    tenths += s.reps * Math.round(s.weightKg * 10);
+    tenths += setVolumeTenths(s);
   }
   return {
     volumeKg: tenths / 10,
@@ -227,9 +279,9 @@ export function cardioTotals(rateMinutes: number, rateCalories: number, minutes:
 }
 
 /** Heaviest set; ties → more reps → lower set number (research R6). */
-export function topSet<T extends { setNumber: number; weightKg: number; reps: number }>(
+export function topSet<T extends { setNumber: number; weightKg: number; reps: number; equipment?: SetEquipment | null; oneArm?: boolean }>(
   sets: readonly T[],
-): { weightKg: number; reps: number; setNumber: number } | null {
+): { weightKg: number; reps: number; setNumber: number; equipment?: SetEquipment; oneArm?: boolean } | null {
   let best: T | null = null;
   for (const s of sets) {
     if (
@@ -241,13 +293,15 @@ export function topSet<T extends { setNumber: number; weightKg: number; reps: nu
       best = s;
     }
   }
-  return best ? { weightKg: best.weightKg, reps: best.reps, setNumber: best.setNumber } : null;
+  return best
+    ? { weightKg: best.weightKg, reps: best.reps, setNumber: best.setNumber, ...(best.equipment ? { equipment: best.equipment } : {}), ...(best.oneArm ? { oneArm: true } : {}) }
+    : null;
 }
 
 export const formatWeight = (kg: number) => (kg === 0 ? "BW" : `${kg}`);
 
-export function formatLast(top: { weightKg: number; reps: number }): string {
-  return `Last: ${top.weightKg === 0 ? "BW" : `${top.weightKg}kg`} × ${top.reps}`;
+export function formatLast(top: { weightKg: number; reps: number; equipment?: SetEquipment | null; oneArm?: boolean }): string {
+  return `Last: ${formatSetShort(top)}`;
 }
 
 // ---------------------------------------------------------------- typed input
@@ -315,7 +369,7 @@ export const ExerciseNameSchema = z
 export function isExerciseNameTaken(name: string, existingNames: readonly string[], library: GymLibrary): boolean {
   const n = exerciseNameKey(name);
   return (
-    library.some((e) => exerciseNameKey(e.name) === n) ||
+    library.some((e) => namesOf(e).includes(n)) ||
     existingNames.some((e) => exerciseNameKey(e) === n)
   );
 }
@@ -342,19 +396,24 @@ export const CatalogExerciseSchema = z
   .strict();
 export type CatalogExercise = z.infer<typeof CatalogExerciseSchema>;
 
+/** Feature 029: an admin catalog row that a built-in (or a merged id) already covers. */
+export const isShadowed = (c: { exerciseId: string; name: string }) =>
+  c.exerciseId in MERGED_EXERCISES || GYM_EXERCISES.some((e) => e.id === c.exerciseId || namesOf(e).includes(exerciseNameKey(c.name)));
+
 /** Built-ins first (code order), then active catalog exercises A→Z; retired ones are hidden, never deleted. */
 export function buildLibrary(catalog: readonly CatalogExercise[]): GymLibrary {
   const extra = catalog
-    .filter((c) => c.status === "active")
+    // Feature 029: a row a built-in now covers (same id, name or old name) is hidden.
+    .filter((c) => c.status === "active" && !isShadowed(c))
     .sort((a, b) => a.name.localeCompare(b.name, "en"))
-    .map((c): GymExerciseDef => ({ id: c.exerciseId, name: c.name, group: c.group, kind: "strength", source: "catalog" }));
+    .map((c): GymExerciseDef => ({ id: c.exerciseId, name: c.name, group: c.group, kind: "strength", source: "catalog", equipment: openEquipment(c.name) }));
   return [...GYM_EXERCISES, ...extra];
 }
 
 /** Permanent id for a new catalog exercise: `gx-<slug>`, then `-2`, `-3`… while taken (built-in ids always are). */
 export function catalogId(name: string, takenIds: readonly string[]): string {
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "exercise";
-  const taken = new Set([...GYM_EXERCISES.map((e) => e.id), ...takenIds]);
+  const taken = new Set([...GYM_EXERCISES.map((e) => e.id), ...Object.keys(MERGED_EXERCISES), ...takenIds]);
   const base = `gx-${slug}`;
   if (!taken.has(base)) return base;
   for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
@@ -363,7 +422,7 @@ export function catalogId(name: string, takenIds: readonly string[]): string {
 /** Admin create/rename: a name is taken by any built-in or any catalog row, retired ones included. */
 export function isLibraryNameTaken(name: string, catalogAll: readonly { name: string }[]): boolean {
   const n = exerciseNameKey(name);
-  return GYM_EXERCISES.some((e) => exerciseNameKey(e.name) === n) || catalogAll.some((c) => exerciseNameKey(c.name) === n);
+  return GYM_EXERCISES.some((e) => namesOf(e).includes(n)) || catalogAll.some((c) => exerciseNameKey(c.name) === n);
 }
 
 // ---------------------------------------------------------------- views
@@ -393,7 +452,7 @@ export interface GymLast {
   minutes: number;
   inclinePct: number | null;
   speedKmh: number | null;
-  top: { weightKg: number; reps: number } | null;
+  top: { weightKg: number; reps: number; equipment?: SetEquipment; oneArm?: boolean } | null;
 }
 
 export interface GymExerciseView {
@@ -409,8 +468,15 @@ export interface GymExerciseView {
   rateCalories: number | null;
   entry: GymEntryView | null;
   last: GymLast | null;
-  /** Feature 019: own bests before the viewed day; null/absent = unknown (no badge). */
-  bests?: PrBests | null;
+  /** Feature 019, per equipment/arm variant since 029: own bests before the viewed day. null/absent = unknown (no badge). */
+  bests?: Record<string, PrBests | null> | null;
+  /** Feature 029: chips offered (empty for cardio), the default and old names. */
+  equipmentOptions?: Equipment[];
+  defaultEquipment?: Equipment | null;
+  defaultOneArm?: boolean;
+  aliases?: Alias[];
+  /** The latest old set that needs the one-time "Was that…" answer; null when there is nothing to ask. */
+  pastQuestion?: { date: string; weightKg: number; reps: number } | null;
 }
 
 export interface GymView {
@@ -430,6 +496,19 @@ export interface OwnExercise {
   exerciseId: string;
   name: string;
   group: MuscleGroup;
+  /** Feature 029: the member's default chip and arm setting. */
+  equipment?: Equipment;
+  oneArm?: boolean;
+}
+
+/** The chip fields of a view row (none for cardio). */
+export function equipmentView(info: ExerciseEquipment | null, defaultOneArm = false, aliases: readonly Alias[] = []) {
+  return {
+    equipmentOptions: info ? [...info.options] : [],
+    defaultEquipment: info?.default ?? null,
+    defaultOneArm,
+    aliases: [...aliases],
+  };
 }
 
 export const isGymEntry = (e: StoredEntry) => e.kind === "gym";
@@ -456,7 +535,8 @@ export function toGymEntryView(e: StoredEntry): GymEntryView {
 export function toGymLast(e: StoredEntry & { date: string }): GymLast {
   const v = toGymEntryView(e);
   const top = v.sets ? topSet(v.sets) : null;
-  return { date: e.date, sets: v.sets, minutes: v.minutes, inclinePct: v.inclinePct, speedKmh: v.speedKmh, top: top ? { weightKg: top.weightKg, reps: top.reps } : null };
+  const { setNumber: _n, ...best } = top ?? { setNumber: 0, weightKg: 0, reps: 0 };
+  return { date: e.date, sets: v.sets, minutes: v.minutes, inclinePct: v.inclinePct, speedKmh: v.speedKmh, top: top ? best : null };
 }
 
 /** Latest gym entries kept per exercise in the member's "last time" index. */
@@ -514,12 +594,23 @@ export function buildGymView(input: {
       treadmill: d.treadmill === true,
       rateMinutes: d.rateMinutes ?? null,
       rateCalories: d.rateCalories ?? null,
+      ...equipmentView(d.equipment ?? null, false, d.aliases),
     }),
   );
   const own = [...input.ownExercises].sort((a, b) => a.name.localeCompare(b.name, "en"));
   for (const o of own) {
     exercises.push(
-      view({ exerciseId: o.exerciseId, name: o.name, group: o.group, kind: "strength", isBuiltIn: false, treadmill: false, rateMinutes: null, rateCalories: null }),
+      view({
+        exerciseId: o.exerciseId,
+        name: o.name,
+        group: o.group,
+        kind: "strength",
+        isBuiltIn: false,
+        treadmill: false,
+        rateMinutes: null,
+        rateCalories: null,
+        ...equipmentView(openEquipment(o.name, o.equipment), o.oneArm === true),
+      }),
     );
   }
   const shown = new Set(exercises.map((e) => e.exerciseId));
@@ -535,6 +626,7 @@ export function buildGymView(input: {
       treadmill: false,
       rateMinutes: e.rateMinutes,
       rateCalories: e.rateCalories,
+      ...equipmentView(v.exerciseKind === "strength" ? openEquipment(v.name) : null),
       entry: v,
       last: input.last[v.exerciseId] ?? null,
     });
@@ -552,10 +644,37 @@ export function buildGymView(input: {
 }
 
 /** A non-empty query searches every group by name (ignoring case and spacing); otherwise filter by group (FR-003, FR-004). */
-export function filterExercises<T extends { name: string; group: MuscleGroup }>(list: readonly T[], group: MuscleGroup, query: string): T[] {
+export function filterExercises<T extends { name: string; group: MuscleGroup; aliases?: readonly Alias[] }>(list: readonly T[], group: MuscleGroup, query: string): T[] {
   const q = exerciseNameKey(query);
-  if (q) return list.filter((e) => exerciseNameKey(e.name).includes(q));
+  if (q) return list.filter((e) => namesOf(e).some((n) => n.includes(q)));
   return list.filter((e) => e.group === group);
+}
+
+/** FR-016: the equipment and arm setting implied by the old name the query found the exercise under. */
+export function searchPreset(exercise: { name: string; aliases?: readonly Alias[] }, query: string): Preset | null {
+  const q = exerciseNameKey(query);
+  if (!q || exerciseNameKey(exercise.name).includes(q)) return null;
+  const alias = exercise.aliases?.find((a) => exerciseNameKey(a.name).includes(q));
+  return alias ? presetOf(alias) : null;
+}
+
+/**
+ * The exercise a given id or name means for the AI's logging: library or own by id or name, a merged id, or an old
+ * name, with the equipment and arm setting the old one implied.
+ */
+export function resolveGymExercise(
+  idOrName: string,
+  own: readonly { exerciseId: string; name: string; removedAt?: string }[],
+  library: GymLibrary,
+): ({ exerciseId: string } & Preset) | null {
+  if (findGymExercise(idOrName, library) || own.some((e) => e.exerciseId === idOrName && !e.removedAt)) return { exerciseId: idOrName };
+  const merged = MERGED_EXERCISES[idOrName];
+  if (merged) return { exerciseId: merged.into, ...presetOf(merged) };
+  const exact = findGymExerciseByName(idOrName, own, library);
+  if (exact) return { exerciseId: exact };
+  const n = exerciseNameKey(idOrName);
+  const hit = matchDuplicate(idOrName, library.filter((e) => namesOf(e).includes(n)));
+  return hit;
 }
 
 /** Total lifted volume (kg) of a day's gym entries; cardio and activity entries add nothing (feature 007, R7). */

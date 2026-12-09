@@ -23,7 +23,7 @@ const lift = (date: string, sets: [number, number, boolean?][], id = "gx-bench-p
   name: id,
   kind: "gym",
   exerciseKind: "strength",
-  sets: sets.map(([weightKg, reps, completed], i) => ({ setNumber: i + 1, weightKg, reps, completed: completed ?? true })),
+  sets: sets.map(([weightKg, reps, completed], i) => ({ setNumber: i + 1, weightKg, reps, completed: completed ?? true, equipment: "barbell" as const })),
   ...extra,
 });
 /** `n` activity days starting on the Monday `ws`. */
@@ -74,6 +74,14 @@ describe("streak in workout days", () => {
 });
 
 describe("e1RM and PRs", () => {
+  it("never compares across equipment: a new variant or unknown equipment is no PR (feature 029)", () => {
+    const as = (date: string, kg: number, equipment: "dumbbell" | "unknown") =>
+      lift(date, [], "gx-bench-press", { sets: [{ weightKg: kg, reps: 5, completed: true, equipment }] });
+    const { events, stats } = build([lift("2026-11-02", [[60, 5]]), as("2026-11-09", 70, "dumbbell"), as("2026-11-16", 90, "unknown")]);
+    expect(events.filter((e) => e.kind === "pr")).toEqual([]);
+    expect(Object.keys(stats.lifts).sort()).toEqual(["gx-bench-press@barbell", "gx-bench-press@dumbbell"]);
+  });
+
   it("uses Epley for 1-10 reps only", () => {
     expect(e1rm(100, 10)).toBe(133.3);
     expect(e1rm(100, 11)).toBeNull();
@@ -81,29 +89,29 @@ describe("e1RM and PRs", () => {
 
   it("treats the first log of an exercise as a baseline, not a PR", () => {
     const { stats, events } = build([lift("2026-11-16", [[60, 8]])]);
-    expect(stats.lifts["gx-bench-press"]?.prDays).toEqual([]);
+    expect(stats.lifts["gx-bench-press@barbell"]?.prDays).toEqual([]);
     expect(events.some((e) => e.kind === "pr")).toBe(false);
   });
 
   it("records one PR for a later heavier set", () => {
     const { stats, events } = build([lift("2026-11-14", [[60, 8]]), lift("2026-11-16", [[62.5, 3]])]);
-    expect(stats.lifts["gx-bench-press"]?.prDays).toMatchObject([{ date: "2026-11-16", weightKg: 62.5, reps: 3, e1rm: 68.8, gainKg: 2.5, type: "weight" }]);
-    expect(events.find((e) => e.kind === "pr")?.id).toBe("pr#gx-bench-press#2026-11-16");
+    expect(stats.lifts["gx-bench-press@barbell"]?.prDays).toMatchObject([{ date: "2026-11-16", weightKg: 62.5, reps: 3, e1rm: 68.8, gainKg: 2.5, type: "weight" }]);
+    expect(events.find((e) => e.kind === "pr")?.id).toBe("pr#gx-bench-press@barbell#2026-11-16");
   });
 
   it("records a PR when only the estimate improves", () => {
     const { stats } = build([lift("2026-11-14", [[100, 1]]), lift("2026-11-16", [[90, 8]])]);
-    expect(stats.lifts["gx-bench-press"]?.prDays).toHaveLength(1);
+    expect(stats.lifts["gx-bench-press@barbell"]?.prDays).toHaveLength(1);
   });
 
   it("lets a set of more than 10 reps set a heaviest-weight PR without an estimate", () => {
     const { stats } = build([lift("2026-11-14", [[60, 8]]), lift("2026-11-16", [[70, 11]])]);
-    expect(stats.lifts["gx-bench-press"]?.prDays[0]).toMatchObject({ weightKg: 70, e1rm: null });
+    expect(stats.lifts["gx-bench-press@barbell"]?.prDays[0]).toMatchObject({ weightKg: 70, e1rm: null });
   });
 
   it("ignores sets that are not completed or have no weight", () => {
     const { stats } = build([lift("2026-11-14", [[60, 8]]), lift("2026-11-15", [[100, 5, false]]), lift("2026-11-16", [[0, 10]])]);
-    expect(stats.lifts["gx-bench-press"]?.prDays).toEqual([]);
+    expect(stats.lifts["gx-bench-press@barbell"]?.prDays).toEqual([]);
   });
 });
 
@@ -112,7 +120,7 @@ describe("unusual jumps", () => {
 
   it("flags a set more than 50% and 20 kg above the best, and excludes it", () => {
     const { stats } = build([base, lift("2026-11-16", [[125, 1]], "gx-barbell-squat")]);
-    const sq = stats.lifts["gx-barbell-squat"]!;
+    const sq = stats.lifts["gx-barbell-squat@barbell"]!;
     expect(sq.prDays).toEqual([]);
     expect(sq.best?.weightKg).toBe(80);
     expect(stats.flags).toEqual([{ date: "2026-11-16", exerciseId: "gx-barbell-squat" }]);
@@ -121,20 +129,20 @@ describe("unusual jumps", () => {
   it("does not flag a big relative jump on a light lift", () => {
     const { stats } = build([lift("2026-11-14", [[20, 10]]), lift("2026-11-16", [[32.5, 5]])]);
     expect(stats.flags).toEqual([]);
-    expect(stats.lifts["gx-bench-press"]?.prDays).toHaveLength(1);
+    expect(stats.lifts["gx-bench-press@barbell"]?.prDays).toHaveLength(1);
   });
 
   it("counts a confirmed set", () => {
     const { stats } = build([base, lift("2026-11-16", [[125, 1]], "gx-barbell-squat", { jumpConfirmedAt: NOW })]);
     expect(stats.flags).toEqual([]);
-    expect(stats.lifts["gx-barbell-squat"]?.prDays).toHaveLength(1);
+    expect(stats.lifts["gx-barbell-squat@barbell"]?.prDays).toHaveLength(1);
   });
 
   it("trusts history saved before trustedBefore", () => {
     const old = lift("2026-11-16", [[125, 1]], "gx-barbell-squat", { updatedAt: "2026-01-01T00:00:00.000Z" });
     const { stats } = build([base, old], null, { trustedBefore: "2026-06-01T00:00:00.000Z" });
     expect(stats.flags).toEqual([]);
-    expect(stats.lifts["gx-barbell-squat"]?.prDays).toHaveLength(1);
+    expect(stats.lifts["gx-barbell-squat@barbell"]?.prDays).toHaveLength(1);
   });
 
   it("never flags the first log", () => {
@@ -175,7 +183,7 @@ describe("months", () => {
     expect(improved([[60, 8], [60, 8]])).toBe(0); // same session again
     expect(improved([[60, 8], [55, 12], [57.5, 12]])).toBe(1); // compares with the previous session, not the best ever
     // Feature 016: the same dates are kept per lift, for one day's share card.
-    expect(build(sessions([[60, 8], [62.5, 8], [62.5, 7]])).stats.lifts["gx-bench-press"]?.improvedDays).toEqual(["2026-11-02"]);
+    expect(build(sessions([[60, 8], [62.5, 8], [62.5, 7]])).stats.lifts["gx-bench-press@barbell"]?.improvedDays).toEqual(["2026-11-02"]);
     // Cardio and other exercises never count, and each exercise compares only with itself.
     const cardio: SquadEntry = { date: "2026-11-02", workoutId: "gx-stairmaster", name: "Stairmaster", kind: "gym", exerciseKind: "cardio" };
     expect(build([...sessions([[60, 8]]), lift("2026-11-02", [[100, 5]], "gx-deadlift"), cardio]).stats.months["2026-11"]?.liftsImproved).toBe(0);
@@ -183,7 +191,7 @@ describe("months", () => {
 
   it("keeps each lift's best estimate per month, without flagged sets", () => {
     const { stats } = build([lift("2026-10-20", [[100, 1]]), lift("2026-10-27", [[90, 1]]), lift("2026-11-03", [[200, 1]]), lift("2026-11-04", [[102, 1]])]);
-    expect(stats.lifts["gx-bench-press"]?.monthBests).toEqual({
+    expect(stats.lifts["gx-bench-press@barbell"]?.monthBests).toEqual({
       "2026-10": { e1rm: 103.3, date: "2026-10-20" },
       "2026-11": { e1rm: 105.4, date: "2026-11-04" },
     });
@@ -191,32 +199,32 @@ describe("months", () => {
 
   it("puts the gain over the previous best on PR events", () => {
     const { events } = build([lift("2026-11-02", [[100, 1]]), lift("2026-11-09", [[110, 1]])]);
-    expect(events.find((e) => e.id === "pr#gx-bench-press#2026-11-09")?.payload.gainKg).toBe(10);
+    expect(events.find((e) => e.id === "pr#gx-bench-press@barbell#2026-11-09")?.payload.gainKg).toBe(10);
   });
 });
 
 describe("one PR definition (feature 019)", () => {
   it("posts a Rep PR to the feed", () => {
     const { stats, events } = build([lift("2026-11-14", [[80, 8]]), lift("2026-11-16", [[80, 10]])]);
-    expect(stats.lifts["gx-bench-press"]?.prDays[0]).toMatchObject({ type: "reps", gainReps: 2, records: [{ type: "reps", value: 10, previous: 8, setIndex: 0 }] });
+    expect(stats.lifts["gx-bench-press@barbell"]?.prDays[0]).toMatchObject({ type: "reps", gainReps: 2, records: [{ type: "reps", value: 10, previous: 8, setIndex: 0 }] });
     expect(events.find((e) => e.kind === "pr")?.payload).toMatchObject({ type: "reps", gainReps: 2, gainKg: null });
   });
 
   it("stores a held big jump only once it is confirmed", () => {
     const base = lift("2026-11-14", [[80, 8]]);
-    expect(build([base, lift("2026-11-16", [[125, 3]])]).stats.lifts["gx-bench-press"]?.prDays).toEqual([]);
-    expect(build([base, lift("2026-11-16", [[125, 3]], "gx-bench-press", { jumpConfirmedAt: NOW })]).stats.lifts["gx-bench-press"]?.prDays).toHaveLength(1);
+    expect(build([base, lift("2026-11-16", [[125, 3]])]).stats.lifts["gx-bench-press@barbell"]?.prDays).toEqual([]);
+    expect(build([base, lift("2026-11-16", [[125, 3]], "gx-bench-press", { jumpConfirmedAt: NOW })]).stats.lifts["gx-bench-press@barbell"]?.prDays).toHaveLength(1);
   });
 
   it("drops a later PR when an earlier day is edited heavier", () => {
     const later = lift("2026-11-16", [[82.5, 5]]);
-    expect(build([lift("2026-11-14", [[80, 8]]), later]).stats.lifts["gx-bench-press"]?.prDays).toHaveLength(1);
-    expect(build([lift("2026-11-14", [[85, 8]]), later]).stats.lifts["gx-bench-press"]?.prDays).toEqual([]);
+    expect(build([lift("2026-11-14", [[80, 8]]), later]).stats.lifts["gx-bench-press@barbell"]?.prDays).toHaveLength(1);
+    expect(build([lift("2026-11-14", [[85, 8]]), later]).stats.lifts["gx-bench-press@barbell"]?.prDays).toEqual([]);
   });
 
   it("keeps the bests before each latest entry date for the drawer", () => {
     const { stats } = build([lift("2026-11-14", [[80, 8]]), lift("2026-11-16", [[82.5, 5]])]);
-    const base = stats.lifts["gx-bench-press"]?.prBase;
+    const base = stats.lifts["gx-bench-press@barbell"]?.prBase;
     expect(bestsBefore(base, "2026-11-16")).toMatchObject({ sessions: 1, bestWeight: { weightKg: 80, reps: 8 } });
     expect(bestsBefore(base, "2026-11-18")).toMatchObject({ sessions: 2, bestWeight: { weightKg: 82.5 } });
     expect(stats.prRules).toBe(1);
