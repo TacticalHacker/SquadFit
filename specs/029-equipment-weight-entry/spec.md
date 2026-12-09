@@ -45,8 +45,7 @@ the number means. Volume at the bottom already counts both dumbbells.
 3. **Given** one ticked and one unticked set, **When** they switch to Cable, **Then** the ticked set keeps Dumbbell and
    the unticked one becomes Cable.
 4. **Given** Lat Pulldown, **When** opened, **Then** only Cable and Machine are offered.
-5. **Given** Barbell is selected, **When** they use **Plates** (bar 20 kg, 20 + 5 per side), **Then** the weight reads
-   70 and the bar weight is remembered.
+5. ~~Plates helper scenario~~ Removed 2026-12-09 with FR-007.
 
 ### User Story 2 - One arm, one exercise (Priority: P1)
 
@@ -129,8 +128,8 @@ first time they open that exercise.
 - **FR-005**: Changing the chip or arm toggle MUST apply to unticked sets only.
 - **FR-006**: The arm toggle MUST show for Dumbbell and Cable only; one-arm changes the reps header to REPS PER ARM
   and one row means both arms done.
-- **FR-007**: Barbell MUST offer an optional Plates helper: bar 20 / 15 / 10 kg (remembered on the device) plus plates
-  per side, filling the weight.
+- **FR-007**: ~~Barbell MUST offer an optional Plates helper~~ Removed 2026-12-09 (owner decision): members type the
+  barbell total (bar + plates) directly, as the column header says.
 - **FR-008**: "Last:" MUST include the equipment format (e.g. "15 kg ×2 · 10", "30 kg bar · 8"), and history, day
   cards and share cards MUST show one-arm sets plainly ("(one arm) · 12.5 kg · 10/arm").
 

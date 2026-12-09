@@ -15,6 +15,7 @@ export function Stepper({
   onInc,
   decDisabled,
   incDisabled,
+  tight = false,
   children,
 }: {
   /** e.g. "set 2 weight": used in the buttons' accessible names. */
@@ -23,10 +24,12 @@ export function Stepper({
   onInc: () => void;
   decDisabled?: boolean;
   incDisabled?: boolean;
+  /** Set rows: 2 px between the buttons and the value so a row fits a 360 px phone. */
+  tight?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-1">
+    <div className={`flex items-center ${tight ? "gap-0.5" : "gap-1"}`}>
       <button type="button" className={stepButtonClass} onClick={onDec} disabled={decDisabled} aria-label={`Decrease ${label}`}>
         <Minus aria-hidden size={18} strokeWidth={1.75} />
       </button>

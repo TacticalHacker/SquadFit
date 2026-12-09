@@ -43,7 +43,6 @@ import { AlertTriangle, Check, Plus, Star } from "lucide-react";
 import { BottomSheet, SheetClose } from "./bottom-sheet";
 import { buttonClass, chipClass, dangerLinkClass, noticeErrorClass, noticeWarnClass, secondaryButtonClass } from "./form-bits";
 import { InfoTip } from "./info-tip";
-import { PlatesSheet } from "./plates-sheet";
 import { PrSummaryLine } from "./pr-badge";
 import { NumberField, Stepper } from "./stepper";
 
@@ -444,7 +443,6 @@ function StrengthBody({
 }) {
   const chip = state.equipment;
   const copy = chip ? EQUIPMENT_COPY[chip] : null;
-  const [platesFor, setPlatesFor] = useState<number | null>(null);
   return (
     <>
       {chip ? (
@@ -509,7 +507,7 @@ function StrengthBody({
         </p>
       ) : null}
       <div className="eyebrow flex items-center gap-1 whitespace-nowrap rounded-md bg-surface-2 px-1 py-1.5">
-        <span className="w-6">#</span>
+        <span className="w-3 text-center">#</span>
         <span className="flex-1 text-center">kg</span>
         <span className="flex-1 text-center">{state.oneArm ? "Reps per arm" : "Reps"}</span>
         <span className="w-11 text-center">Done</span>
@@ -522,18 +520,18 @@ function StrengthBody({
           // A ticked set keeps its own equipment when the chip changes: say which it was.
           const other = row.equipment && (row.equipment !== chip || Boolean(row.oneArm) !== Boolean(state.oneArm)) ? variantLabel(row) : null;
           const note = [other ?? suffix].filter(Boolean).join(" ");
-          const plates = row.equipment === "barbell" && !row.completed && !disabled;
           return (
             <li
               key={i}
-              className="relative flex items-start gap-1 px-1 py-1.5"
+              className="relative flex items-start gap-1 py-1.5"
             >
               {prSet === i ? (
                 <Star aria-hidden size={12} strokeWidth={1.75} className="fade-in absolute right-0 top-0.5 fill-accent-fill text-accent" />
               ) : null}
-              <span className="w-6 text-center text-sm text-muted">{n}</span>
+              <span className="w-3 shrink-0 pt-3 text-center text-sm text-muted">{n}</span>
               <div className="flex flex-1 flex-col items-center">
                 <Stepper
+                  tight
                   label={`set ${n} weight`}
                   onDec={() => dispatch({ type: "weight", index: i, delta: -1 })}
                   onInc={() => dispatch({ type: "weight", index: i, delta: 1 })}
@@ -545,21 +543,17 @@ function StrengthBody({
                     display={row.equipment ? String(row.weightKg) : formatWeight(row.weightKg)}
                     field="weight"
                     label={`Set ${n} weight in kg`}
-                    widthClass="w-12"
+                    widthClass="w-11"
                     disabled={disabled}
                     onCommit={(value) => dispatch({ type: "setWeight", index: i, value })}
                     onError={onError}
                   />
                 </Stepper>
                 {note ? <span className="text-xs text-muted">{note}</span> : null}
-                {plates ? (
-                  <button type="button" onClick={() => setPlatesFor(i)} className="min-h-8 touch-manipulation px-2 text-xs text-ink-2 underline underline-offset-4">
-                    Plates
-                  </button>
-                ) : null}
               </div>
               <div className="flex flex-1 justify-center">
                 <Stepper
+                  tight
                   label={`set ${n} reps`}
                   onDec={() => dispatch({ type: "reps", index: i, delta: -1 })}
                   onInc={() => dispatch({ type: "reps", index: i, delta: 1 })}
@@ -571,7 +565,7 @@ function StrengthBody({
                     display={String(row.reps)}
                     field="reps"
                     label={`Set ${n} reps`}
-                    widthClass="w-9"
+                    widthClass="w-8"
                     disabled={disabled}
                     onCommit={(value) => dispatch({ type: "setReps", index: i, value })}
                     onError={onError}
@@ -605,7 +599,6 @@ function StrengthBody({
           Add set
         </button>
       ) : null}
-      {platesFor !== null ? <PlatesSheet onClose={() => setPlatesFor(null)} onUse={(value) => dispatch({ type: "setWeight", index: platesFor, value })} /> : null}
     </>
   );
 }

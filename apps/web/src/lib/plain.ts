@@ -698,14 +698,6 @@ export const EQUIPMENT_COPY = {
   bothArms: "Both arms",
 } as const;
 
-export const PLATES_COPY = {
-  title: "Plates",
-  bar: "Bar",
-  perSide: "Plates on each side",
-  none: "No plates yet",
-  clear: "Clear",
-  use: (total: number) => `Use ${kg(total)}`,
-};
 
 export const PAST_COPY = {
   title: (name: string) => `Your past ${name}:`,
