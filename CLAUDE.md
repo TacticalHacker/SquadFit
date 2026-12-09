@@ -128,7 +128,7 @@ AWS runs only in **ap-south-1** (`AWS_REGION` in `infra/lib/config.ts`): CDK sta
 - Anonymous API routes (no authorizer), called only from the Next server via `publicFetch` (`server/public-api.ts`): `GET /public/pulse` returns only `{ lifters, workoutsLast7Days, computedAt }` (constitution VI 2.2.0 allows exactly these; `PulseResponseSchema` is strict; last 7 days in each member's timezone). `POST /public/waitlist` takes `{ name, email, primaryGoal, website }`.
 - Waitlist items: `WAITLIST` / `<iso>#<email>` plus guard `WAITLISTEMAIL#<email>` / `E` (one transaction, dedupe). Honeypot `website`, and rate counters `PUBRATE#ip#<sha256>#<hour>` (5/h) and `PUBRATE#all#<hour>` (30/h) with `ttl`. New, duplicate and honeypot submissions all get the same 202. The Server Action forwards the visitor address as `x-sf-client-ip`.
 - Operator: `pnpm admin waitlist list`. Never log names, emails, goals or addresses.
-- The preview mockups are static copy; the Squad tab stays tagged "Coming soon" until scoring/streaks/nudges ship.
+- The preview mockups are static copy; the Squad tab shows the weekly league (points, workout-day streaks), never real members. Nudges have not shipped, so the mock shows none.
 
 ## Squad leaderboard (feature 010)
 

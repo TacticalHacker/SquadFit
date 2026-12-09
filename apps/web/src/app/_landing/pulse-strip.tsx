@@ -16,6 +16,18 @@ async function getPulse(): Promise<PulseResponse | null> {
 
 const fmt = new Intl.NumberFormat("en");
 
+const stripClass = "mx-auto w-full max-w-5xl px-4";
+const lineClass = "flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-y border-line px-4 py-4 text-center text-sm text-muted";
+
+/** Holds the strip's one-line height while it streams in, so the sections below don't jump down. */
+export function PulseStripFallback() {
+  return (
+    <div aria-hidden className={stripClass}>
+      <p className={lineClass}>&nbsp;</p>
+    </div>
+  );
+}
+
 export async function PulseStrip() {
   // Request time only: keeps the API out of `next build` (research R2).
   await connection();
@@ -23,8 +35,8 @@ export async function PulseStrip() {
   if (!pulse || pulse.lifters === 0) return null;
   const workouts = pulse.workoutsLast7Days;
   return (
-    <section aria-label="Squad pulse" className="mx-auto w-full max-w-5xl px-4">
-      <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-y border-line px-4 py-4 text-center text-sm text-muted">
+    <section aria-label="Squad pulse" className={stripClass}>
+      <p className={lineClass}>
         <span className="flex items-center gap-2">
           <span aria-hidden className="size-2 rounded-full bg-success" />
           <span>

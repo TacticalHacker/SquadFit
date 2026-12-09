@@ -155,10 +155,11 @@ function PulseMock() {
 }
 
 function SquadMock() {
+  // The weekly league (feature 026) and workout-day streaks (feature 024), as members see them.
   const rows = [
-    { name: "Ari", streak: 12, done: true },
-    { name: "Dev", streak: 9, done: true },
-    { name: "Sam", streak: 4, done: false },
+    { name: "Ari", points: 115, streak: 12, trained: true },
+    { name: "Dev", points: 90, streak: 9, trained: true },
+    { name: "Sam", points: 55, streak: 4, trained: false },
   ];
   return (
     <div className="flex flex-col gap-4">
@@ -166,28 +167,20 @@ function SquadMock() {
       <ol className="divide-y divide-line border-y border-line">
         {rows.map((r, i) => (
           <li key={r.name} className="flex items-center gap-3 py-3 text-sm">
-            <span className="w-4 text-muted">{i + 1}</span>
-            <span className="grid size-8 place-items-center rounded-full bg-accent-soft font-semibold text-accent">{r.name[0]}</span>
-            <span className="min-w-0 flex-1 truncate font-medium">{r.name}</span>
-            <span className="flex items-center gap-1 text-muted">
-              <Flame aria-hidden size={16} strokeWidth={1.75} />
-              {r.streak}d
+            <span className={`w-5 font-semibold ${i === 0 ? "text-accent" : "text-muted"}`}>#{i + 1}</span>
+            <span className="grid size-8 place-items-center rounded-full bg-surface-2 font-semibold text-ink">{r.name[0]}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{r.name}</span>
+              <span className="flex items-center gap-1 text-xs text-muted">
+                <Flame aria-hidden size={14} strokeWidth={1.75} />
+                {r.streak}-day streak · {r.trained ? "trained today" : "not yet today"}
+              </span>
             </span>
-            {r.done ? (
-              <span className="w-16 text-right text-xs text-success">Logged</span>
-            ) : (
-              <button
-                type="button"
-                disabled
-                className="w-16 rounded-md border border-line-strong py-1 text-xs font-medium text-muted disabled:cursor-not-allowed"
-              >
-                Nudge
-              </button>
-            )}
+            <span className="font-mono font-medium">{r.points} pts</span>
           </li>
         ))}
       </ol>
-      <p className="text-xs text-muted">Streaks, the leaderboard and nudges are on the way.</p>
+      <p className="text-xs text-muted">Points for workout days, PRs, steps and protein. A new league every Monday.</p>
     </div>
   );
 }

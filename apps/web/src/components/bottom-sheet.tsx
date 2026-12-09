@@ -168,8 +168,8 @@ export function BottomSheet({
   }, [open]);
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    // Let buttons in the header work normally.
-    if (closing.current || (e.target as HTMLElement).closest("button, a, input")) return;
+    // Let buttons in the header work normally; a second finger mid-drag is ignored so the sheet never jumps.
+    if (drag.current || closing.current || (e.target as HTMLElement).closest("button, a, input")) return;
     halt(); // grab it wherever it is right now
     drag.current = { startY: e.clientY, startPos: pos.current.value, samples: [{ y: e.clientY, t: e.timeStamp }] };
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -218,6 +218,7 @@ export function BottomSheet({
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
+            onLostPointerCapture={onPointerUp}
           >
             <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-full bg-line-strong" />
             {header}

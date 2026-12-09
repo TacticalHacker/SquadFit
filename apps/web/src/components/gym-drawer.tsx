@@ -578,11 +578,13 @@ function StrengthBody({
                 onClick={() => dispatch({ type: "toggleDone", index: i })}
                 aria-pressed={row.completed}
                 aria-label={`Set ${n} done`}
-                className={`grid min-h-11 min-w-11 touch-manipulation place-items-center rounded-md border transition-colors duration-150 ${
-                  row.completed ? "border-accent bg-accent-soft text-accent" : "border-line-strong bg-surface text-faint hover:text-muted"
+                className={`grid min-h-11 min-w-11 touch-manipulation place-items-center rounded-md border transition-colors duration-150 active:duration-0 ${
+                  row.completed
+                    ? "border-accent bg-accent-soft text-accent active:bg-accent-fill/30"
+                    : "border-line-strong bg-surface text-faint hover:text-muted active:bg-press"
                 }`}
               >
-                <Check aria-hidden size={18} strokeWidth={row.completed ? 2.25 : 1.75} />
+                <Check aria-hidden size={18} strokeWidth={1.75} />
               </button>
             </li>
           );

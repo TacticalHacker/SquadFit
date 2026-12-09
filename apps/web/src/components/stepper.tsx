@@ -121,7 +121,7 @@ export function NumberField({
         setEditing(true);
       }}
       aria-label={`${label}: ${display}. Tap to type`}
-      className={`${widthClass} min-h-11 touch-manipulation rounded-md text-center font-mono text-base font-medium hover:bg-surface-2 disabled:hover:bg-transparent`}
+      className={`${widthClass} min-h-11 touch-manipulation rounded-md text-center font-mono text-base font-medium transition-colors duration-150 hover:bg-surface-2 active:bg-press active:duration-0 disabled:hover:bg-transparent`}
     >
       {display}
     </button>

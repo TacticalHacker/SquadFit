@@ -4,7 +4,7 @@ import { Flame, Lock, Plug, type LucideIcon } from "lucide-react";
 import { badgeClass, buttonClass, cardClass, secondaryButtonClass } from "@/components/form-bits";
 import { InviteForm } from "./_landing/invite-form";
 import { ProductPreview } from "./_landing/product-preview";
-import { PulseStrip } from "./_landing/pulse-strip";
+import { PulseStrip, PulseStripFallback } from "./_landing/pulse-strip";
 
 /**
  * Public landing page (feature 009). Static: the proxy sends signed-in members to /workouts/gym before this
@@ -55,7 +55,7 @@ export default function LandingPage() {
           <ProductPreview />
         </section>
 
-        <Suspense fallback={null}>
+        <Suspense fallback={<PulseStripFallback />}>
           <PulseStrip />
         </Suspense>
 

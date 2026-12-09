@@ -68,7 +68,7 @@ export function ExerciseList({
                       <span className="font-medium text-warning">{notTickedLabel(unticked)}</span>
                     ) : done ? (
                       <span className="inline-flex items-center gap-1 font-medium text-success">
-                        <Check aria-hidden size={14} strokeWidth={2} />
+                        <Check aria-hidden size={14} strokeWidth={1.75} />
                         {gymEntrySummary(logged)} · {logged.calories} kcal
                       </span>
                     ) : null}
@@ -82,7 +82,7 @@ export function ExerciseList({
                   type="button"
                   onClick={() => onEdit(e.exerciseId)}
                   aria-label={`Edit ${e.name}`}
-                  className="min-h-14 min-w-11 touch-manipulation rounded-md px-3 text-sm text-muted transition-colors duration-150 hover:bg-press hover:text-ink"
+                  className="min-h-14 min-w-11 touch-manipulation rounded-md px-3 text-sm text-muted transition-colors duration-150 hover:bg-press hover:text-ink active:bg-press active:duration-0"
                 >
                   Edit
                 </button>
