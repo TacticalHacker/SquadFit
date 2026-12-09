@@ -3,7 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { Bell, Settings } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { LeagueBadgesProvider } from "@/components/league-badges";
-import { NavLinks } from "@/components/nav-links";
+import { BottomNav, NavLinks } from "@/components/nav-links";
 import { NOTIFY_COPY, badgeCount } from "@/lib/plain";
 import { getMe, requireProfile } from "@/server/session";
 import type { OwnProfile } from "@calci/shared";
@@ -57,7 +57,7 @@ async function Shell({ children }: { children: ReactNode }) {
   return (
     <LeagueBadgesProvider value={league}>
       <header className="border-b border-line bg-paper">
-        <nav aria-label="Main" className="mx-auto flex max-w-2xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
+        <div className="mx-auto flex max-w-2xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
           <div className="flex items-center justify-between gap-3">
             <Link href="/workouts/gym" className="text-lg font-semibold tracking-[-0.015em]">
               SquadFit
@@ -68,15 +68,19 @@ async function Shell({ children }: { children: ReactNode }) {
               <ProfileLink userId={userId} profile={profile} />
             </span>
           </div>
-          <NavLinks />
+          <nav aria-label="Main" className="hidden sm:block">
+            <NavLinks />
+          </nav>
           <span className="-mr-1.5 ml-auto hidden items-center gap-1 sm:flex">
             <NotificationsLink unread={unreadNotifications} />
             <SettingsLink />
             <ProfileLink userId={userId} profile={profile} />
           </span>
-        </nav>
+        </div>
       </header>
-      <div className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">{children}</div>
+      {/* Phones: room under the content for the bottom tab bar. */}
+      <div className="mx-auto w-full max-w-2xl flex-1 px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:py-8">{children}</div>
+      <BottomNav />
     </LeagueBadgesProvider>
   );
 }

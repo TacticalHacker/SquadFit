@@ -30,6 +30,7 @@ import { FoodLedgerCard } from "./food-ledger";
 import { buttonClass, cardClass, dangerLinkClass, iconButtonClass, inputClass, noticeErrorClass, noticeWarnClass, secondaryButtonClass } from "./form-bits";
 import { PhotoAddPanel } from "./photo-add-panel";
 import { PhotoEntryRow } from "./photo-entry";
+import { BottomSheet, SheetClose } from "./bottom-sheet";
 
 const CHECK_EVERY_MS = 60_000;
 const COMMIT_DELAY_MS = 600;
@@ -167,38 +168,54 @@ export function FoodScreen({
       </div>
 
       {!readOnly ? (
-        panel?.kind === "photo" ? (
-          <PhotoAddPanel key={panel.key} initialMeal={panel.meal} onClose={() => setPanel(null)} onAdd={addPhoto} />
-        ) : panel ? (
-          <FoodAddPanel
-            key={panel.key}
-            initialMeal={panel.meal}
-            own={own}
-            recent={recent}
-            onClose={() => setPanel(null)}
-            onAddTyped={addTyped}
-            onAddList={addList}
-          />
-        ) : (
-          <div className="grid grid-cols-[1fr_auto] gap-2">
-            <button
-              type="button"
-              onClick={() => openPanel(null)}
-              className={`min-h-12 text-base ${buttonClass}`}
-            >
-              <Plus aria-hidden size={18} strokeWidth={1.75} />
-              Add food
-            </button>
-            <button
-              type="button"
-              onClick={() => openPanel(null, "photo")}
-              className={`min-h-12 px-5 text-base ${secondaryButtonClass}`}
-            >
-              <Camera aria-hidden size={18} strokeWidth={1.75} className="text-muted" />
-              Add photo
-            </button>
-          </div>
-        )
+        <div className="grid grid-cols-[1fr_auto] gap-2">
+          <button
+            type="button"
+            onClick={() => openPanel(null)}
+            className={`min-h-12 text-base ${buttonClass}`}
+          >
+            <Plus aria-hidden size={18} strokeWidth={1.75} />
+            Add food
+          </button>
+          <button
+            type="button"
+            onClick={() => openPanel(null, "photo")}
+            className={`min-h-12 px-5 text-base ${secondaryButtonClass}`}
+          >
+            <Camera aria-hidden size={18} strokeWidth={1.75} className="text-muted" />
+            Add photo
+          </button>
+        </div>
+      ) : null}
+
+      {/* A sheet, so the "+" on any meal opens where the thumb is, however far down the page. */}
+      {!readOnly && panel ? (
+        <BottomSheet
+          key={panel.key}
+          open
+          onClose={() => setPanel(null)}
+          label={panel.kind === "photo" ? "Add a photo" : "Add food"}
+          header={
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold">{panel.kind === "photo" ? "Add a photo" : "Add food"}</h2>
+              <SheetClose />
+            </div>
+          }
+        >
+          {panel.kind === "photo" ? (
+            <PhotoAddPanel inSheet initialMeal={panel.meal} onClose={() => setPanel(null)} onAdd={addPhoto} />
+          ) : (
+            <FoodAddPanel
+              inSheet
+              initialMeal={panel.meal}
+              own={own}
+              recent={recent}
+              onClose={() => setPanel(null)}
+              onAddTyped={addTyped}
+              onAddList={addList}
+            />
+          )}
+        </BottomSheet>
       ) : null}
 
       {optimistic.meals.map((group) => (
@@ -224,7 +241,7 @@ export function FoodScreen({
             </span>
           </div>
           {group.entries.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-line-strong px-4 py-4 text-center text-sm text-muted">Nothing logged</p>
+            <p className="border-b border-line pb-2 text-sm text-muted">Nothing logged</p>
           ) : (
             <ul className={`divide-y divide-line overflow-hidden ${cardClass}`}>
               {group.entries.map((entry) =>

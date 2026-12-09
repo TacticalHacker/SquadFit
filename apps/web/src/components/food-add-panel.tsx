@@ -26,20 +26,24 @@ export interface AddPanelProps {
   onClose: () => void;
   onAddTyped: (input: { meal: Meal; name: string; calories: number; macros: Macros | null }) => void;
   onAddList: (input: { meal: Meal; result: FoodResult; servings: number }) => void;
+  /** Inside a BottomSheet: the sheet draws the title and close button. */
+  inSheet?: boolean;
 }
 
-export function FoodAddPanel({ initialMeal, own, recent, onClose, onAddTyped, onAddList }: AddPanelProps) {
+export function FoodAddPanel({ initialMeal, own, recent, onClose, onAddTyped, onAddList, inSheet = false }: AddPanelProps) {
   const [meal, setMeal] = useState<Meal | null>(initialMeal);
   const [tab, setTab] = useState<"find" | "quick">("find");
 
   return (
-    <section aria-label="Add food" className={`flex flex-col gap-4 p-4 sm:p-5 ${cardClass}`}>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Add food</h2>
-        <button type="button" onClick={onClose} className="min-h-11 rounded-md px-2 text-sm text-muted transition-colors duration-150 hover:text-ink">
-          Close
-        </button>
-      </div>
+    <section aria-label="Add food" className={inSheet ? "flex flex-col gap-4 pb-2" : `flex flex-col gap-4 p-4 sm:p-5 ${cardClass}`}>
+      {inSheet ? null : (
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">Add food</h2>
+          <button type="button" onClick={onClose} className="min-h-11 rounded-md px-2 text-sm text-muted transition-colors duration-150 hover:text-ink">
+            Close
+          </button>
+        </div>
+      )}
 
       <div role="group" aria-label="Meal" className="flex flex-wrap gap-2">
         {MEALS.map((m) => (

@@ -22,7 +22,7 @@ import {
 import { Avatar } from "./avatar";
 import { cardClass, linkClass, secondaryButtonClass } from "./form-bits";
 import { InfoTip } from "./info-tip";
-import { RaidSplitBar } from "./raid-split-bar";
+import { RaidBarbell, RaidSplitBar } from "./raid-split-bar";
 
 const STAMP_KEY = (raidId: string) => `sf:raidstamp:v1:${raidId}`;
 
@@ -115,19 +115,7 @@ export function RaidCardBody({ card, timezone, headingId, preview = false }: { c
           {card.split ? (
             <RaidSplitBar split={card.split} totalKg={card.totalKg} targetKg={card.targetKg} pct={card.pct} pace={card.pace} />
           ) : (
-            <div
-              role="progressbar"
-              aria-label="Squad progress"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.min(100, card.pct)}
-              className="relative h-3 overflow-hidden rounded-md bg-surface-2"
-            >
-              <div className="h-full bg-accent-fill" style={{ width: `${Math.min(100, (card.totalKg / card.targetKg) * 100)}%` }} />
-              {card.pace !== null ? (
-                <div aria-hidden className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: `calc(${card.pace * 100}% - 1px)` }} title="Where the squad should be by now" />
-              ) : null}
-            </div>
+            <RaidBarbell totalKg={card.totalKg} targetKg={card.targetKg} pct={card.pct} pace={card.pace} />
           )}
           {card.split && !preview ? <Contributors card={{ ...card, split: card.split }} /> : <p className="text-sm tabular-nums text-ink-2">{youLine(card)}</p>}
         </div>

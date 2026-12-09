@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import type { LeagueResponse, LeagueRow, SquadMember } from "@calci/shared";
 import { LEAGUE_COPY, TITLE_NAME, breakdownItem, endsInLabel, gapLine, leagueWeekLabel, movementLabel, pts } from "@/lib/plain";
@@ -10,15 +10,21 @@ import { BottomSheet, SheetClose } from "./bottom-sheet";
 import { badgeClass, cardClass, linkClass } from "./form-bits";
 import { InfoTip } from "./info-tip";
 
+const OTHER_BARS = ["bg-raid-others-2", "bg-raid-others-1", "bg-raid-others-3"] as const;
+
 type Picked = { member: SquadMember; points: number; breakdown: LeagueRow["breakdown"] };
 
 /**
  * Feature 026: the first section on /squad. One ranked list for this week with movement since yesterday, your gap to
  * the person above, "not started" members grouped unranked, and a tap-for-breakdown sheet (FR-008 – FR-012).
  */
-export function LeagueBoard({ data }: { data: LeagueResponse }) {
+export function LeagueBoard({ data, children }: { data: LeagueResponse; /** The rival line, shown under the ranking. */ children?: ReactNode }) {
   const [picked, setPicked] = useState<Picked | null>(null);
   const you = data.you;
+  // Points bars: lengths relative to this week's leader. You in turmeric, everyone else neutral (as on the Workouts strip).
+  const top = Math.max(1, ...data.rows.map((r) => r.points));
+  let other = 0;
+  const barClass = (isYou: boolean) => (isYou ? "bg-accent-fill" : OTHER_BARS[other++ % OTHER_BARS.length]);
   return (
     <section id="league" aria-labelledby="league-heading" className={`${cardClass} flex flex-col px-3 pt-1 pb-2`}>
       <header className="flex items-center gap-1">
@@ -62,14 +68,17 @@ export function LeagueBoard({ data }: { data: LeagueResponse }) {
                 <Rank rank={r.rank} />
                 <span className="flex min-w-0 flex-1 items-center gap-2">
                   <Avatar displayName={r.member.displayName} avatarUrl={r.member.avatarUrl} userId={r.member.userId} size={32} />
-                  <span className="flex min-w-0 flex-col">
+                  <span className="flex min-w-0 flex-1 flex-col">
                     <span className="flex min-w-0 items-center gap-1.5">
                       <span className={`min-w-0 truncate text-sm ${r.member.isYou ? "font-semibold" : "font-medium"} text-ink`}>
                         {r.member.isYou ? `${r.member.displayName} (you)` : r.member.displayName}
                       </span>
                       <TitleChips titles={r.titles} />
                     </span>
-                    {r.member.isYou && you.gap ? <span className="truncate text-xs text-muted">{gapLine(you.gap)}</span> : null}
+                    <span aria-hidden className="mt-1 block h-2 overflow-hidden rounded-sm bg-surface-2">
+                      <span className={`block h-full rounded-sm ${barClass(r.member.isYou)}`} style={{ width: `${Math.max(4, (r.points / top) * 100)}%` }} />
+                    </span>
+                    {r.member.isYou && you.gap ? <span className="truncate pt-0.5 text-xs text-muted">{gapLine(you.gap)}</span> : null}
                   </span>
                 </span>
                 <span className="shrink-0 text-right text-base font-semibold tabular-nums text-ink">{pts(r.points)}</span>
@@ -81,6 +90,8 @@ export function LeagueBoard({ data }: { data: LeagueResponse }) {
       ) : data.lastPodium ? null : (
         <p className="py-3 text-sm text-muted">{LEAGUE_COPY.noPoints}</p>
       )}
+
+      {children}
 
       {data.notStarted.length > 0 ? (
         <div className="flex flex-col gap-2 border-t border-line pt-2 pb-1">

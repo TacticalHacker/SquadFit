@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { forwardRef, useEffect, useState, type ReactNode } from "react";
 import type { RaidSegment, RaidSplit } from "@calci/shared";
 import { raidOthers, raidSegment } from "@/lib/plain";
 import { Avatar } from "./avatar";
@@ -43,6 +43,8 @@ export function RaidSplitBar({
   const [open, setOpen] = useState<string | null>(null);
   const [row, setRow] = useState<HTMLUListElement | null>(null);
   const px = useWidth(row);
+  const [bar, setBar] = useState<HTMLDivElement | null>(null);
+  const barPx = useWidth(bar);
 
   const placed = layout(segments, scale);
   const end = placed.length > 0 ? placed[placed.length - 1]!.left + placed[placed.length - 1]!.width : 0;
@@ -53,50 +55,52 @@ export function RaidSplitBar({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <div
-        role="progressbar"
-        aria-label="Squad progress"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.min(100, pct)}
-        className={`relative ${compact ? "h-1.5" : "h-3"} overflow-hidden rounded-md bg-surface-2`}
-      >
-        {placed.map((p) =>
-          compact ? (
+      {compact ? (
+        <div
+          role="progressbar"
+          aria-label="Squad progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.min(100, pct)}
+          className="relative h-1.5 overflow-hidden rounded-md bg-surface-2"
+        >
+          {placed.map((p) => (
             <div
               key={p.seg.userId}
               aria-hidden
               className={`absolute inset-y-0 transition-[width] duration-500 ${p.seg.isYou ? "bg-accent-fill" : OTHER_SHADES[p.index % OTHER_SHADES.length]}`}
               style={{ left: `${p.left}%`, width: `max(${MIN_SEGMENT}, calc(${p.width}% - 2px))` }}
             />
-          ) : (
-          <button
-            key={p.seg.userId}
-            type="button"
-            aria-label={raidSegment(p.seg.isYou ? "You" : p.seg.displayName, p.seg.kg, p.seg.sessions)}
-            aria-pressed={open === p.seg.userId}
-            onClick={() => toggle(p.seg.userId)}
-            className={`absolute inset-y-0 ${p.shade} ${p.seg.isYou ? "ring-2 ring-inset ring-ink" : ""}`}
-            style={{ left: `${p.left}%`, width: `max(${MIN_SEGMENT}, calc(${p.width}% - 2px))` }}
-          />
-          ),
-        )}
-        {others ? (
-          <div
-            aria-label={raidOthers}
-            className="absolute inset-y-0 bg-line-strong"
-            style={{ left: `${others.left}%`, width: `max(${MIN_SEGMENT}, calc(${others.width}% - 2px))` }}
-          />
-        ) : null}
-        {pace !== null ? (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-ink"
-            style={{ left: `calc(${(pace * targetKg * 100) / scale}% - 1px)` }}
-            title="Where the squad should be by now"
-          />
-        ) : null}
-      </div>
+          ))}
+          {others ? (
+            <div aria-hidden className="absolute inset-y-0 bg-line-strong" style={{ left: `${others.left}%`, width: `max(${MIN_SEGMENT}, calc(${others.width}% - 2px))` }} />
+          ) : null}
+          {pace !== null ? (
+            <div aria-hidden className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-ink" style={{ left: `calc(${(pace * targetKg * 100) / scale}% - 1px)` }} />
+          ) : null}
+        </div>
+      ) : (
+        <Barbell ref={setBar} pct={pct} pace={pace === null ? null : (pace * targetKg * 100) / scale}>
+          {placed.map((p) => (
+            <button
+              key={p.seg.userId}
+              type="button"
+              aria-label={raidSegment(p.seg.isYou ? "You" : p.seg.displayName, p.seg.kg, p.seg.sessions)}
+              aria-pressed={open === p.seg.userId}
+              onClick={() => toggle(p.seg.userId)}
+              className="absolute inset-y-0 flex touch-manipulation gap-0.5"
+              style={{ left: `${p.left}%`, width: `max(${MIN_SEGMENT}, calc(${p.width}% - 2px))` }}
+            >
+              <Plates count={plateCount(p.width, barPx)} className={`${p.shade} ${p.seg.isYou ? "border-ink border-[1.5px]" : "border-line-strong"}`} />
+            </button>
+          ))}
+          {others ? (
+            <div aria-label={raidOthers} role="img" className="absolute inset-y-0 flex gap-0.5" style={{ left: `${others.left}%`, width: `max(${MIN_SEGMENT}, calc(${others.width}% - 2px))` }}>
+              <Plates count={plateCount(others.width, barPx)} className="border-line-strong bg-line-strong" />
+            </div>
+          ) : null}
+        </Barbell>
+      )}
 
       {segments.length > 0 && !compact ? (
         <ul ref={setRow} aria-label="Who took part" className="relative h-7">
@@ -136,6 +140,66 @@ export function RaidSplitBar({
         </p>
       )}
     </div>
+  );
+}
+
+/** About one plate per 14 px of a share; every share shows at least one. */
+const PLATE_PX = 14;
+const plateCount = (widthPct: number, barPx: number) => Math.max(1, Math.floor(((widthPct / 100) * barPx) / PLATE_PX));
+
+function Plates({ count, className }: { count: number; className: string }) {
+  return (
+    <>
+      {Array.from({ length: count }, (_, i) => (
+        <span key={i} aria-hidden className={`h-full min-w-0 flex-1 rounded-sm border ${className}`} />
+      ))}
+    </>
+  );
+}
+
+/**
+ * The raid as one barbell the squad loads together: a bar runs the full length (the target), each member's share is a
+ * run of plates in the order they first contributed (never sorted), and the dark tick is where the squad should be by now.
+ */
+const Barbell = forwardRef<HTMLDivElement, { pct: number; pace: number | null; children: ReactNode }>(function Barbell({ pct, pace, children }, ref) {
+  return (
+    <div className="flex h-12 items-center gap-0.5">
+      <span aria-hidden className="h-2 w-4 shrink-0 rounded-sm bg-line-strong" />
+      <span aria-hidden className="h-7 w-2 shrink-0 rounded-sm bg-ink-2" />
+      <div
+        ref={ref}
+        role="progressbar"
+        aria-label="Squad progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.min(100, pct)}
+        className="relative h-full min-w-0 flex-1"
+      >
+        <span aria-hidden className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-sm bg-line-strong" />
+        {children}
+        {pace !== null ? (
+          <div aria-hidden className="pointer-events-none absolute -inset-y-1 z-10 w-0.5 bg-ink" style={{ left: `calc(${pace}% - 1px)` }} title="Where the squad should be by now" />
+        ) : null}
+      </div>
+      <span aria-hidden className="h-5 w-1.5 shrink-0 rounded-sm bg-line-strong" />
+    </div>
+  );
+});
+
+/** A whole-squad bar with no split (contributors hidden): the same barbell, one run of plates. */
+export function RaidBarbell({ totalKg, targetKg, pct, pace }: { totalKg: number; targetKg: number; pct: number; pace: number | null }) {
+  const [bar, setBar] = useState<HTMLDivElement | null>(null);
+  const px = useWidth(bar);
+  const scale = Math.max(totalKg, targetKg);
+  const width = scale > 0 ? (totalKg / scale) * 100 : 0;
+  return (
+    <Barbell ref={setBar} pct={pct} pace={pace === null ? null : (pace * targetKg * 100) / scale}>
+      {totalKg > 0 ? (
+        <div aria-hidden className="absolute inset-y-0 left-0 flex gap-0.5" style={{ width: `max(${MIN_SEGMENT}, ${width}%)` }}>
+          <Plates count={plateCount(width, px)} className="border-line-strong bg-accent-fill" />
+        </div>
+      ) : null}
+    </Barbell>
   );
 }
 

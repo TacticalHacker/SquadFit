@@ -39,7 +39,7 @@ import { EQUIPMENT_COPY, PAST_COPY, UNTICKED_COPY, kg, prAnnounce, untickedTitle
 import { browserStorage, clearDraft, loadDraft, saveDraft } from "@/lib/gym-draft";
 import { answerPastLogs, removeGymEntry, saveGymEntry } from "@/server/actions/gym";
 import { confirmJump } from "@/server/actions/squad";
-import { AlertTriangle, Check, Star } from "lucide-react";
+import { AlertTriangle, Check, Plus, Star } from "lucide-react";
 import { BottomSheet, SheetClose } from "./bottom-sheet";
 import { buttonClass, chipClass, dangerLinkClass, noticeErrorClass, noticeWarnClass, secondaryButtonClass } from "./form-bits";
 import { InfoTip } from "./info-tip";
@@ -448,16 +448,16 @@ function StrengthBody({
   return (
     <>
       {chip ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Equipment" className="flex flex-wrap gap-1.5">
+        <div className="flex items-center gap-2">
+          <div role="group" aria-label="Equipment" className="no-scrollbar -my-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1">
             {options.map((o) => (
-              <button key={o} type="button" disabled={disabled} aria-pressed={o === chip} onClick={() => dispatch({ type: "equipment", value: o })} className={chipClass(o === chip)}>
+              <button key={o} type="button" disabled={disabled} aria-pressed={o === chip} onClick={() => dispatch({ type: "equipment", value: o })} className={chipClass(o === chip, true)}>
                 {EQUIPMENT_LABELS[o]}
               </button>
             ))}
           </div>
           {supportsOneArm(chip) ? (
-            <button type="button" disabled={disabled} aria-pressed={state.oneArm === true} onClick={() => dispatch({ type: "oneArm", value: !state.oneArm })} className={`ml-auto ${chipClass(state.oneArm === true)}`}>
+            <button type="button" disabled={disabled} aria-pressed={state.oneArm === true} onClick={() => dispatch({ type: "oneArm", value: !state.oneArm })} className={chipClass(state.oneArm === true, true)}>
               {state.oneArm ? EQUIPMENT_COPY.oneArm : EQUIPMENT_COPY.bothArms}
             </button>
           ) : null}
@@ -465,7 +465,7 @@ function StrengthBody({
       ) : null}
 
       <div className="grid grid-cols-2 gap-2">
-        <div className="flex flex-col items-center gap-1 rounded-md border border-line py-2">
+        <div className="flex flex-col items-center gap-0.5">
           <span className="eyebrow">Sets</span>
           <Stepper
             label="sets"
@@ -479,7 +479,7 @@ function StrengthBody({
             </span>
           </Stepper>
         </div>
-        <div className="flex flex-col items-center gap-1 rounded-md border border-line py-2">
+        <div className="flex flex-col items-center gap-0.5">
           <span className="eyebrow">Default reps</span>
           <Stepper
             label="default reps"
@@ -502,16 +502,15 @@ function StrengthBody({
         </div>
       </div>
 
-      <div className="eyebrow flex items-center gap-1 rounded-md bg-surface-2 px-1 py-1.5">
+      {copy ? (
+        <p className="-my-2 flex items-center text-sm text-ink-2">
+          <span className="min-w-0">{copy.header}</span>
+          <InfoTip title={copy.header} text={copy.tip} />
+        </p>
+      ) : null}
+      <div className="eyebrow flex items-center gap-1 whitespace-nowrap rounded-md bg-surface-2 px-1 py-1.5">
         <span className="w-6">#</span>
-        <span className="flex flex-1 items-center justify-center gap-0.5 text-center">
-          {copy ? copy.header : "kg"}
-          {copy ? (
-            <span className="-my-3">
-              <InfoTip title={copy.header} text={copy.tip} />
-            </span>
-          ) : null}
-        </span>
+        <span className="flex-1 text-center">kg</span>
         <span className="flex-1 text-center">{state.oneArm ? "Reps per arm" : "Reps"}</span>
         <span className="w-11 text-center">Done</span>
       </div>
@@ -527,7 +526,7 @@ function StrengthBody({
           return (
             <li
               key={i}
-              className="relative flex items-center gap-1 px-1 py-1.5"
+              className="relative flex items-start gap-1 px-1 py-1.5"
             >
               {prSet === i ? (
                 <Star aria-hidden size={12} strokeWidth={1.75} className="fade-in absolute right-0 top-0.5 fill-accent-fill text-accent" />
@@ -595,6 +594,17 @@ function StrengthBody({
           );
         })}
       </ol>
+      {!disabled && state.rows.length < GYM_MAX_SETS ? (
+        // The next set where the thumb already is; it copies the last set like the Sets stepper does.
+        <button
+          type="button"
+          onClick={() => dispatch({ type: "addSet" })}
+          className="-mt-2 flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-md text-sm font-medium text-ink-2 transition-colors duration-150 hover:bg-press active:bg-press active:duration-0"
+        >
+          <Plus aria-hidden size={16} strokeWidth={1.75} />
+          Add set
+        </button>
+      ) : null}
       {platesFor !== null ? <PlatesSheet onClose={() => setPlatesFor(null)} onUse={(value) => dispatch({ type: "setWeight", index: platesFor, value })} /> : null}
     </>
   );

@@ -18,7 +18,6 @@ import {
   type GymExerciseView,
   type GymSaveResult,
   type GymView,
-  type MuscleGroup,
   type MuscleRegion,
   type Preset,
 } from "@calci/shared";
@@ -33,7 +32,7 @@ import { GymDrawer } from "./gym-drawer";
 import { BottomSheet, SheetClose } from "./bottom-sheet";
 import { buttonClass, chipClass, noticeWarnClass } from "./form-bits";
 import { MuscleHeatmap } from "./muscle-heatmap";
-import { MusclePills } from "./muscle-pills";
+import { MusclePills, type GymTab } from "./muscle-pills";
 import { ShareButton } from "./share-button";
 import { Toast } from "./toast";
 import { UNTICKED_COPY, draftReviewLine, leagueToast, programToast, prToast, repeatLabel } from "@/lib/plain";
@@ -94,9 +93,11 @@ export function GymScreen({
   const router = useRouter();
   const [view, setView] = useState(initialView);
   const [seen, setSeen] = useState(initialView);
-  const [group, setGroup] = useState<MuscleGroup>(() => {
+  // Opens on "Today" once anything is logged, so a reload mid-session shows what was just done.
+  const [group, setGroup] = useState<GymTab>(() => {
     const target = initialView.exercises.find((e) => e.exerciseId === initialOpenId);
-    return target?.group ?? "chest";
+    if (target && !target.entry) return target.group;
+    return initialView.exercises.some((e) => e.entry) ? "today" : (target?.group ?? "chest");
   });
   const [query, setQuery] = useState("");
   // Feature 018: "Show exercises" from the muscle heatmap; cleared by a pill, a search or another day.
@@ -113,7 +114,12 @@ export function GymScreen({
   // A refresh or navigation delivered a new server view: adopt it.
   if (seen !== initialView) {
     // Saves also deliver a new view (router.refresh); only a different day drops the muscle filter.
-    if (initialView.date !== seen.date) setRegion(null);
+    if (initialView.date !== seen.date) {
+      setRegion(null);
+      const logged = initialView.exercises.some((e) => e.entry !== null);
+      if (logged) setGroup("today");
+      else if (group === "today") setGroup("chest");
+    }
     setSeen(initialView);
     setView(initialView);
   }
@@ -148,9 +154,14 @@ export function GymScreen({
   const trained = view.exercises.some((e) => e.entry && (e.entry.exerciseKind === "cardio" || (e.entry.sets ?? []).some((s) => s.completed)));
   // Logged-on-this-day exercises first, then the rest in their usual order (stable sort).
   const shown = useMemo(() => {
-    const list = region ? exercisesForRegion(view.exercises, region) : filterExercises(view.exercises, group, query);
+    const list = region
+      ? exercisesForRegion(view.exercises, region)
+      : group === "today" && query.trim() === ""
+        ? view.exercises.filter((e) => e.entry !== null || drafts.has(e.exerciseId))
+        : filterExercises(view.exercises, group === "today" ? "chest" : group, query);
     return [...list].sort((a, b) => Number(b.entry !== null) - Number(a.entry !== null));
-  }, [view.exercises, group, query, region]);
+  }, [view.exercises, group, query, region, drafts]);
+  const hasToday = drafts.size > 0 || view.exercises.some((e) => e.entry !== null);
   const muscleLoad = useMemo(() => dayMuscleLoad(view.exercises.flatMap((e) => (e.entry ? [e.entry] : []))), [view.exercises]);
   const showMap = hasMuscleLoad(muscleLoad);
   // Hidden until a set is logged, then a chip row; the figures open only on request, remembered for that day.
@@ -340,6 +351,7 @@ export function GymScreen({
         <MusclePills
           value={group}
           dimmed={query.trim() !== "" || region !== null}
+          showToday={hasToday || group === "today"}
           onChange={(g) => {
             setGroup(g);
             setQuery("");
@@ -359,7 +371,7 @@ export function GymScreen({
       <ExerciseList
         exercises={shown}
         drafts={drafts}
-        showGroup={query.trim() !== "" || region !== null}
+        showGroup={query.trim() !== "" || region !== null || group === "today"}
         canAdd={editable}
         editable={editable}
         onOpen={(id) => {
@@ -434,7 +446,7 @@ export function GymScreen({
       {sheet ? (
         <CustomExerciseSheet
           editing={sheet.editing}
-          defaultGroup={group}
+          defaultGroup={group === "today" ? "chest" : group}
           onClose={() => setSheet(null)}
           onSaved={onExerciseSaved}
           onRemoved={onExerciseRemoved}

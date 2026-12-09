@@ -1,0 +1,55 @@
+import Link from "next/link";
+import type { PulseMember } from "@calci/shared";
+import { SQUAD_TODAY_COPY, trainedTodayLine } from "@/lib/plain";
+import { Avatar } from "./avatar";
+
+const AVATAR = 44;
+
+/**
+ * Top of /squad: who trained today (same data and order as the Workouts strip, `GET /squad/pulse`). A ring = trained
+ * today; a breathing ring = training now (opt-in, feature 023). Each face opens that member's workouts for today.
+ */
+export function SquadToday({ members }: { members: readonly PulseMember[] }) {
+  if (members.length < 2) return null;
+  const trained = members.filter((m) => m.trainedToday).length;
+  return (
+    <section aria-labelledby="today-heading" className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="today-heading" className="text-xl font-semibold">
+          {SQUAD_TODAY_COPY.heading}
+        </h2>
+        <Link href="/squad/today" className="inline-flex min-h-11 items-center text-sm text-muted tabular-nums hover:text-ink">
+          {trainedTodayLine(trained, members.length)}
+        </Link>
+      </div>
+      <ul aria-label="Squad members today" className="no-scrollbar fade-right -mx-1 flex gap-1 overflow-x-auto px-1">
+        {members.map((m) => {
+          const ring = m.trainedToday || m.trainingNow;
+          return (
+            <li key={m.userId} className="shrink-0">
+              <Link
+                href={`/squad/today#member-${m.userId}`}
+                className="flex w-20 flex-col items-center gap-1 rounded-md py-1 transition-colors duration-150 active:bg-press active:duration-0"
+              >
+                <span className="relative grid size-14 place-items-center">
+                  {ring ? (
+                    <span aria-hidden className={`absolute inset-0 rounded-full border-[3px] border-accent-fill ${m.trainingNow ? "training-ring" : ""}`} />
+                  ) : null}
+                  <span className={ring ? "" : "opacity-45 grayscale"}>
+                    <Avatar displayName={m.displayName} avatarUrl={m.avatarUrl} userId={m.userId} size={AVATAR} />
+                  </span>
+                </span>
+                <span className={`w-full truncate text-center text-sm ${m.isYou ? "font-semibold" : "font-medium"} text-ink`}>
+                  {m.isYou ? SQUAD_TODAY_COPY.you : m.displayName}
+                </span>
+                <span className={`text-xs ${m.trainingNow ? "font-semibold text-accent" : "text-muted"}`}>
+                  {m.trainingNow ? SQUAD_TODAY_COPY.now : m.trainedToday ? SQUAD_TODAY_COPY.trained : SQUAD_TODAY_COPY.notYet}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

@@ -4,14 +4,29 @@ import { useEffect, useRef } from "react";
 import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, type MuscleGroup } from "@calci/shared";
 
 /** Sticky, sideways-scrolling muscle-group tab bar with underlines (FR-003). Only this bar scrolls sideways, never the page. */
-export function MusclePills({ value, onChange, dimmed }: { value: MuscleGroup; onChange: (g: MuscleGroup) => void; dimmed: boolean }) {
+/** "today" = the exercises logged (or drafted) on this day, across every group. */
+export type GymTab = MuscleGroup | "today";
+
+export function MusclePills({
+  value,
+  onChange,
+  dimmed,
+  showToday,
+}: {
+  value: GymTab;
+  onChange: (g: GymTab) => void;
+  dimmed: boolean;
+  /** Offer the "Today" tab (only once something is logged or drafted on this day). */
+  showToday: boolean;
+}) {
+  const tabs: readonly GymTab[] = showToday ? ["today", ...MUSCLE_GROUPS] : MUSCLE_GROUPS;
   const selected = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     selected.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [value]);
   return (
     <div role="group" aria-label="Muscle group" className="no-scrollbar fade-right -mx-4 flex snap-x overflow-x-auto px-2">
-      {MUSCLE_GROUPS.map((g) => {
+      {tabs.map((g) => {
         const active = g === value && !dimmed;
         return (
           <button
@@ -24,7 +39,7 @@ export function MusclePills({ value, onChange, dimmed }: { value: MuscleGroup; o
               active ? "border-accent-fill text-accent" : "border-transparent text-muted hover:text-ink"
             }`}
           >
-            {MUSCLE_GROUP_LABELS[g]}
+            {g === "today" ? "Today" : MUSCLE_GROUP_LABELS[g]}
           </button>
         );
       })}

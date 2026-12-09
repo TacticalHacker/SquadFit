@@ -312,3 +312,12 @@ AWS runs only in **ap-south-1** (`AWS_REGION` in `infra/lib/config.ts`): CDK sta
 - Library: 49 built-ins with `equipment { options, default, ask }` and `aliases` (search and name matching include them). Merged ids are in `MERGED_EXERCISES` (never reuse them; saves to them land on the target). "Barbell Row" is now "Bent-Over Row" (same id).
 - Past logs: where `ask`, the set sheet asks once per exercise; the answer goes through `PUT …/{exerciseId}/confirm` with `{ pastLogs }` (`lib/past-logs.ts`; no new route, the Api stack is at 496 of 500). Rewrites of history keep `updatedAt`, `doneAt` and `jumpConfirmedAt`.
 - Operator: `pnpm admin gym equipment-migrate [--apply]` (preview by default, safe to re-run; `lib/equipment-migrate.ts`). Rollout: web first, API right after (ideally just after the Monday league close), then the migration at once. Do **not** re-run `squad league-backfill`.
+
+## Squad and logging UI refresh
+
+- Phones get a fixed bottom tab bar (`BottomNav` in `components/nav-links.tsx`); the header tabs show from `sm` up. The app layout pads the bottom for it, and the `Toast` sits above it. Bottom sheets are `<dialog>`s, so they cover it.
+- `/squad` order: prompts/hidden notice → `SquadToday` (who trained today, from `GET /squad/pulse`; no new route) → `LeagueBoard` with points bars and the `RivalCard` inside it (`embedded`) → `ProgramCard` → `RaidCard` → feed → weight card → `TitleRace`. The page `<h1>` is screen-reader only.
+- The full raid card draws a barbell (`Barbell`, `RaidBarbell` in `raid-split-bar.tsx`): plates in first-contributed order, about one per 14 px. The same split rules apply, and the Workouts strip keeps the thin `compact` bar.
+- Feed session cards lead with their first PR; every PR is still listed when the card opens.
+- Gym list: a "Today" tab (`GymTab` in `muscle-pills.tsx`) lists the day's logged and drafted exercises, and the list opens on it once anything is logged. The set sheet has an "Add set" button under the rows.
+- Food: "Add food" and "Add photo" open in a `BottomSheet` (`inSheet` on both panels); empty meals are one line.

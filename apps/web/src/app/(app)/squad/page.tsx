@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
-import { LeagueResponseSchema, ProgramCardResponseSchema, RaidCardResponseSchema, SquadFeedSchema, WeightViewSchema, localDate } from "@calci/shared";
+import { LeagueResponseSchema, ProgramCardResponseSchema, RaidCardResponseSchema, SquadFeedSchema, SquadPulseSchema, WeightViewSchema, localDate } from "@calci/shared";
 import { BodyweightSquadCard } from "@/components/bodyweight-squad-card";
 import { linkClass, noticeWarnClass } from "@/components/form-bits";
 import { LeagueBoard } from "@/components/league-board";
@@ -10,6 +10,7 @@ import { ProgramCard } from "@/components/program-card";
 import { RaidCard } from "@/components/raid-card";
 import { RivalCard } from "@/components/rival-card";
 import { SquadFeed } from "@/components/squad-feed";
+import { SquadToday } from "@/components/squad-today";
 import { TargetsPrompt } from "@/components/targets-prompt";
 import { TitleRace } from "@/components/title-race";
 import { apiFetch } from "@/server/api";
@@ -18,13 +19,13 @@ import { requireProfile } from "@/server/session";
 export const metadata = { title: "Squad · SquadFit" };
 
 /**
- * Feature 026: League board, Rival card, Raid, Feed, Title race (FR-031). One-time prompts and the hidden notice stay
+ * Today (who trained), the league with the rival line inside it, Program, Raid, Feed, Title race. One-time prompts and the hidden notice stay
  * above the league. Your own bodyweight card sits under the feed (only you see it).
  */
 async function SquadContent() {
   const { profile } = await requireProfile();
 
-  const [league, feed, raid, weight, program] = await Promise.all([
+  const [league, feed, raid, weight, program, pulse] = await Promise.all([
     apiFetch("/squad/league", { schema: LeagueResponseSchema }),
     // The feed is secondary: a failed fetch must not take the league down.
     apiFetch("/squad/feed?limit=5", { schema: SquadFeedSchema }).catch(() => null),
@@ -34,11 +35,13 @@ async function SquadContent() {
     apiFetch("/me/weight?range=M", { schema: WeightViewSchema }).catch(() => null),
     // Feature 027: the live/upcoming program card; a failure just hides it.
     apiFetch("/squad/program", { schema: ProgramCardResponseSchema }).catch(() => null),
+    // Who trained today (the Workouts strip's data); a failure just hides the section.
+    apiFetch("/squad/pulse", { schema: SquadPulseSchema }).catch(() => null),
   ]);
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className="text-3xl font-semibold tracking-[-0.02em]">Squad</h1>
+      <h1 className="sr-only">Squad</h1>
       {league.viewer.targetsPrompt ? <TargetsPrompt calories={profile.dailyCalorieTarget} protein={profile.dailyProteinTarget} /> : null}
       {league.viewer.nutritionPrompt ? <NutritionCard /> : null}
       {league.viewer.hidden ? (
@@ -51,8 +54,10 @@ async function SquadContent() {
         </p>
       ) : null}
 
-      <LeagueBoard data={league} />
-      <RivalCard data={league} />
+      {pulse ? <SquadToday members={pulse.members} /> : null}
+      <LeagueBoard data={league}>
+        <RivalCard data={league} embedded />
+      </LeagueBoard>
       {program ? <ProgramCard data={program} today={localDate(new Date(), profile.timezone)} /> : null}
       {raid ? <RaidCard data={raid} timezone={profile.timezone} /> : null}
 

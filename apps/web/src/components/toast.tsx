@@ -16,7 +16,7 @@ export function Toast({ message, onDone }: { message: string | null; onDone: () 
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4"
     >
       {message ? (
         <button

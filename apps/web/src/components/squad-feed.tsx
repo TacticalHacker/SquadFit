@@ -11,12 +11,25 @@ import { Reactions } from "./reactions";
  * the member posted one; the exercises and PRs open on tap.
  */
 function WorkoutPost({ w }: { w: FeedWorkout }) {
+  const top = w.prs[0];
   const headline = [w.durationMin > 0 ? minutes(w.durationMin) : null, exercisesCount(w.exerciseCount), w.liftsImproved > 0 ? liftsImproved(w.liftsImproved) : null].filter(Boolean).join(" · ");
   return (
     <div className="mt-2 flex flex-col gap-2">
       {w.photoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- short-lived presigned S3 URL; next/image can't optimise it
         <img src={w.photoUrl} alt="Workout photo" className="max-h-80 w-full rounded-md object-cover" />
+      ) : null}
+      {top ? (
+        // The session's best moment leads the card; every PR is still listed when it opens.
+        <p className="flex items-start gap-2 text-accent">
+          <Trophy aria-hidden size={18} strokeWidth={1.75} className="mt-0.5 shrink-0" />
+          <span className="min-w-0">
+            <span className="block text-xs font-medium">{NEW_PB}</span>
+            <span className="block text-base font-semibold tracking-[-0.01em] text-ink">
+              {withVariant(top.name, top)} {sharePrValue(top)}
+            </span>
+          </span>
+        </p>
       ) : null}
       <details className="group rounded-md border border-line bg-paper">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm text-muted">

@@ -10,8 +10,11 @@ export function PhotoAddPanel({
   initialMeal,
   onClose,
   onAdd,
+  inSheet = false,
 }: {
   initialMeal: Meal | null;
+  /** Inside a BottomSheet: the sheet draws the title and close button. */
+  inSheet?: boolean;
   onClose: () => void;
   onAdd: (input: { meal: Meal; caption: string; photo: ReducedPhoto }) => void;
 }) {
@@ -44,13 +47,15 @@ export function PhotoAddPanel({
   }
 
   return (
-    <section aria-label="Add a photo meal" className={`flex flex-col gap-4 p-4 sm:p-5 ${cardClass}`}>
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Add a photo</h2>
-        <button type="button" onClick={onClose} className="min-h-11 rounded-md px-2 text-sm text-muted transition-colors duration-150 hover:text-ink">
-          Cancel
-        </button>
-      </div>
+    <section aria-label="Add a photo meal" className={inSheet ? "flex flex-col gap-4 pb-2" : `flex flex-col gap-4 p-4 sm:p-5 ${cardClass}`}>
+      {inSheet ? null : (
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Add a photo</h2>
+          <button type="button" onClick={onClose} className="min-h-11 rounded-md px-2 text-sm text-muted transition-colors duration-150 hover:text-ink">
+            Cancel
+          </button>
+        </div>
+      )}
 
       <label htmlFor={`${id}-file`} className="flex cursor-pointer flex-col items-center gap-2 rounded-md border border-dashed border-line-strong bg-paper p-4 text-center text-sm text-muted focus-within:shadow-[var(--focus-ring)]">
         {photo ? (

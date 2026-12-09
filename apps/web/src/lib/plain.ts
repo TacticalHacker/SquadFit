@@ -447,6 +447,15 @@ export const PULSE_COPY = {
   settingHint: "Your squad sees \"training now\" for 45 minutes after you tick a set. Off: they only see that you trained today.",
 } as const;
 
+/** The "Today" section at the top of /squad. */
+export const SQUAD_TODAY_COPY = {
+  heading: "Today",
+  you: "You",
+  trained: "Trained",
+  now: "Training now",
+  notYet: "Not yet",
+} as const;
+
 const tonnes = (n: number) => nf.format(Math.round(n / 100) / 10);
 export const trainedTodayLine = (trained: number, total: number) => (trained >= total ? "Whole squad trained today" : `${nf.format(trained)} of ${nf.format(total)} trained today`);
 /** Never includes the viewer (the caller leaves them out). */

@@ -23,8 +23,8 @@ export const cardClass = "rounded-lg border border-line bg-surface shadow-card";
 export const iconButtonClass = `grid min-h-11 min-w-11 shrink-0 touch-manipulation select-none place-items-center rounded-md bg-surface-2 text-ink ${motion} hover:bg-line active:bg-line-strong active:duration-0 disabled:text-faint disabled:hover:bg-surface-2`;
 
 /** Chip / toggle. Selected uses accent-soft + accent border/text. */
-export const chipClass = (selected: boolean) =>
-  `inline-flex min-h-11 shrink-0 touch-manipulation items-center justify-center rounded-full border px-4 text-sm font-medium ${motion} ${
+export const chipClass = (selected: boolean, compact = false) =>
+  `inline-flex min-h-11 shrink-0 touch-manipulation items-center justify-center rounded-full border ${compact ? "px-3" : "px-4"} text-sm font-medium ${motion} ${
     selected ? "border-accent bg-accent-soft text-accent" : "border-line-strong bg-surface text-ink hover:bg-surface-2 active:bg-line active:duration-0"
   }`;
 
