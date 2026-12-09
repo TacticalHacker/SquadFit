@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { raidTodayLine, raidTonnesLine, setSummary, stillToContributeLine, trainedTodayLine, trainingNowLine, streakDays, weekCompare } from "./plain";
+import { leagueToast, raidTodayLine, raidTonnesLine, setSummary, stillToContributeLine, trainedTodayLine, trainingNowLine, streakDays, weekCompare } from "./plain";
 
 const s = (weightKg: number, reps: number, completed = true) => ({ weightKg, reps, completed });
 
@@ -23,6 +23,13 @@ describe("plain wording", () => {
   it("hides a zero streak", () => {
     expect(streakDays(0)).toBe("");
     expect(streakDays(9)).toBe("9-day streak");
+  });
+
+  it("keeps a PR in front of the points toast", () => {
+    const l = { added: 40, rank: 1, rankChanged: true };
+    expect(leagueToast(l)).toMatch(/^\+40 pts? · you're #1$/);
+    expect(leagueToast(l, 1)).toMatch(/^★ 1 PR · \+40 pts? · you're #1$/);
+    expect(leagueToast({ ...l, rankChanged: false }, 2)).toMatch(/^★ 2 PRs · \+40 pts?$/);
   });
 });
 

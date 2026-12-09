@@ -9,6 +9,7 @@ import {
   dateRange,
   dayResult,
   isWorkoutEntry,
+  joinDateFor,
   joinUntil,
   localDate,
   memberWindow,
@@ -295,7 +296,7 @@ export async function applyProgramAction(callerId: string, body: ProgramMeReques
   if (!t.ok) return t;
   const fresh = (await deps.profiles.get(callerId)) ?? profile;
   const memberToday = localDate(deps.now(), fresh.timezone);
-  const joinDate = existing?.joinDate ?? (memberToday > program.startDate ? memberToday : program.startDate);
+  const joinDate = joinDateFor(program.startDate, memberToday, existing?.joinDate);
   const { leftAt: _left, ...base } = existing ?? ({} as Partial<Membership>);
   const m: Membership = {
     counted: [],
@@ -374,6 +375,9 @@ async function loadYou(profile: ProfileItem, program: Program, today: string, de
 
   // Own data only, computed on read and never stored (R8).
   const end = [window.to, memberToday].sort()[0]!;
+  // The member's window hasn't started yet (a join date after today): nothing to read, and a backwards key range
+  // would make DynamoDB refuse the whole card.
+  if (end < window.from) return base;
   const gymFrom = addDays(window.from, -28);
   const [weighIns, entries, food] = await Promise.all([
     deps.weights.listRange(profile.userId, addDays(window.from, -7), end),

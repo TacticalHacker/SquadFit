@@ -152,9 +152,9 @@ export function stripLeagueLine(l: { rank: number | null; above: { name: string;
   if (l.leadOver) return `#${l.rank} this week · ${nf.format(l.leadOver.gap)} ahead of ${l.leadOver.name}`;
   return `#${l.rank} this week`;
 }
-/** Toast after a save: "+25 pts · you're #1". */
-export const leagueToast = (l: { added: number; rank: number | null; rankChanged: boolean }) =>
-  `${l.added > 0 ? "+" : "−"}${pts(Math.abs(l.added))}${l.rankChanged && l.rank !== null ? ` · you're #${l.rank}` : ""}`;
+/** Toast after a save: "+25 pts · you're #1"; a PR from the same save leads it ("★ 1 PR · +40 pts"). */
+export const leagueToast = (l: { added: number; rank: number | null; rankChanged: boolean }, prs = 0) =>
+  `${prs > 0 ? `★ ${plural(prs, "PR")} · ` : ""}${l.added > 0 ? "+" : "−"}${pts(Math.abs(l.added))}${l.rankChanged && l.rank !== null ? ` · you're #${l.rank}` : ""}`;
 
 export const TITLE_NAME: Record<TitleId, string> = {
   consistent: "Most Consistent",

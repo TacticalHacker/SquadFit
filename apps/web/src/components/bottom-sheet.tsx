@@ -65,7 +65,7 @@ export function BottomSheet({
   const pos = useRef<SpringState>({ value: 0, velocity: 0 });
   const stop = useRef<(() => SpringState) | null>(null);
   const closing = useRef(false);
-  const drag = useRef<{ startY: number; startPos: number; samples: { y: number; t: number }[] } | null>(null);
+  const drag = useRef<{ pointerId: number; startY: number; startPos: number; samples: { y: number; t: number }[] } | null>(null);
   const onCloseRef = useRef(onClose);
   const onBeforeCloseRef = useRef(onBeforeClose);
   useEffect(() => {
@@ -168,16 +168,17 @@ export function BottomSheet({
   }, [open]);
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    // Let buttons in the header work normally.
-    if (closing.current || (e.target as HTMLElement).closest("button, a, input")) return;
+    // Let buttons in the header work normally; a second finger mid-drag is ignored so the sheet never jumps.
+    if (drag.current || closing.current || (e.target as HTMLElement).closest("button, a, input")) return;
     halt(); // grab it wherever it is right now
-    drag.current = { startY: e.clientY, startPos: pos.current.value, samples: [{ y: e.clientY, t: e.timeStamp }] };
+    drag.current = { pointerId: e.pointerId, startY: e.clientY, startPos: pos.current.value, samples: [{ y: e.clientY, t: e.timeStamp }] };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
-    if (!d) return;
+    // Only the finger that started the drag moves the sheet.
+    if (!d || e.pointerId !== d.pointerId) return;
     const raw = d.startPos + (e.clientY - d.startY);
     paint(raw < 0 ? -rubberband(-raw, height()) : raw);
     d.samples.push({ y: e.clientY, t: e.timeStamp });
@@ -186,8 +187,8 @@ export function BottomSheet({
 
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
+    if (!d || e.pointerId !== d.pointerId) return;
     drag.current = null;
-    if (!d) return;
     const first = d.samples[0]!;
     const dt = (e.timeStamp - first.t) / 1000;
     const velocity = dt > 0 ? (e.clientY - first.y) / dt : 0; // px/s, positive = downward
@@ -218,6 +219,7 @@ export function BottomSheet({
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
+            onLostPointerCapture={onPointerUp}
           >
             <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-full bg-line-strong" />
             {header}

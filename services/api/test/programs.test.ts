@@ -98,6 +98,37 @@ describe("programs: admin and joining (feature 027)", () => {
     expect(p).toMatchObject({ dailyCalorieTarget: 2050, dailyProteinTarget: 150 });
     expect(p?.targetsConfirmedAt).toBeDefined();
   });
+
+  it("moving the start earlier after members joined moves their join date with it", async () => {
+    const { deps, programId, programs, setNow } = await setup(); // starts Mon 14 Dec; today Thu 10 Dec
+    await me(deps, { action: "join", programId, goal: { type: "lose", kg: 4 } });
+    const prev = (await programs.getProgram(programId))!;
+    const edited = await act(deps, programId, { action: "edit", expectedUpdatedAt: prev.updatedAt, input: input({ startDate: "2026-12-11" }) });
+    expect(edited.status).toBe(200);
+    expect((await programs.getMembership("user-2", programId))?.joinDate).toBe("2026-12-11");
+
+    setNow("2026-12-11T06:00:00.000Z"); // day 1
+    const c = await card(deps);
+    expect(c.status).toBe(200);
+    expect(c.body.program).toMatchObject({ status: "live", day: 1 });
+    expect(c.body.you).toMatchObject({ joined: true, joinDate: "2026-12-11", windowDays: 30, target: 20 });
+    expect(c.body.you.today).not.toBeNull();
+  });
+
+  it("a join date stranded after today (data from before the fix) still serves the card and repairs on rejoin", async () => {
+    const { deps, programId, programs, setNow } = await setup();
+    await me(deps, { action: "join", programId, goal: { type: "habit" } });
+    setNow("2026-12-14T06:00:00.000Z");
+    const m = (await programs.getMembership("user-2", programId))!;
+    expect((await programs.putMembership({ ...m, joinDate: "2026-12-21", version: m.version + 1 }, m.version))).toBe("ok");
+
+    const c = await card(deps);
+    expect(c.status).toBe(200);
+    expect(c.body.you.today).toBeNull();
+
+    // Joining again (e.g. changing nothing) puts the window back on the start.
+    expect((await me(deps, { action: "join", programId, goal: { type: "habit" } })).body.you.joinDate).toBe("2026-12-14");
+  });
 });
 
 describe("programs: counting from existing logs", () => {

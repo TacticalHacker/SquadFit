@@ -209,8 +209,9 @@ export function GymScreen({
     (r: GymSaveResult) => {
       // Feature 019: the after-save toast leads with the server's PR count (a held big jump isn't counted).
       if (r.entry) setToast(prToast({ prs: r.prs, volumeKg: r.entry.volumeKg, streakDays: r.streakDays, raidKg: r.raidKg }) || null);
-      // Feature 026: points from this save win the toast ("+25 pts · you're #1"); the figures are the server's.
-      if (r.league && r.league.added !== 0) setToast(leagueToast(r.league));
+      // Feature 026: points from this save win the toast ("+25 pts · you're #1"), but a PR keeps its place in front
+      // ("★ 1 PR · +40 pts"); the figures are the server's.
+      if (r.league && r.league.added !== 0) setToast(leagueToast(r.league, r.entry ? r.prs : 0));
       // Feature 027: the save made today count in the member's program ("Day 9 counts"), after any PR/points line.
       const program = r.program;
       if (program?.newlyCounted) setToast((t) => programToast(program.day, t));

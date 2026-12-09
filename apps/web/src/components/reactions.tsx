@@ -70,7 +70,8 @@ export function Reactions({ id, reactions, canReact }: { id: string; reactions: 
           onClick={() => toggle(type)}
           aria-pressed={state[type].mine}
           aria-label={`${label}, ${state[type].count}`}
-          className={`inline-flex min-h-11 min-w-11 touch-manipulation items-center justify-center gap-1 rounded-md border px-2 text-sm font-medium tabular-nums transition-colors duration-150 active:duration-0 ${
+          // min-w-12 fits the emoji plus a one-digit count, so the first reaction doesn't push its neighbours.
+          className={`inline-flex min-h-11 min-w-12 touch-manipulation items-center justify-center gap-1 rounded-md border px-2 text-sm font-medium tabular-nums transition-colors duration-150 active:duration-0 ${
             state[type].mine ? "border-accent bg-accent-soft text-accent" : "border-line bg-surface text-muted hover:bg-surface-2 active:bg-line"
           }`}
         >

@@ -20,7 +20,9 @@ export function PrSummaryLine({
   /** The normal totals line. */
   children: ReactNode;
 }) {
-  const key = preview ? `${preview.setIndex}:${preview.type}:${preview.value}` : baseline ? "baseline" : "normal";
+  // The value is left out on purpose: stepping a PR set updates the badge text in place instead of
+  // replaying the fade on every tap. A different set or PR type still fades in.
+  const key = preview ? `${preview.setIndex}:${preview.type}` : baseline ? "baseline" : "normal";
   return (
     <div className="flex h-12 flex-col items-center justify-center text-center text-sm">
       <div key={key} className="fade-in flex flex-col items-center">

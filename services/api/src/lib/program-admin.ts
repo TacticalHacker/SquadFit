@@ -110,5 +110,23 @@ export async function updateProgram(programId: string, body: AdminProgramAction,
     }
   }
   if ((await deps.programs.putProgram(next, prev.updatedAt)) === "stale") return { ok: false, response: stale() };
+  if (next.startDate !== prev.startDate) await moveJoinDates(next, deps);
   return { ok: true, program: next };
+}
+
+/**
+ * The start of a program that hasn't begun moved (the date is locked once it's live): everyone who already joined
+ * joined before the start, so their join date is the new start. Without this an earlier start leaves them with a
+ * window that begins in the future (days that should count don't, and the card's reads run backwards).
+ * Version-conditional with one retry, like every membership write.
+ */
+async function moveJoinDates(program: Program, deps: Deps) {
+  for (const listed of await deps.programs.listJoined(program.programId)) {
+    let m: typeof listed | null = listed;
+    for (let attempt = 0; attempt < 2 && m && !m.leftAt && m.joinDate !== program.startDate; attempt++) {
+      const moved = { ...m, joinDate: program.startDate, version: m.version + 1, updatedAt: deps.now().toISOString() };
+      if ((await deps.programs.putMembership(moved, m.version)) === "ok") break;
+      m = await deps.programs.getMembership(m.userId, program.programId);
+    }
+  }
 }
