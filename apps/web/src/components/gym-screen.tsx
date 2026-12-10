@@ -21,7 +21,7 @@ import {
   type MuscleRegion,
   type Preset,
 } from "@calci/shared";
-import { browserStorage, listDraftExerciseIds, loadDraft, pruneDrafts, saveDraft, subscribeDrafts } from "@/lib/gym-draft";
+import { browserStorage, listDraftExerciseIds, listUnsentExerciseIds, loadDraft, pruneDrafts, saveDraft, subscribeDrafts } from "@/lib/gym-draft";
 import { pickRepeatSession } from "@/lib/gym-repeat";
 import { markReviewSeen, reviewSeen, subscribeReview } from "@/lib/draft-review";
 import { hasDayChanged } from "@/lib/rollover";
@@ -134,6 +134,13 @@ export function GymScreen({
     () => "",
   );
   const drafts = useMemo<ReadonlySet<string>>(() => new Set(draftIds ? draftIds.split("|") : []), [draftIds]);
+  // Feature 031: drafts holding sets an automatic save couldn't send ("Not sent").
+  const unsentIds = useSyncExternalStore(
+    subscribeDrafts,
+    () => listUnsentExerciseIds(browserStorage(), username, date).sort().join("|"),
+    () => "",
+  );
+  const unsent = useMemo<ReadonlySet<string>>(() => new Set(unsentIds ? unsentIds.split("|") : []), [unsentIds]);
 
   // Follow local midnight like the Activities tab; an open drawer keeps saving to its own date.
   useEffect(() => {
@@ -205,8 +212,19 @@ export function GymScreen({
 
   const [toast, setToast] = useState<string | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
-  const onSaved = useCallback(
-    (r: GymSaveResult) => {
+  // Feature 031: every save as it returns updates this exercise and the day's totals; nothing else.
+  const onSynced = useCallback((r: GymSaveResult) => {
+    setView((v) => ({
+      ...v,
+      editable: r.editable,
+      summary: r.summary,
+      exercises: v.exercises.map((e) => (e.exerciseId === r.exerciseId ? { ...e, entry: r.entry } : e)),
+    }));
+  }, []);
+  /** Once per closed drawer, with its saves added up (`mergeSaveResults`): one toast and one refresh. */
+  const onSessionEnd = useCallback(
+    (r: GymSaveResult | null) => {
+      if (!r) return;
       // Feature 019: the after-save toast leads with the server's PR count (a held big jump isn't counted).
       if (r.entry) setToast(prToast({ prs: r.prs, volumeKg: r.entry.volumeKg, streakDays: r.streakDays, raidKg: r.raidKg }) || null);
       // Feature 026: points from this save win the toast ("+25 pts · you're #1"), but a PR keeps its place in front
@@ -216,14 +234,7 @@ export function GymScreen({
       const program = r.program;
       if (program?.newlyCounted) setToast((t) => programToast(program.day, t));
       emitSaved({ raidKg: r.raidKg }); // feature 023: "+x kg" on the squad strip's raid bar
-      // Keep every `last`; replace this exercise's entry and the day totals with server truth (SC-006).
-      setView((v) => ({
-        ...v,
-        editable: r.editable,
-        summary: r.summary,
-        exercises: v.exercises.map((e) => (e.exerciseId === r.exerciseId ? { ...e, entry: r.entry } : e)),
-      }));
-      router.refresh(); // week strip and streak are rendered on the server
+      router.refresh(); // week strip, streak and squad strip are rendered on the server
     },
     [router],
   );
@@ -269,30 +280,6 @@ export function GymScreen({
           ) : null}
           {trained ? <ShareButton key={date} date={date} iconOnly className="-mr-3" /> : null}
         </div>
-
-        {review && !reviewHidden ? (
-          <div role="status" className={`flex items-center gap-2 ${noticeWarnClass}`}>
-            <span className="min-w-0 flex-1">{draftReviewLine(review.date, addDays(today, -1), review.sets)}</span>
-            <button
-              type="button"
-              onClick={() => {
-                markReviewSeen(username, review.date);
-                router.push(`/workouts/gym?date=${review.date}`);
-              }}
-              className="min-h-11 shrink-0 touch-manipulation rounded-md px-2 font-medium text-ink underline underline-offset-4"
-            >
-              {UNTICKED_COPY.review}
-            </button>
-            <button
-              type="button"
-              aria-label={UNTICKED_COPY.dismissReview}
-              onClick={() => markReviewSeen(username, review.date)}
-              className="-mr-2 grid min-h-11 min-w-11 shrink-0 place-items-center rounded-md text-muted hover:text-ink"
-            >
-              <X aria-hidden size={16} strokeWidth={1.75} />
-            </button>
-          </div>
-        ) : null}
 
         {showMap ? (
           <div className="flex items-center">
@@ -372,6 +359,7 @@ export function GymScreen({
       <ExerciseList
         exercises={shown}
         drafts={drafts}
+        unsent={unsent}
         showGroup={query.trim() !== "" || region !== null || group === "today"}
         canAdd={editable}
         editable={editable}
@@ -384,6 +372,31 @@ export function GymScreen({
         onAddCustom={() => setSheet({ editing: null })}
       />
 
+      {/* Feature 025's one-time review line sits after the list, so it never pushes today's exercises down. */}
+      {review && !reviewHidden ? (
+        <div role="status" className={`flex items-center gap-2 ${noticeWarnClass}`}>
+          <span className="min-w-0 flex-1">{draftReviewLine(review.date, addDays(today, -1), review.sets)}</span>
+          <button
+            type="button"
+            onClick={() => {
+              markReviewSeen(username, review.date);
+              router.push(`/workouts/gym?date=${review.date}`);
+            }}
+            className="min-h-11 shrink-0 touch-manipulation rounded-md px-2 font-medium text-ink underline underline-offset-4"
+          >
+            {UNTICKED_COPY.review}
+          </button>
+          <button
+            type="button"
+            aria-label={UNTICKED_COPY.dismissReview}
+            onClick={() => markReviewSeen(username, review.date)}
+            className="-mr-2 grid min-h-11 min-w-11 shrink-0 place-items-center rounded-md text-muted hover:text-ink"
+          >
+            <X aria-hidden size={16} strokeWidth={1.75} />
+          </button>
+        </div>
+      ) : null}
+
       {open ? (
         <GymDrawer
           key={`${date}:${open.exerciseId}:${open.pastQuestion ? "ask" : "ready"}`}
@@ -395,7 +408,8 @@ export function GymScreen({
           username={username}
           bodyWeightKg={view.bodyWeightKg}
           onClose={() => setOpenId(null)}
-          onSaved={onSaved}
+          onSynced={onSynced}
+          onSessionEnd={onSessionEnd}
         />
       ) : null}
 

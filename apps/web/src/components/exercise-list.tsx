@@ -1,8 +1,8 @@
 "use client";
 
 import { MUSCLE_GROUP_LABELS, type GymExerciseView } from "@calci/shared";
-import { Check, ChevronRight, Plus } from "lucide-react";
-import { notTickedLabel } from "@/lib/plain";
+import { Check, ChevronRight, CloudOff, Plus } from "lucide-react";
+import { SYNC_COPY, notTickedLabel } from "@/lib/plain";
 import { AiBadge } from "./ai-badge";
 
 const nf = new Intl.NumberFormat("en");
@@ -23,6 +23,7 @@ const tickedSets = (entry: GymExerciseView["entry"]) => (entry?.sets ?? []).filt
 export function ExerciseList({
   exercises,
   drafts,
+  unsent,
   showGroup,
   canAdd,
   editable,
@@ -32,6 +33,8 @@ export function ExerciseList({
 }: {
   exercises: GymExerciseView[];
   drafts: ReadonlySet<string>;
+  /** Feature 031: drafts holding sets an automatic save couldn't send. */
+  unsent: ReadonlySet<string>;
   showGroup: boolean;
   canAdd: boolean;
   /** Draft sets are labelled only while the day can be edited; a locked day shows ticked sets only. */
@@ -72,7 +75,14 @@ export function ExerciseList({
                         {gymEntrySummary(logged)} · {logged.calories} kcal
                       </span>
                     ) : null}
-                    {draft ? <span className="rounded-full bg-surface-2 px-2 font-medium text-ink">Draft</span> : null}
+                    {unsent.has(e.exerciseId) ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-warning/10 px-2 font-medium text-warning">
+                        <CloudOff aria-hidden size={12} strokeWidth={1.75} />
+                        {SYNC_COPY.notSent}
+                      </span>
+                    ) : draft ? (
+                      <span className="rounded-full bg-surface-2 px-2 font-medium text-ink">Draft</span>
+                    ) : null}
                   </span>
                 </span>
                 <ChevronRight aria-hidden="true" size={18} strokeWidth={1.75} className="shrink-0 text-muted" />

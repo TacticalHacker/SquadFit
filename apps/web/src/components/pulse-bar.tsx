@@ -6,6 +6,7 @@ import type { CoachStatus, OverallNote, PulseMetrics } from "@calci/shared";
 import { setCoachAction } from "@/server/actions/coach";
 import { ChevronDown, NotebookPen } from "lucide-react";
 import { BottomSheet, SheetClose } from "./bottom-sheet";
+import { send } from "@/lib/send";
 
 /** Accent per status; the `label` is also read out, so colour is never the only signal (research R10). */
 const STATUS: Record<CoachStatus, { label: string; dot: string }> = {
@@ -154,14 +155,14 @@ function ActionList({ note }: { note: OverallNote }) {
     setActions(actions.map((a, i) => (i === index ? { ...a, done } : a)));
     setMessage(null);
     startTransition(async () => {
-      const r = await setCoachAction(note.date, index, done, note.updatedAt);
+      const r = await send(() => setCoachAction(note.date, index, done, note.updatedAt));
       if (r.ok) {
         setActions(r.actions);
         return;
       }
       setActions(before);
       setMessage(r.error);
-      if (r.conflict) router.refresh();
+      if ("conflict" in r && r.conflict) router.refresh();
     });
   };
 

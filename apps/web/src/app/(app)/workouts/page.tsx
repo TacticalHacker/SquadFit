@@ -29,24 +29,26 @@ async function WorkoutsContent({ searchParams }: { searchParams: PageProps<"/wor
   // The strip needs the 7 days ending on the viewed date; the same response carries the weekly streak.
   const stripFrom = addDays(view.date, -6);
   const [strip, pulse, squad] = await Promise.all([
-    apiFetch(`/workouts/summary?from=${stripFrom}&to=${view.date}`, { schema: SummaryRangeResponseSchema }),
+    // The strip and streak are context, not the logger: a failed fetch hides them instead of failing the page.
+    apiFetch(`/workouts/summary?from=${stripFrom}&to=${view.date}`, { schema: SummaryRangeResponseSchema }).catch(() => null),
     // The coach note is decoration: a failed fetch must never break the screen (feature 007).
     apiFetch(`/coach-note?date=${view.date}`, { schema: CoachPulseResponseSchema }).catch(() => null),
     // Feature 023: the squad strip, today only. Decoration too: a failure hides it.
     view.date === view.today ? apiFetch("/squad/pulse", { schema: SquadPulseSchema }).catch(() => null) : null,
   ]);
-  const streak = strip.streak;
+  const streak = strip?.streak ?? null;
 
   return (
     <div className="flex flex-col gap-6">
       <DayNav date={view.date} today={view.today} basePath="/workouts" streak={streak} />
-      <DayStrip days={strip.days} current={view.date} today={view.today} />
+      {strip ? <DayStrip days={strip.days} current={view.date} today={view.today} /> : null}
       {squad ? <SquadStrip initial={squad} /> : null}
+      <WorkoutsTabs active="activities" date={view.date} today={view.today} />
+      <WorkoutChecklist initialView={view} />
+      {/* Same order as the Gym tab: the coach after the list. */}
       {pulse?.note && pulse.metrics ? (
         <PulseBar key={pulse.note.updatedAt} note={pulse.note} metrics={pulse.metrics} proteinTarget={profile.dailyProteinTarget} />
       ) : null}
-      <WorkoutsTabs active="activities" date={view.date} today={view.today} />
-      <WorkoutChecklist initialView={view} />
       <p className="text-sm">
         <Link href="/workouts/mine" className={linkClass}>
           My workouts

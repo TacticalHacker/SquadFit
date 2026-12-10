@@ -443,6 +443,9 @@ export const PULSE_COPY = {
   promptHint: "For 45 minutes after you tick a set or add an activity. You can change it in Settings.",
   turnOn: "Turn on",
   notNow: "Not now",
+  squad: "Your squad today",
+  show: "Show squad details",
+  hide: "Hide squad details",
   setting: "Show squad when I'm training",
   settingHint: "Your squad sees \"training now\" for 45 minutes after you tick a set. Off: they only see that you trained today.",
 } as const;
@@ -465,6 +468,19 @@ export function trainingNowLine(names: readonly string[]): string | null {
   if (names.length === 1) return `${a} is training now`;
   if (names.length === 2) return `${a} and ${b} are training now`;
   return `${a} +${names.length - 1} are training now`;
+}
+/**
+ * The squad strip folded to one line on the Workouts screen: "Amit is training now · #2 this week · Raid 61%".
+ * Live training leads, else "2 of 3 trained today"; the league and raid parts appear only when there is one.
+ */
+export function stripSummaryLine(o: { trained: number; total: number; nowNames: readonly string[]; rank: number | null; raidPct: number | null }): string {
+  return [
+    trainingNowLine(o.nowNames) ?? (o.total > 1 ? trainedTodayLine(o.trained, o.total) : null),
+    o.rank !== null ? `#${nf.format(o.rank)} this week` : null,
+    o.raidPct !== null ? `Raid ${nf.format(o.raidPct)}%` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 export const raidTonnesLine = (totalKg: number, targetKg: number) => `${tonnes(totalKg)} / ${tonnes(targetKg)} t`;
 export const raidTodayLine = (todayKg: number, targetKg: number, daysLeft: number) =>
@@ -528,6 +544,29 @@ export function timeAgo(iso: string, now: Date): string {
 }
 
 // ---------------------------------------------------------------- unticked sets (feature 025)
+
+/** A request that never reached the server (no signal, or the app was updated). */
+export const OFFLINE_COPY = {
+  sets: "No signal. Your sets are kept on this phone. Tap Save again when you're back online.",
+  generic: "No connection. Try again when you're back online.",
+} as const;
+
+/** The app's error pages. */
+export const ERROR_COPY = {
+  title: "Couldn't load this",
+  body: "Check your connection and try again. Sets you haven't saved are kept on this phone.",
+  retry: "Try again",
+  gym: "Go to Gym",
+} as const;
+
+/** Feature 031: a tick saves the set; the drawer's quiet status and the list's mark for sets kept on the phone. */
+export const SYNC_COPY = {
+  saving: "Saving…",
+  saved: "Saved",
+  unsent: "Not sent yet, kept on this phone",
+  notSent: "Not sent",
+  done: "Done",
+} as const;
 
 export const UNTICKED_COPY = {
   body: "Only ticked sets count.",
