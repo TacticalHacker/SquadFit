@@ -19,6 +19,8 @@ export const FAST_MIN_GAP_HOURS = 8;
 export const FAST_STALE_HOURS = 24;
 /** Entries under this many kcal never end a fast. */
 export const FAST_FREE_KCAL = 10;
+/** A water/black coffee/plain tea name is trusted only up to this many kcal ("Tea" at 80 kcal is chai). */
+export const FAST_FREE_DRINK_KCAL = 20;
 
 const HOUR_MS = 3_600_000;
 
@@ -45,7 +47,7 @@ export const DEFAULT_FASTING_SETTINGS: FastingSettings = { enabled: false, plan:
 
 // ---------------------------------------------------------------- meals
 
-/** Water, black coffee and plain tea (exact names, case and punctuation ignored) never end a fast. */
+/** Water, black coffee and plain tea (exact names, case and punctuation ignored, ≤ 20 kcal) never end a fast. */
 const FAST_FREE_NAMES = new Set([
   "water",
   "sparkling water",
@@ -76,7 +78,7 @@ export interface MealLike {
 export function breaksFast(e: Pick<MealLike, "name" | "calories" | "source" | "photo">): boolean {
   if (e.source === "photo" && e.photo?.status === "pending") return true;
   if (e.calories < FAST_FREE_KCAL) return false;
-  return !FAST_FREE_NAMES.has(nameKey(e.name));
+  return !(e.calories <= FAST_FREE_DRINK_KCAL && FAST_FREE_NAMES.has(nameKey(e.name)));
 }
 
 /**

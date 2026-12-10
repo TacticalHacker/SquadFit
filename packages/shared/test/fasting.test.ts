@@ -37,6 +37,8 @@ describe("breaksFast", () => {
     expect(breaksFast({ name: "Water", calories: 0, source: "typed" })).toBe(false);
     expect(breaksFast({ name: "Pickle", calories: 9, source: "typed" })).toBe(false);
     expect(breaksFast({ name: "Coconut water", calories: 45, source: "typed" })).toBe(true);
+    // "Tea" with milk and sugar is chai: the drink name only counts at low calories.
+    expect(breaksFast({ name: "Tea", calories: 80, source: "typed" })).toBe(true);
     expect(breaksFast({ name: "Chai with milk and sugar", calories: 90, source: "standard" })).toBe(true);
   });
 

@@ -1,6 +1,9 @@
 <!--
 Sync Impact Report
-- Version change: 2.11.0 → 2.12.0 (MINOR: principle VI orders raid contributors by counted kg)
+- Version change: 2.12.0 → 2.13.0 (MINOR: principle VI allows an opt-in "fasting today" marker)
+- Modified principles: VI. Members-Only Visibility (fasting data is private; a member may opt in to a yes/no "fasting today" marker on their avatar on the Squad page, only while visible on the leaderboard; never hours, start times, streaks or ranks)
+- Templates requiring updates: none ✅
+- Previous: 2.11.0 → 2.12.0 (MINOR: principle VI orders raid contributors by counted kg)
 - Modified principles: VI. Members-Only Visibility (raid bar segments and the contributor list are ordered by counted kg within that raid, most first, ties by first contribution; no rank numbers or per-member share; never compared across raids)
 - Templates requiring updates: none ✅
 - Previous: 2.10.0 → 2.11.0 (MINOR: principle VI allows squad program progress, feature 027)
@@ -126,7 +129,7 @@ order the strip. A member may opt in (setting "Show squad when I'm training", de
 shown for at most 45 minutes after their latest newly ticked set or added activity for their own today; it is never
 shown for hidden members or with the setting off. A weekly points league (feature 026) may rank members visible on the
 leaderboard by points; points never come from absolute weight lifted, volume or bodyweight, and steps or protein points
-are earned only while the member shares steps or nutrition (with confirmed targets). A squad program (feature 027) may show signed-in members, for each member visible on the leaderboard who joined it: that they joined, their counted-day count, whether today counted, milestones reached and whether they cleared, in join order and never ranked or sorted by progress; hidden members appear only in unnamed counts. The counted yes/no and counts are derived from the member's food logs, workouts and steps whatever their nutrition and step sharing settings, and reveal no other food or step figure. A member's program goal, weight, weight change, food and calories are never shown to other members. Personal data is never written to logs. Passwords are stored only as
+are earned only while the member shares steps or nutrition (with confirmed targets). A squad program (feature 027) may show signed-in members, for each member visible on the leaderboard who joined it: that they joined, their counted-day count, whether today counted, milestones reached and whether they cleared, in join order and never ranked or sorted by progress; hidden members appear only in unnamed counts. The counted yes/no and counts are derived from the member's food logs, workouts and steps whatever their nutrition and step sharing settings, and reveal no other food or step figure. A member's program goal, weight, weight change, food and calories are never shown to other members. Fasting tracker data (fasts, start times, hours, plans, recaps) is visible only to the member; a member visible on the leaderboard may opt in ("Show squad I'm fasting today", default off) to a yes/no "fasting today" marker on their avatar on the Squad page, never hours, streaks or ranks, and fasting never earns points, streaks, titles or feed items. Personal data is never written to logs. Passwords are stored only as
 slow salted hashes. Rate limits (sign-in attempts, nudges) are enforced server-side.
 
 ### VII. Simplicity
@@ -158,4 +161,4 @@ principle or section is added; PATCH: wording only), and propagates the change t
 `.specify/templates/*`. Reviewers check plans against the "Constitution Check" gate. Runtime
 guidance for agents lives in `CLAUDE.md`.
 
-**Version**: 2.12.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-10
+**Version**: 2.13.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-10

@@ -28,13 +28,15 @@ function latestAt(hhmm: string, timeZone: string): string {
  */
 export function FastingCard({ view, timezone }: { view: FastingView; timezone: string }) {
   const router = useRouter();
-  const [now, setNow] = useState(() => Date.now());
+  // null until mounted: server and browser clocks differ, so the first render shows a clock-free line.
+  const [now, setNow] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
     const tick = () => setNow(Date.now());
+    tick();
     const id = setInterval(tick, TICK_MS);
     document.addEventListener("visibilitychange", tick);
     return () => {
@@ -43,7 +45,7 @@ export function FastingCard({ view, timezone }: { view: FastingView; timezone: s
     };
   }, []);
 
-  const d = fastingDisplay(view, now);
+  const d = now === null ? initialDisplay(view) : fastingDisplay(view, now);
   // The window closed while the page was open: the server knows when the next fast started.
   useEffect(() => {
     if (d.state === "stale") router.refresh();
@@ -79,14 +81,18 @@ export function FastingCard({ view, timezone }: { view: FastingView; timezone: s
         >
           <span className="flex items-center gap-2">
             <Timer aria-hidden size={18} strokeWidth={1.75} className={d.state === "reached" ? "text-accent" : "text-muted"} />
-            <span className="min-w-0 flex-1 text-sm" suppressHydrationWarning>
-              <Headline state={d.state} elapsedMin={d.elapsedMin} view={view} timezone={timezone} />
+            <span className="min-w-0 flex-1 text-sm">
+              {now === null && view.phase === "fasting" && view.startAt ? (
+                <span className="font-semibold text-ink">Fasting since {clock(view.startAt, timezone)}</span>
+              ) : (
+                <Headline state={d.state} elapsedMin={d.elapsedMin} view={view} timezone={timezone} />
+              )}
             </span>
             <ChevronRight aria-hidden size={16} strokeWidth={1.75} className="text-faint" />
           </span>
-          {d.state === "fasting" ? (
+          {d.state === "fasting" && now !== null ? (
             <span aria-hidden className="block h-1 overflow-hidden rounded-full bg-surface-2">
-              <span className="block h-full rounded-full bg-accent-fill" style={{ width: `${Math.round(d.progress * 100)}%` }} suppressHydrationWarning />
+              <span className="block h-full rounded-full bg-accent-fill" style={{ width: `${Math.round(d.progress * 100)}%` }} />
             </span>
           ) : null}
         </button>
@@ -139,6 +145,11 @@ export function FastingCard({ view, timezone }: { view: FastingView; timezone: s
       ) : null}
     </section>
   );
+}
+
+/** Before the browser clock is known: the phase from the server only, so server and client render the same. */
+function initialDisplay(view: FastingView): ReturnType<typeof fastingDisplay> {
+  return { state: view.phase === "window" ? "window" : view.phase === "unknown" ? "unknown" : "fasting", elapsedMin: 0, progress: 0 };
 }
 
 function Headline({ state, elapsedMin, view, timezone }: { state: string; elapsedMin: number; view: FastingView; timezone: string }) {
