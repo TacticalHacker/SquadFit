@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { ChevronRight, Shield } from "lucide-react";
 import { ProfileForm } from "@/components/profile-form";
 import { SquadSettingsForm } from "@/components/squad-settings-form";
+import { FastingSettingsForm } from "@/components/fasting-settings-form";
 import { cardClass, noticeWarnClass, secondaryButtonClass } from "@/components/form-bits";
 import { removeAvatar } from "@/server/actions/profile";
 import { signOut } from "@/server/actions/auth";
@@ -58,6 +59,18 @@ async function SquadSection() {
         Squad
       </h2>
       <SquadSettingsForm initial={profile.squad} />
+    </section>
+  );
+}
+
+async function FastingSection() {
+  const { profile } = await requireProfile();
+  return (
+    <section id="fasting" aria-labelledby="fasting-heading" className="flex flex-col gap-4">
+      <h2 id="fasting-heading" className="text-xl font-semibold">
+        Fasting
+      </h2>
+      <FastingSettingsForm initial={profile.fasting} />
     </section>
   );
 }
@@ -123,6 +136,9 @@ export default function SettingsPage() {
       </Suspense>
       <Suspense fallback={null}>
         <SquadSection />
+      </Suspense>
+      <Suspense fallback={null}>
+        <FastingSection />
       </Suspense>
       <Suspense fallback={null}>
         <HealthSection />

@@ -18,6 +18,7 @@ import { CognitoUserDirectory, type UserDirectory } from "./user-directory";
 import { DynamoRaidRepo, type RaidRepo } from "./raid-repo";
 import { DynamoLeagueRepo, type LeagueRepo } from "./league-repo";
 import { DynamoProgramRepo, type ProgramRepo } from "./program-repo";
+import { DynamoFastingRepo, type FastingRepo } from "./fasting-repo";
 
 export interface Deps {
   profiles: ProfileRepo;
@@ -46,6 +47,8 @@ export interface Deps {
   league: LeagueRepo;
   /** Feature 027: squad programs and memberships. */
   programs: ProgramRepo;
+  /** Fasting tracker: manual start/end overrides (fasts are derived on read). */
+  fasting: FastingRepo;
   now: () => Date;
 }
 
@@ -72,6 +75,7 @@ export function getDeps(): Deps {
     raids: new DynamoRaidRepo(requireEnv("TABLE_NAME")),
     league: new DynamoLeagueRepo(requireEnv("TABLE_NAME")),
     programs: new DynamoProgramRepo(requireEnv("TABLE_NAME")),
+    fasting: new DynamoFastingRepo(requireEnv("TABLE_NAME")),
     // Lazy: every other function has no USER_POOL_ID and never touches it.
     users: { create: (u, p) => new CognitoUserDirectory(requireEnv("USER_POOL_ID")).create(u, p) },
     now: () => new Date(),

@@ -2,6 +2,7 @@ import type { APIGatewayProxyResultV2 } from "aws-lambda";
 import { DateSchema, isEditableDay, localDate } from "@calci/shared";
 import type { Caller } from "./auth";
 import type { Deps } from "./deps";
+import type { ProfileItem } from "./profile-repo";
 import { apiError } from "./http";
 
 export interface DayContext {
@@ -12,6 +13,8 @@ export interface DayContext {
   target: number;
   /** The profile's optional daily protein target in grams (feature 004). */
   proteinTarget: number | null;
+  /** The profile read for this context (the Food view uses its fasting settings). */
+  profile?: ProfileItem;
 }
 
 export type Result<T> = ({ ok: true } & T) | { ok: false; response: APIGatewayProxyResultV2 };
@@ -21,7 +24,7 @@ export async function loadDayContext(caller: Caller, deps: Deps): Promise<Result
   if (!profile) {
     return { ok: false, response: apiError(409, "PROFILE_REQUIRED", "Complete your profile first") };
   }
-  return { ok: true, ctx: { timezone: profile.timezone, today: localDate(deps.now(), profile.timezone), target: profile.dailyCalorieTarget, proteinTarget: profile.dailyProteinTarget ?? null } };
+  return { ok: true, ctx: { timezone: profile.timezone, today: localDate(deps.now(), profile.timezone), target: profile.dailyCalorieTarget, proteinTarget: profile.dailyProteinTarget ?? null, profile } };
 }
 
 const badDate = (field: string) =>

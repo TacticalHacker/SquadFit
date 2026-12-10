@@ -59,4 +59,5 @@ export * from "./contracts/squad-pulse";
 export * from "./domain/notifications";
 export * from "./contracts/notifications";
 export * from "./domain/program";
+export * from "./domain/fasting";
 export * from "./contracts/program";

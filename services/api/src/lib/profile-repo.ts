@@ -1,6 +1,6 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
-import { DEFAULT_SQUAD_SETTINGS, DEFAULT_STEP_SETTINGS, type NutritionSharing, type StepSettings, type ProfileInput, type SquadSettings, type SquadSettingsInput } from "@calci/shared";
+import { DEFAULT_FASTING_SETTINGS, DEFAULT_SQUAD_SETTINGS, DEFAULT_STEP_SETTINGS, type FastingPlan, type FastingSettings, type FastingSettingsInput, type NutritionSharing, type StepSettings, type ProfileInput, type SquadSettings, type SquadSettingsInput } from "@calci/shared";
 
 /** A stored profile. Key layout: see specs/001-user-accounts/data-model.md. */
 export interface ProfileItem {
@@ -28,6 +28,12 @@ export interface ProfileItem {
   /** Feature 013; absent = the member never confirmed their calorie/protein targets (all members before 013). */
   targetsConfirmedAt?: string;
   targetsPromptDismissed?: boolean;
+  /** Fasting tracker; absent = off, 16:8, no usual window time, not shown to the squad, safety note not shown. */
+  fastingEnabled?: boolean;
+  fastingPlan?: FastingPlan;
+  fastingWindowOpensAt?: string;
+  showFastingToSquad?: boolean;
+  fastingNoteSeen?: boolean;
   avatarKey?: string;
   createdAt: string;
   updatedAt: string;
@@ -36,6 +42,19 @@ export interface ProfileItem {
 /** Feature 012: a member's step settings with defaults applied. */
 export function stepSettingsOf(p: Pick<ProfileItem, "dailyStepGoal" | "shareSteps">): StepSettings {
   return { dailyStepGoal: p.dailyStepGoal ?? DEFAULT_STEP_SETTINGS.dailyStepGoal, shareSteps: p.shareSteps ?? DEFAULT_STEP_SETTINGS.shareSteps };
+}
+
+/** A member's fasting tracker settings with defaults applied. */
+export function fastingSettingsOf(
+  p: Pick<ProfileItem, "fastingEnabled" | "fastingPlan" | "fastingWindowOpensAt" | "showFastingToSquad" | "fastingNoteSeen">,
+): FastingSettings {
+  return {
+    enabled: p.fastingEnabled ?? DEFAULT_FASTING_SETTINGS.enabled,
+    plan: p.fastingPlan ?? DEFAULT_FASTING_SETTINGS.plan,
+    windowOpensAt: p.fastingWindowOpensAt ?? DEFAULT_FASTING_SETTINGS.windowOpensAt,
+    showToSquad: p.showFastingToSquad ?? DEFAULT_FASTING_SETTINGS.showToSquad,
+    noteSeen: p.fastingNoteSeen ?? DEFAULT_FASTING_SETTINGS.noteSeen,
+  };
 }
 
 /** A member's squad settings with defaults applied. */
@@ -71,6 +90,8 @@ export interface ProfileRepo {
   setSquadSettings(userId: string, settings: SquadSettingsInput, nowIso: string): Promise<ProfileItem | null>;
   /** Feature 012: save the step goal and "Share my steps". Returns null if there is no profile. */
   setStepSettings(userId: string, settings: StepSettings, nowIso: string): Promise<ProfileItem | null>;
+  /** Fasting tracker settings; turning it on marks the safety note seen. Returns null if there is no profile. */
+  setFastingSettings(userId: string, settings: FastingSettingsInput, nowIso: string): Promise<ProfileItem | null>;
   /** Feature 014: the profile body weight follows the latest weight entry. Returns null if there is no profile. */
   setBodyWeight(userId: string, kg: number, nowIso: string): Promise<ProfileItem | null>;
   /** Set or clear the avatar key; returns the previous key. Throws ProfileMissingError if no profile. */
@@ -101,6 +122,11 @@ function fromItem(item: Record<string, unknown>): ProfileItem {
     ...(typeof item.shareSteps === "boolean" ? { shareSteps: item.shareSteps } : {}),
     ...(typeof item.targetsConfirmedAt === "string" ? { targetsConfirmedAt: item.targetsConfirmedAt } : {}),
     ...(typeof item.targetsPromptDismissed === "boolean" ? { targetsPromptDismissed: item.targetsPromptDismissed } : {}),
+    ...(typeof item.fastingEnabled === "boolean" ? { fastingEnabled: item.fastingEnabled } : {}),
+    ...(item.fastingPlan === "14:10" || item.fastingPlan === "16:8" || item.fastingPlan === "18:6" ? { fastingPlan: item.fastingPlan } : {}),
+    ...(typeof item.fastingWindowOpensAt === "string" ? { fastingWindowOpensAt: item.fastingWindowOpensAt } : {}),
+    ...(typeof item.showFastingToSquad === "boolean" ? { showFastingToSquad: item.showFastingToSquad } : {}),
+    ...(typeof item.fastingNoteSeen === "boolean" ? { fastingNoteSeen: item.fastingNoteSeen } : {}),
     ...(typeof item.avatarKey === "string" ? { avatarKey: item.avatarKey } : {}),
     createdAt: item.createdAt as string,
     updatedAt: item.updatedAt as string,
@@ -256,6 +282,36 @@ export class DynamoProfileRepo implements ProfileRepo {
           ConditionExpression: "attribute_exists(pk)",
           UpdateExpression: "SET dailyStepGoal = :g, shareSteps = :s, updatedAt = :now",
           ExpressionAttributeValues: { ":g": settings.dailyStepGoal, ":s": settings.shareSteps, ":now": nowIso },
+          ReturnValues: "ALL_NEW",
+        }),
+      );
+      return fromItem(res.Attributes ?? {});
+    } catch (err) {
+      if (err instanceof Error && err.name === "ConditionalCheckFailedException") return null;
+      throw err;
+    }
+  }
+
+  async setFastingSettings(userId: string, settings: FastingSettingsInput, nowIso: string) {
+    const opens = settings.windowOpensAt;
+    try {
+      const res = await this.doc.send(
+        new UpdateCommand({
+          TableName: this.tableName,
+          Key: { pk: pk(userId), sk: "PROFILE" },
+          ConditionExpression: "attribute_exists(pk)",
+          UpdateExpression:
+            "SET fastingEnabled = :e, fastingPlan = :p, showFastingToSquad = :s, updatedAt = :now" +
+            (settings.enabled ? ", fastingNoteSeen = :t" : "") +
+            (opens ? ", fastingWindowOpensAt = :o" : " REMOVE fastingWindowOpensAt"),
+          ExpressionAttributeValues: {
+            ":e": settings.enabled,
+            ":p": settings.plan,
+            ":s": settings.showToSquad,
+            ":now": nowIso,
+            ...(settings.enabled ? { ":t": true } : {}),
+            ...(opens ? { ":o": opens } : {}),
+          },
           ReturnValues: "ALL_NEW",
         }),
       );

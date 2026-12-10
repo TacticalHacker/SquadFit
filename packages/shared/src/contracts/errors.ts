@@ -30,6 +30,7 @@ export const ApiErrorCodeSchema = z.enum([
   "PROTEIN_TARGET_REQUIRED",
   "NOT_JOINED",
   "PROGRAM_ENDED",
+  "FASTING_OFF",
 ]);
 export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
 

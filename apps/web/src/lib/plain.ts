@@ -708,3 +708,49 @@ export const PAST_COPY = {
   cable: "Cable / machine",
   skip: "Skip",
 };
+
+// ---------------------------------------------------------------- fasting tracker (personal only)
+
+export const FASTING_COPY = {
+  heading: "Fasting",
+  setting: "Fasting tracker",
+  settingHint: "A timer on the Food tab. It starts and stops itself from your meal logs. Only you see it.",
+  safety: "Check with a doctor first if you have diabetes, are pregnant or breastfeeding, take medication with food, or have had an eating disorder.",
+  plan: "Plan",
+  planHint: "Fasting hours : eating-window hours.",
+  opensAt: "Eating window usually opens at",
+  opensAtHint: "Optional. Leave blank to open it when the fasting hours are up.",
+  squad: "Show squad I'm fasting today",
+  squadHint: "Adds a small \"fasting\" mark to your avatar on the Squad page once you reach your plan. Never hours or streaks.",
+  save: "Save fasting settings",
+  windowOpen: "window open",
+  timeToEat: "time to eat",
+  startTime: "Start time?",
+  lastMealAt: "Last meal at",
+  setStart: "Set",
+  sheetTitle: "Fast",
+  startedAt: "Started at",
+  saveStart: "Save start time",
+  endNow: "End fast now",
+  startNow: "Start fast now",
+  ignored: "Water, black coffee, plain tea and anything under 10 kcal don't end a fast.",
+  settingsLink: "Fasting settings",
+  marker: "fasting",
+  markerLabel: "Fasting today",
+  lowIntake: "You've eaten under half your target 3 days running. Eat to your target today; skip the extra fasting.",
+} as const;
+
+/** "14h 20m" (fasted time; minutes only under an hour). */
+export function fastDuration(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h === 0 ? `${m}m` : `${h}h ${String(m).padStart(2, "0")}m`;
+}
+
+/** "Window's open. Aim for about 40–50 g protein in your first meal." */
+export const proteinTipLine = (lo: number, hi: number) => `Window's open. Aim for about ${lo}–${hi} g protein in your first meal.`;
+
+/** Monday recap line. */
+export const fastingRecapLine = (hit: number) => `Last week: fasting window hit ${hit}/7 days.`;
+/** Sheet line. */
+export const fastingLast7Line = (hit: number) => `Window hit ${hit} of the last 7 days.`;

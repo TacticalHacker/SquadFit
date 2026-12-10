@@ -42,9 +42,12 @@ async function FoodContent({ searchParams }: { searchParams: PageProps<"/food">[
         own={own.foods}
         recent={recent.foods}
       />
-      <p className="text-sm">
+      <p className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
         <Link href="/food/mine" className={linkClass}>
           My foods
+        </Link>
+        <Link href="/settings#fasting" className={linkClass}>
+          {profile.fasting.enabled ? "Fasting settings" : "Fasting tracker"}
         </Link>
       </p>
     </div>

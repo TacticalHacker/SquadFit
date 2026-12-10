@@ -17,6 +17,8 @@ export const PulseMemberSchema = z.strictObject({
   trainingNow: z.boolean(),
   /** Current streak in workout days (feature 024, already on profiles). 0 from an API deployed before it. */
   streakDays: z.number().int().nonnegative().default(0),
+  /** Opt-in "Show squad I'm fasting today": the plan was reached today. Never hours or streaks. */
+  fastingToday: z.boolean().default(false),
 });
 export type PulseMember = z.infer<typeof PulseMemberSchema>;
 

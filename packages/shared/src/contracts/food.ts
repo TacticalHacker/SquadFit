@@ -2,6 +2,7 @@ import { z } from "zod";
 import { DateSchema } from "../domain/day";
 import { FoodNameSchema, OwnFoodInputSchema, ServingLabelSchema } from "../domain/foods";
 import { CaptionSchema, PhotoContentTypeSchema, PhotoStatusSchema } from "../domain/photo-entry";
+import { FastingViewSchema } from "../domain/fasting";
 import { CaloriesSchema, MacrosSchema, MealSchema, ServingsSchema } from "../domain/nutrition";
 
 export const FoodEntrySchema = z.object({
@@ -40,6 +41,8 @@ export const FoodDayViewSchema = z.object({
     // default: an API deployed before feature 005 omits it (rollout skew).
     pending: z.number().default(0),
   }),
+  /** Fasting tracker: today's view only, null when the tracker is off (or on other days). */
+  fasting: FastingViewSchema.nullable().default(null),
 });
 
 /** Macros on input may be partial; the server completes them (all-or-none, research R4). */

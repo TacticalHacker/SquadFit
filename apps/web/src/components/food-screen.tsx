@@ -27,6 +27,7 @@ import { addEntry, addPhotoEntry, removeEntry, updateEntry, type FoodResult } fr
 import { FoodAddPanel } from "./food-add-panel";
 import { Camera, Minus, Plus } from "lucide-react";
 import { FoodLedgerCard } from "./food-ledger";
+import { FastingCard } from "./fasting-card";
 import { buttonClass, cardClass, dangerLinkClass, iconButtonClass, inputClass, noticeErrorClass, noticeWarnClass, secondaryButtonClass } from "./form-bits";
 import { PhotoAddPanel } from "./photo-add-panel";
 import { PhotoEntryRow } from "./photo-entry";
@@ -160,6 +161,8 @@ export function FoodScreen({
           This day can no longer be edited
         </p>
       ) : null}
+
+      {optimistic.fasting && date === today ? <FastingCard view={optimistic.fasting} timezone={timezone} /> : null}
 
       <FoodLedgerCard ledger={optimistic.ledger} />
 

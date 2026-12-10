@@ -4,6 +4,7 @@ import { isValidTimeZone } from "../domain/timezone";
 import { DEFAULT_SQUAD_SETTINGS, SquadSettingsSchema } from "./squad";
 import { LeagueBadgesSchema, NO_LEAGUE_BADGES } from "./league";
 import { DEFAULT_STEP_SETTINGS, StepSettingsSchema } from "./activity";
+import { DEFAULT_FASTING_SETTINGS, FastingPlanSchema, FastingSettingsSchema, WindowTimeSchema } from "../domain/fasting";
 
 export const ProfileInputSchema = z.object({
   displayName: DisplayNameSchema,
@@ -31,6 +32,8 @@ export const OwnProfileSchema = z.object({
   /** Feature 013; defaults cover an API deployed before it. */
   targetsConfirmed: z.boolean().default(true),
   targetsPromptDismissed: z.boolean().default(false),
+  /** Fasting tracker settings; the default covers an API deployed before it. */
+  fasting: FastingSettingsSchema.default(DEFAULT_FASTING_SETTINGS),
 });
 export type OwnProfile = z.infer<typeof OwnProfileSchema>;
 
@@ -48,10 +51,31 @@ export const MeResponseSchema = z.object({
 });
 export type MeResponse = z.infer<typeof MeResponseSchema>;
 
-/** Feature 013: PUT /me/targets. Saving confirms the targets; `dismiss` only hides the prompt. */
+/** Fasting tracker settings (PUT /me/targets `{ fasting }`); the safety note is marked seen by the server. */
+export const FastingSettingsInputSchema = z.strictObject({
+  enabled: z.boolean(),
+  plan: FastingPlanSchema,
+  windowOpensAt: WindowTimeSchema.nullable(),
+  showToSquad: z.boolean(),
+});
+export type FastingSettingsInput = z.infer<typeof FastingSettingsInputSchema>;
+
+/** Manual fast override: start now (or at an earlier `at`, to edit the start) or end the running fast now. */
+export const FastActionSchema = z.union([
+  z.strictObject({ fast: z.literal("start"), at: z.iso.datetime().optional() }),
+  z.strictObject({ fast: z.literal("end") }),
+]);
+export type FastAction = z.infer<typeof FastActionSchema>;
+
+/**
+ * Feature 013: PUT /me/targets. Saving confirms the targets; `dismiss` only hides the prompt. The fasting tracker's
+ * settings and manual start/end ride on this route too (the Api stack is at its resource limit).
+ */
 export const MeTargetsInputSchema = z.union([
   z.strictObject({ dismiss: z.literal(true) }),
   z.strictObject({ dailyCalorieTarget: CalorieTargetSchema, dailyProteinTarget: ProteinTargetSchema.nullable() }),
+  z.strictObject({ fasting: FastingSettingsInputSchema }),
+  ...FastActionSchema.options,
 ]);
 export type MeTargetsInput = z.infer<typeof MeTargetsInputSchema>;
 

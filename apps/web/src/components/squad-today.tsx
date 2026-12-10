@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Flame } from "lucide-react";
+import { Check, Flame } from "lucide-react";
 import type { PulseMember } from "@calci/shared";
-import { SQUAD_TODAY_COPY, streakDays, trainedTodayLine } from "@/lib/plain";
+import { FASTING_COPY, SQUAD_TODAY_COPY, streakDays, trainedTodayLine } from "@/lib/plain";
 import { Avatar } from "./avatar";
 
 const AVATAR = 44;
@@ -41,6 +41,13 @@ export function SquadToday({ members }: { members: readonly PulseMember[] }) {
                   <span className={ring ? "" : "opacity-45 grayscale"}>
                     <Avatar displayName={m.displayName} avatarUrl={m.avatarUrl} userId={m.userId} size={AVATAR} />
                   </span>
+                  {m.fastingToday ? (
+                    <span className="absolute -left-1 top-0 inline-flex items-center gap-0.5 rounded-full border border-line bg-paper px-1 text-[10px] leading-4 font-medium text-ink-2">
+                      <span aria-hidden>{FASTING_COPY.marker}</span>
+                      <Check aria-hidden size={10} strokeWidth={2} />
+                      <span className="sr-only">{FASTING_COPY.markerLabel}</span>
+                    </span>
+                  ) : null}
                   {m.streakDays > 0 ? (
                     <span className="absolute -right-1 bottom-0 inline-flex items-center gap-0.5 rounded-full border border-line bg-paper px-1 text-[11px] leading-4 font-semibold text-ink tabular-nums">
                       <Flame aria-hidden size={10} strokeWidth={2} className="text-accent" />

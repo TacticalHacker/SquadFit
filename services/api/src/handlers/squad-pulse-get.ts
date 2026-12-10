@@ -9,6 +9,7 @@ import { streakOf, visibleTo } from "../lib/squad-view";
 import { avatarUrl } from "../lib/views";
 import { pulseLeague } from "../lib/league";
 import { loadPulseProgram } from "../lib/program";
+import { safeFastingMarker } from "../lib/fasting";
 
 /**
  * GET /squad/pulse (feature 023): the Workouts squad strip in one request. Members visible to the caller (the caller
@@ -23,7 +24,11 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
   if (!me) return apiError(409, "PROFILE_REQUIRED", "Complete your profile first");
 
   const members = profiles.filter((p) => visibleTo(p, caller.userId));
-  const stats = await deps.squad.batchGetStats(members.map((p) => p.userId));
+  // Opt-in fasting marker: only members with the tracker and "Show squad I'm fasting today" on are read at all.
+  const [stats, fasting] = await Promise.all([
+    deps.squad.batchGetStats(members.map((p) => p.userId)),
+    Promise.all(members.map(async (p) => [p.userId, await safeFastingMarker(p, deps)] as const)).then((rows) => new Map(rows)),
+  ]);
   const rows = orderPulse(
     members.map((p) => ({
       profile: p,
@@ -78,6 +83,7 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
         trainedToday: r.trainedToday,
         trainingNow: r.trainingNow,
         streakDays: streakOf(r.profile, stats.get(r.profile.userId) ?? null, localDate(now, r.profile.timezone)).currentDays,
+        fastingToday: fasting.get(r.profile.userId) === true,
       })),
     ),
     you: {

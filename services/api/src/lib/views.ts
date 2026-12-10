@@ -1,6 +1,6 @@
 import type { OwnProfile, PublicMember } from "@calci/shared";
 import type { AvatarStore } from "./avatar-store";
-import { squadSettingsOf, stepSettingsOf, type ProfileItem } from "./profile-repo";
+import { fastingSettingsOf, squadSettingsOf, stepSettingsOf, type ProfileItem } from "./profile-repo";
 
 export async function avatarUrl(item: ProfileItem, avatars: AvatarStore): Promise<string | null> {
   return item.avatarKey ? avatars.urlFor(item.avatarKey) : null;
@@ -19,6 +19,7 @@ export async function toOwnProfile(item: ProfileItem, avatars: AvatarStore): Pro
     joinedAt: item.createdAt,
     targetsConfirmed: item.targetsConfirmedAt !== undefined,
     targetsPromptDismissed: item.targetsPromptDismissed === true,
+    fasting: fastingSettingsOf(item),
   };
 }
 

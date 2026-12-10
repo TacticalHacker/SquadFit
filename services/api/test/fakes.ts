@@ -22,7 +22,18 @@ import type { RaidContribution, RaidPatch, RaidRepo, RaidSticker } from "../src/
 import type { Raid } from "@calci/shared";
 import type { FrozenWeek, LeagueRepo, LeagueWeekItem, TitleAwards } from "../src/lib/league-repo";
 import type { Membership, ProgramRepo } from "../src/lib/program-repo";
-import type { Program } from "@calci/shared";
+import type { FastEvent, FastingSettingsInput, Program } from "@calci/shared";
+import type { FastingRepo } from "../src/lib/fasting-repo";
+
+export class InMemoryFastingRepo implements FastingRepo {
+  readonly events = new Map<string, FastEvent[]>();
+  async putEvent(userId: string, e: FastEvent) {
+    this.events.set(userId, [...(this.events.get(userId) ?? []), e].sort((a, b) => a.setAt.localeCompare(b.setAt)));
+  }
+  async listEvents(userId: string, sinceIso: string) {
+    return (this.events.get(userId) ?? []).filter((e) => e.setAt >= sinceIso);
+  }
+}
 
 export class InMemoryProfileRepo implements ProfileRepo {
   readonly items = new Map<string, ProfileItem>();
@@ -43,6 +54,11 @@ export class InMemoryProfileRepo implements ProfileRepo {
       ...(existing?.dailyStepGoal !== undefined ? { dailyStepGoal: existing.dailyStepGoal } : {}),
       ...(existing?.shareSteps !== undefined ? { shareSteps: existing.shareSteps } : {}),
       ...(existing?.targetsPromptDismissed !== undefined ? { targetsPromptDismissed: existing.targetsPromptDismissed } : {}),
+      ...(existing?.fastingEnabled !== undefined ? { fastingEnabled: existing.fastingEnabled } : {}),
+      ...(existing?.fastingPlan !== undefined ? { fastingPlan: existing.fastingPlan } : {}),
+      ...(existing?.fastingWindowOpensAt !== undefined ? { fastingWindowOpensAt: existing.fastingWindowOpensAt } : {}),
+      ...(existing?.showFastingToSquad !== undefined ? { showFastingToSquad: existing.showFastingToSquad } : {}),
+      ...(existing?.fastingNoteSeen !== undefined ? { fastingNoteSeen: existing.fastingNoteSeen } : {}),
       targetsConfirmedAt: nowIso,
       userId,
       username,
@@ -105,6 +121,24 @@ export class InMemoryProfileRepo implements ProfileRepo {
     const existing = this.items.get(userId);
     if (!existing) return null;
     const next: ProfileItem = { ...existing, ...settings, updatedAt: nowIso };
+    this.items.set(userId, next);
+    return next;
+  }
+
+  async setFastingSettings(userId: string, settings: FastingSettingsInput, nowIso: string) {
+    const existing = this.items.get(userId);
+    if (!existing) return null;
+    const { fastingWindowOpensAt: _drop, ...rest } = existing;
+    void _drop;
+    const next: ProfileItem = {
+      ...rest,
+      fastingEnabled: settings.enabled,
+      fastingPlan: settings.plan,
+      showFastingToSquad: settings.showToSquad,
+      ...(settings.windowOpensAt ? { fastingWindowOpensAt: settings.windowOpensAt } : {}),
+      ...(settings.enabled ? { fastingNoteSeen: true } : {}),
+      updatedAt: nowIso,
+    };
     this.items.set(userId, next);
     return next;
   }
@@ -941,9 +975,10 @@ export function makeDeps(now = "2026-11-11T10:00:00.000Z") {
   const raids = new InMemoryRaidRepo();
   const league = new InMemoryLeagueRepo();
   const programs = new InMemoryProgramRepo();
+  const fasting = new InMemoryFastingRepo();
   let clock = new Date(now);
-  const deps: Deps = { profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, programs, now: () => clock };
-  return { deps, profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, programs, setNow: (iso: string) => (clock = new Date(iso)) };
+  const deps: Deps = { profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, programs, fasting, now: () => clock };
+  return { deps, profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, programs, fasting, setNow: (iso: string) => (clock = new Date(iso)) };
 }
 
 export function makeEvent(opts: {

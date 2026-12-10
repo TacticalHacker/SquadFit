@@ -1,4 +1,5 @@
 import { isEditableDay } from "./day";
+import type { FastingView } from "./fasting";
 import { canTransition, type PhotoStatus } from "./photo-entry";
 import { MEALS, scaleCalories, scaleMacros, type Macros, type Meal } from "./nutrition";
 
@@ -45,6 +46,8 @@ export interface FoodDayView {
   editable: boolean;
   meals: MealGroup[];
   ledger: FoodLedger;
+  /** Fasting tracker (today only, null when off). Optimistic changes keep it; the server view replaces it. */
+  fasting?: FastingView | null;
 }
 
 export type FoodPatch = {
@@ -171,7 +174,8 @@ export function applyFoodChange(view: FoodDayView, change: FoodChange): FoodDayV
     });
   }
   const { date, today, timezone, editable } = view;
-  return assemble({ date, today, timezone, editable }, view.ledger.target, view.ledger.proteinTarget, view.ledger.burned, next);
+  const out = assemble({ date, today, timezone, editable }, view.ledger.target, view.ledger.proteinTarget, view.ledger.burned, next);
+  return view.fasting === undefined ? out : { ...out, fasting: view.fasting };
 }
 
 /** Photo entries: caption/meal while pending, calories/macros to fill by hand (manual) or correct (edited). */
