@@ -44,9 +44,9 @@ describe("upsert_workout_log", () => {
 
   it("logs cardio in minutes and needs the right shape for each kind", async () => {
     const { deps, workouts, token } = await setup();
-    expect(toolText(await callTool(deps, token, "upsert_workout_log", { date: "2026-11-11", exercise: "Stairmaster", minutes: 20 })).isError).toBe(false);
-    expect((await workouts.getEntry("user-1", "2026-11-11", "gx-stairmaster"))?.calories).toBe(180);
-    const noMinutes = toolText(await callTool(deps, token, "upsert_workout_log", { date: "2026-11-11", exercise: "Stairmaster", sets: lifts(1) }));
+    expect(toolText(await callTool(deps, token, "upsert_workout_log", { date: "2026-11-11", exercise: "Incline Treadmill Walk", minutes: 20 })).isError).toBe(false);
+    expect((await workouts.getEntry("user-1", "2026-11-11", "gx-incline-treadmill-walk"))?.calories).toBe(140);
+    const noMinutes = toolText(await callTool(deps, token, "upsert_workout_log", { date: "2026-11-11", exercise: "Incline Treadmill Walk", sets: lifts(1) }));
     expect(noMinutes.isError).toBe(true);
     expect(noMinutes.text).toMatch(/minutes/);
     const noSets = toolText(await callTool(deps, token, "upsert_workout_log", { date: "2026-11-11", exercise: "Bench Press", minutes: 10 }));

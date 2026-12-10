@@ -11,7 +11,7 @@ describe("PR badge data", () => {
 
     const view = await gymGet(deps, "2026-11-11");
     expect(exercise(view, "gx-bench-press")).toMatchObject({ bests: { barbell: { sessions: 1, bestWeight: { weightKg: 80, reps: 8 } } } });
-    expect(exercise(view, "gx-deadlift")).toMatchObject({ bests: {} });
+    expect(exercise(view, "gx-barbell-squat")).toMatchObject({ bests: {} });
     expect(exercise(view, "gx-incline-treadmill-walk")).toMatchObject({ bests: null });
 
     const saved = await gymPut(deps, "2026-11-11", "gx-bench-press", { sets: sets(1, 82.5, 5, true) });

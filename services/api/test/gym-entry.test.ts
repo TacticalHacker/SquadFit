@@ -32,7 +32,7 @@ describe("PUT gym entry", () => {
       ["gx-bench-press", { sets: sets(1, 60, 10), totalVolumeKg: 600 }],
       ["gx-bench-press", { sets: sets(1, 60, 10), calories: 999 }],
       ["gx-bench-press", { minutes: 20 }],
-      ["gx-stairmaster", { sets: sets(1, 0, 10) }],
+      ["gx-incline-treadmill-walk", { sets: sets(1, 0, 10) }],
       ["gx-bench-press", { sets: sets(1, 62.3, 10) }],
     ] as const) {
       const r = await gymPut(deps, "2026-11-11", id, body);
@@ -85,31 +85,31 @@ describe("PUT gym entry", () => {
 
   it("409 DAY_LOCKED three days back, 400 in the future", async () => {
     const { deps, workouts } = await setup();
-    const locked = await gymPut(deps, "2026-11-08", "gx-deadlift", { sets: sets(1, 100, 5) });
+    const locked = await gymPut(deps, "2026-11-08", "gx-barbell-squat", { sets: sets(1, 100, 5) });
     expect(locked.status).toBe(409);
     expect(locked.body.error.code).toBe("DAY_LOCKED");
-    expect((await gymPut(deps, "2026-11-12", "gx-deadlift", { sets: sets(1, 100, 5) })).status).toBe(400);
-    expect((await gymPut(deps, "2026-11-09", "gx-deadlift", { sets: sets(1, 100, 5) })).status).toBe(200);
+    expect((await gymPut(deps, "2026-11-12", "gx-barbell-squat", { sets: sets(1, 100, 5) })).status).toBe(400);
+    expect((await gymPut(deps, "2026-11-09", "gx-barbell-squat", { sets: sets(1, 100, 5) })).status).toBe(200);
     expect(workouts.entries.size).toBe(1);
   });
 
   it("409 PROFILE_REQUIRED without a profile", async () => {
     const { deps } = makeDeps();
-    expect((await gymPut(deps, "2026-11-11", "gx-deadlift", { sets: sets(1, 100, 5) })).body.error.code).toBe("PROFILE_REQUIRED");
+    expect((await gymPut(deps, "2026-11-11", "gx-barbell-squat", { sets: sets(1, 100, 5) })).body.error.code).toBe("PROFILE_REQUIRED");
   });
 });
 
 describe("DELETE gym entry", () => {
   it("removes it, is idempotent, and only takes gym ids", async () => {
     const { deps, workouts } = await setup();
-    await gymPut(deps, "2026-11-11", "gx-deadlift", { sets: sets(3, 100, 5) });
-    const r = await gymDelete(deps, "2026-11-11", "gx-deadlift");
+    await gymPut(deps, "2026-11-11", "gx-barbell-squat", { sets: sets(3, 100, 5) });
+    const r = await gymDelete(deps, "2026-11-11", "gx-barbell-squat");
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ entry: null, summary: { totalMinutes: 0, totalCalories: 0 } });
     expect(workouts.entries.size).toBe(0);
-    expect((await gymDelete(deps, "2026-11-11", "gx-deadlift")).status).toBe(200);
+    expect((await gymDelete(deps, "2026-11-11", "gx-barbell-squat")).status).toBe(200);
     expect((await gymDelete(deps, "2026-11-11", "std-running")).status).toBe(404);
-    expect((await gymDelete(deps, "2026-11-07", "gx-deadlift")).status).toBe(409);
+    expect((await gymDelete(deps, "2026-11-07", "gx-barbell-squat")).status).toBe(409);
   });
 });
 
@@ -141,16 +141,16 @@ describe("privacy (FR-022, SC-007)", () => {
     const { deps, profiles, gym } = await setup();
     await seedProfile(profiles, "user-2", "Asia/Kolkata", "bob");
     await gym.putOwnExercise("user-1", own("gc-mine"));
-    await gymPut(deps, "2026-11-11", "gx-deadlift", { sets: sets(3, 100, 5) });
+    await gymPut(deps, "2026-11-11", "gx-barbell-squat", { sets: sets(3, 100, 5) });
 
     const theirs = await gymGet(deps, "2026-11-11", "user-2");
-    expect(exercise(theirs, "gx-deadlift")?.entry).toBeNull();
+    expect(exercise(theirs, "gx-barbell-squat")?.entry).toBeNull();
     expect(exercise(theirs, "gc-mine")).toBeUndefined();
     expect(theirs.body.summary).toEqual({ totalMinutes: 0, totalCalories: 0 });
 
     expect((await gymPut(deps, "2026-11-11", "gc-mine", { sets: sets(1, 1, 1) }, "user-2")).status).toBe(404);
-    await gymDelete(deps, "2026-11-11", "gx-deadlift", "user-2");
-    expect(exercise(await gymGet(deps, "2026-11-11"), "gx-deadlift")?.entry).not.toBeNull();
+    await gymDelete(deps, "2026-11-11", "gx-barbell-squat", "user-2");
+    expect(exercise(await gymGet(deps, "2026-11-11"), "gx-barbell-squat")?.entry).not.toBeNull();
   });
 });
 
@@ -194,7 +194,7 @@ describe("treadmill incline and speed", () => {
     const r = await gymPut(deps, "2026-11-10", "gx-incline-treadmill-walk", { minutes: 20, inclinePct: 12, speedKmh: 5.5 });
     expect(r.body.entry).toMatchObject({ minutes: 20, inclinePct: 12, speedKmh: 5.5 });
     expect(exercise(await gymGet(deps, "2026-11-11"), "gx-incline-treadmill-walk")?.last).toMatchObject({ inclinePct: 12, speedKmh: 5.5 });
-    expect((await gymPut(deps, "2026-11-11", "gx-stairmaster", { minutes: 20, inclinePct: 5 })).status).toBe(400);
+    expect((await gymPut(deps, "2026-11-11", "gx-bench-press", { minutes: 20, inclinePct: 5 })).status).toBe(400);
   });
 });
 

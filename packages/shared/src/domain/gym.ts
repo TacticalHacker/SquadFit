@@ -176,6 +176,33 @@ export const MERGED_EXERCISES: Readonly<Record<string, { into: string; name: str
   "gx-flat-dumbbell-press": { into: "gx-bench-press", name: "Flat Dumbbell Press", equipment: "dumbbell" },
 };
 
+/**
+ * Built-ins taken off the Gym tab (never logged as of 2026-12-10). They stay in GYM_EXERCISES so their ids and
+ * names stay reserved, boards keep their lift names, and old data still resolves; `buildLibrary` leaves them out.
+ */
+export const HIDDEN_BUILTINS: ReadonlySet<string> = new Set([
+  "gx-arnold-press",
+  "gx-bird-dog",
+  "gx-cable-crunch",
+  "gx-chest-dips",
+  "gx-dead-bug",
+  "gx-deadlift",
+  "gx-dumbbell-fly",
+  "gx-dumbbell-pullover",
+  "gx-incline-dumbbell-curl",
+  "gx-pull-ups",
+  "gx-reverse-wrist-curl",
+  "gx-romanian-deadlift",
+  "gx-russian-twists",
+  "gx-sit-ups",
+  "gx-stairmaster",
+  "gx-upright-rows",
+  "gx-v-up",
+]);
+
+/** Built-ins shown on the Gym tab. */
+export const VISIBLE_BUILTINS: readonly GymExerciseDef[] = GYM_EXERCISES.filter((e) => !HIDDEN_BUILTINS.has(e.id));
+
 /** A library exercise's name or one of its old names, as comparison keys. */
 export const namesOf = (e: { name: string; aliases?: readonly Alias[] }) => [e.name, ...(e.aliases ?? []).map((a) => a.name)].map(exerciseNameKey);
 
@@ -407,7 +434,7 @@ export function buildLibrary(catalog: readonly CatalogExercise[]): GymLibrary {
     .filter((c) => c.status === "active" && !isShadowed(c))
     .sort((a, b) => a.name.localeCompare(b.name, "en"))
     .map((c): GymExerciseDef => ({ id: c.exerciseId, name: c.name, group: c.group, kind: "strength", source: "catalog", equipment: openEquipment(c.name) }));
-  return [...GYM_EXERCISES, ...extra];
+  return [...VISIBLE_BUILTINS, ...extra];
 }
 
 /** Permanent id for a new catalog exercise: `gx-<slug>`, then `-2`, `-3`… while taken (built-in ids always are). */

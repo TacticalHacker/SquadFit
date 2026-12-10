@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import {
-  GYM_EXERCISES,
+  VISIBLE_BUILTINS,
   MUSCLE_GROUP_LABELS,
   RAID_DEFAULT_NAME,
   RAID_LIMITS,
@@ -22,7 +22,7 @@ import { RaidCardBody } from "./raid-card";
 
 type Group = RaidFilter["groups"][number];
 const GROUPS: Group[] = ["chest", "back", "legs", "shoulders", "arms", "core"];
-const STRENGTH = GYM_EXERCISES.filter((e) => e.kind === "strength");
+const STRENGTH = VISIBLE_BUILTINS.filter((e) => e.kind === "strength");
 const DAY_MS = 86_400_000;
 
 /**

@@ -1,4 +1,4 @@
-import { GYM_EXERCISES, buildLibrary, type GymLibrary } from "@calci/shared";
+import { VISIBLE_BUILTINS, buildLibrary, type GymLibrary } from "@calci/shared";
 import type { Deps } from "./deps";
 
 /**
@@ -21,7 +21,7 @@ export async function getLibrary(deps: Pick<Deps, "catalog">): Promise<GymLibrar
     return library;
   } catch (err) {
     console.error("gym library read failed", (err as Error).name);
-    const library = hit?.library ?? GYM_EXERCISES;
+    const library = hit?.library ?? VISIBLE_BUILTINS;
     cache.set(deps.catalog, { library, expires: now + FALLBACK_MS });
     return library;
   }

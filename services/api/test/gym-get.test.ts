@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GYM_EXERCISES } from "@calci/shared";
+import { VISIBLE_BUILTINS } from "@calci/shared";
 import { makeDeps, seedProfile } from "./fakes";
 import { exercise, gymGet, gymPut, sets } from "./gym-helpers";
 
@@ -23,7 +23,7 @@ describe("GET /workouts/gym", () => {
     const r = await gymGet(deps);
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ date: "2026-11-11", today: "2026-11-11", editable: true, summary: { totalMinutes: 0, totalCalories: 0 } });
-    expect(r.body.exercises).toHaveLength(GYM_EXERCISES.length + 1);
+    expect(r.body.exercises).toHaveLength(VISIBLE_BUILTINS.length + 1);
     expect(r.body.exercises.every((e: { entry: unknown; last: unknown }) => e.entry === null && e.last === null)).toBe(true);
   });
 
@@ -51,12 +51,12 @@ describe("GET /workouts/gym", () => {
   it("bodyweight top set and cardio last minutes", async () => {
     const { deps, setNow } = await setup();
     setNow("2026-11-10T10:00:00.000Z");
-    await gymPut(deps, "2026-11-10", "gx-pull-ups", { sets: sets(3, 0, 12) });
-    await gymPut(deps, "2026-11-10", "gx-stairmaster", { minutes: 30 });
+    await gymPut(deps, "2026-11-10", "gx-hanging-leg-raises", { sets: sets(3, 0, 12) });
+    await gymPut(deps, "2026-11-10", "gx-incline-treadmill-walk", { minutes: 30 });
     setNow("2026-11-11T10:00:00.000Z");
     const r = await gymGet(deps);
-    expect(exercise(r, "gx-pull-ups")!.last).toMatchObject({ top: { weightKg: 0, reps: 12 } });
-    expect(exercise(r, "gx-stairmaster")!.last).toMatchObject({ minutes: 30, sets: null, top: null });
+    expect(exercise(r, "gx-hanging-leg-raises")!.last).toMatchObject({ top: { weightKg: 0, reps: 12 } });
+    expect(exercise(r, "gx-incline-treadmill-walk")!.last).toMatchObject({ minutes: 30, sets: null, top: null });
   });
 
   it("shows a removed own exercise only on a day it was logged", async () => {

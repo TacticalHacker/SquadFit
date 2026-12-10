@@ -62,7 +62,7 @@ describe("own exercises", () => {
     const past = exercise(await gymGet(deps, "2026-11-10"), id)!;
     expect(past.name).toBe("Glute Bridge");
     expect(past.entry).toMatchObject({ name: "Hip Thrust", muscleGroup: "legs" });
-    expect((await update(deps, id, { name: "Deadlift", group: "back" })).body.error.code).toBe("DUPLICATE_NAME");
+    expect((await update(deps, id, { name: "Bench Press", group: "chest" })).body.error.code).toBe("DUPLICATE_NAME");
     expect((await update(deps, id, { name: "Glute Bridge", group: "legs" })).status).toBe(200);
   });
 
@@ -71,8 +71,8 @@ describe("own exercises", () => {
     const id = (await create(deps, { name: "Hip Thrust", group: "legs" })).body.exercise.exerciseId;
     expect((await update(deps, id, { name: "Mine now", group: "legs" }, "user-2")).status).toBe(404);
     expect((await remove(deps, id, "user-2")).status).toBe(404);
-    expect((await update(deps, "gx-deadlift", { name: "Deadlifts", group: "back" })).status).toBe(404);
-    expect((await remove(deps, "gx-deadlift")).status).toBe(404);
+    expect((await update(deps, "gx-bench-press", { name: "Bench Presses", group: "chest" })).status).toBe(404);
+    expect((await remove(deps, "gx-bench-press")).status).toBe(404);
     expect(await remove(deps, id)).toEqual({ status: 200, body: { ok: true } });
     expect((await remove(deps, id)).status).toBe(200);
     expect((await update(deps, id, { name: "Back again", group: "legs" })).status).toBe(404);
