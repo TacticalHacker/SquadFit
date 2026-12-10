@@ -17,9 +17,11 @@ const MIN_SEGMENT = "4px";
 type Placed = { seg: RaidSegment; left: number; width: number; shade: string; index: number };
 type Mark = { kind: "avatar"; seg: RaidSegment; centre: number } | { kind: "group"; segs: RaidSegment[]; centre: number };
 
+/** Most counted kg first; the sort is stable, so ties keep the server's order (who contributed first). */
+export const byKg = <S extends { kg: number }>(segments: readonly S[]): S[] => [...segments].sort((a, b) => b.kg - a.kg);
+
 /**
- * Feature 021 split bar: one segment per member sized to their counted kg, in the order they first contributed (never
- * sorted, so there is no #1). Hidden members are one grey "Others" segment that can't be opened. The pace tick sits
+ * Feature 021 split bar: one segment per member sized to their counted kg, most kg first. Hidden members are one grey "Others" segment that can't be opened. The pace tick sits
  * on top. Positions are % of max(total, target), so overkill fills the bar. `compact` (the Workouts strip, feature 023)
  * is the bar alone: no avatars, no tap readout.
  */
@@ -38,7 +40,8 @@ export function RaidSplitBar({
   pace: number | null;
   compact?: boolean;
 }) {
-  const { segments, othersKg } = split;
+  const segments = byKg(split.segments);
+  const { othersKg } = split;
   const scale = Math.max(totalKg, targetKg);
   const [open, setOpen] = useState<string | null>(null);
   const [row, setRow] = useState<HTMLUListElement | null>(null);
@@ -117,7 +120,8 @@ export function RaidSplitBar({
                   aria-label={raidSegment(m.seg.isYou ? "You" : m.seg.displayName, m.seg.kg, m.seg.sessions)}
                   className={`block rounded-full ${m.seg.isYou || open === m.seg.userId ? "ring-2 ring-accent" : ""}`}
                 >
-                  <Avatar displayName={m.seg.displayName} avatarUrl={m.seg.avatarUrl} userId={m.seg.userId} size={AVATAR} />
+                  {/* No userId: the league crown is not a raid award. */}
+                  <Avatar displayName={m.seg.displayName} avatarUrl={m.seg.avatarUrl} size={AVATAR} />
                 </button>
               ) : (
                 <button
@@ -159,7 +163,7 @@ function Plates({ count, className }: { count: number; className: string }) {
 
 /**
  * The raid as one barbell the squad loads together: a bar runs the full length (the target), each member's share is a
- * run of plates in the order they first contributed (never sorted), and the dark tick is where the squad should be by now.
+ * run of plates, most kg first, and the dark tick is where the squad should be by now.
  */
 const Barbell = forwardRef<HTMLDivElement, { pct: number; pace: number | null; children: ReactNode }>(function Barbell({ pct, pace, children }, ref) {
   return (

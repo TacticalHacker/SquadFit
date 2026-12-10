@@ -46,7 +46,7 @@ describe("raid counting (feature 021)", () => {
     expect((await card(deps, "user-2")).body.card).toMatchObject({ totalKg: 16_000, you: { kg: 16_000, rawKg: 18_000, capped: true } });
   });
 
-  it("splits the bar by member in first-contributed order and merges hidden members", async () => {
+  it("splits the bar by member, most kg first, and merges hidden members", async () => {
     const { deps, profiles, setNow } = await liveRaid();
     await gymPut(deps, "2026-12-03", "gx-bench-press", { sets: sets(1, 100, 5, true) }, "user-3");
     setNow("2026-12-03T07:00:00.000Z");
@@ -56,8 +56,8 @@ describe("raid counting (feature 021)", () => {
 
     const split = (await card(deps, "user-1")).body.card.split;
     expect(split.segments.map((s: { userId: string; kg: number; sessions: number; isYou: boolean }) => [s.userId, s.kg, s.sessions, s.isYou])).toEqual([
-      ["user-3", 500, 1, false],
       ["user-2", 1000, 1, false],
+      ["user-3", 500, 1, false], // ties with user-1: user-3 contributed first
       ["user-1", 500, 1, true],
     ]);
 

@@ -60,6 +60,19 @@ describe("programs: admin and joining (feature 027)", () => {
     expect(c.body.you).toMatchObject({ joined: false, canJoin: true, target: 20 });
   });
 
+  it("dates the joined moment on the day they joined, not the program start, and repairs old ones", async () => {
+    const { deps, programId, squad } = await setup();
+    await me(deps, { action: "join", programId, goal: { type: "habit" } }); // Thu 10 Dec, program starts Mon 14 Dec
+    const joinedMoment = async () => (await squad.listMemberFeed("user-2")).find((f) => f.eventId === `prog#${programId}#joined`)!;
+    expect((await joinedMoment()).eventDate).toBe("2026-12-10");
+
+    // An item stored by the old code with the start date is corrected on the next refresh, reactions kept.
+    const stored = await joinedMoment();
+    await squad.putFeed({ ...stored, eventDate: "2026-12-14", reactions: { ...stored.reactions, muscle: 1 } });
+    await meal(deps, "2026-12-10", "lunch");
+    expect(await joinedMoment()).toMatchObject({ eventDate: "2026-12-10", createdAt: stored.createdAt, reactions: { muscle: 1 } });
+  });
+
   it("join window, one program at a time, idempotent join and leave", async () => {
     const { deps, programId, setNow, squad } = await setup();
     const later = await create(deps, input({ startDate: "2027-02-01", lengthDays: 7, clearDays: 5, weekFocus: [] }));

@@ -130,11 +130,11 @@ async function readFacts(profile: ProfileItem, from: string, to: string, deps: P
 // ---------------------------------------------------------------- refresh (R2, R3, R6)
 
 /** The member's active membership (joined, program live or settling) with its program. */
-async function activeMembership(userId: string, today: string, deps: Pick<Deps, "programs">) {
+async function activeMembership(userId: string, today: string, deps: Pick<Deps, "programs">, statuses: readonly string[] = ACTIVE) {
   for (const m of await deps.programs.listMemberships(userId)) {
     if (m.leftAt) continue;
     const program = await deps.programs.getProgram(m.programId);
-    if (program && ACTIVE.includes(programStatus(program, today))) return { m, program };
+    if (program && statuses.includes(programStatus(program, today))) return { m, program };
   }
   return null;
 }
@@ -186,18 +186,26 @@ export async function refreshMembership(profile: ProfileItem, m: Membership, pro
 /** Feed moments for a listed member follow the wanted set; a hidden member has none (R6, U2). */
 async function syncMoments(profile: ProfileItem, program: Program, m: Membership, feed: { d7: boolean; d14: boolean; cleared: boolean }, deps: ProgramDeps) {
   const prefix = momentPrefix(program.programId);
-  const existing = new Set((await deps.squad.listMemberFeed(profile.userId)).filter((f) => f.eventId.startsWith(prefix)).map((f) => f.eventId.slice(prefix.length)));
+  const existing = new Map(
+    (await deps.squad.listMemberFeed(profile.userId)).filter((f) => f.eventId.startsWith(prefix)).map((f) => [f.eventId.slice(prefix.length), f] as const),
+  );
   const listed = isListed(profile) && !m.leftAt;
   const want = new Map<string, { kind: "program_joined" | "program_milestone" | "program_cleared"; days: number | null; date: string }>();
   if (listed) {
-    want.set("joined", { kind: "program_joined", days: null, date: m.joinDate });
+    // The day they tapped Join, not `joinDate` (the program's start when joining early, which can be in the future).
+    want.set("joined", { kind: "program_joined", days: null, date: localDate(new Date(m.joinedAt), profile.timezone) });
     if (feed.d7 && m.milestones.d7) want.set("d7", { kind: "program_milestone", days: 7, date: m.milestones.d7 });
     if (feed.d14 && m.milestones.d14) want.set("d14", { kind: "program_milestone", days: 14, date: m.milestones.d14 });
     if (feed.cleared && m.clearedAt) want.set("cleared", { kind: "program_cleared", days: m.counted.length, date: m.clearedAt });
   }
-  for (const moment of existing) if (!want.has(moment)) await deps.squad.deleteFeed(profile.userId, prefix + moment);
+  for (const moment of existing.keys()) if (!want.has(moment)) await deps.squad.deleteFeed(profile.userId, prefix + moment);
   for (const [moment, w] of want) {
-    if (existing.has(moment)) continue;
+    const had = existing.get(moment);
+    if (had) {
+      // Repairs a moment stored with a wrong date; reactions, createdAt (feed order) and listing are kept.
+      if (had.eventDate !== w.date) await deps.squad.putFeed({ ...had, eventDate: w.date });
+      continue;
+    }
     await deps.squad.putFeed(
       {
         userId: profile.userId,
@@ -217,8 +225,13 @@ async function syncMoments(profile: ProfileItem, program: Program, m: Membership
 export async function refreshProgram(userId: string, deps: ProgramDeps): Promise<ProgramSave> {
   const profile = await deps.profiles.get(userId);
   if (!profile) return null;
-  const active = await activeMembership(userId, await squadToday(deps), deps);
-  return active ? refreshMembership(profile, active.m, active.program, deps) : null;
+  const today = await squadToday(deps);
+  const active = await activeMembership(userId, today, deps);
+  if (active) return refreshMembership(profile, active.m, active.program, deps);
+  // Joined but not started: nothing to count yet; keep the "joined" moment in step (repairs one stored with a wrong date).
+  const upcoming = await activeMembership(userId, today, deps, ["upcoming"]);
+  if (upcoming) await syncMoments(profile, upcoming.program, upcoming.m, { d7: false, d14: false, cleared: false }, deps);
+  return null;
 }
 
 /** Never throws: the write already succeeded and the next write repairs it. Logs only the error name. */

@@ -117,15 +117,21 @@ describe("raid today (feature 023)", () => {
 });
 
 describe("raidSplit", () => {
-  it("orders by first contribution, caps each share and merges hidden members", () => {
+  it("orders by counted kg, caps each share and merges hidden members", () => {
     const c = (userId: string, rawKg: number, firstCountedAt: string | null) => ({ userId, rawKg, setCount: rawKg > 0 ? 1 : 0, sessions: 1, firstCountedAt });
     const split = raidSplit(
       [c("big", 18_000, "2026-12-03T00:00:00Z"), c("early", 500, "2026-12-01T00:00:00Z"), c("hidden", 700, "2026-12-02T00:00:00Z"), c("none", 0, null)],
       raid(),
       (id) => id !== "hidden",
     );
-    expect(split.members.map((m) => [m.contribution.userId, m.kg])).toEqual([["early", 500], ["big", 16_000]]);
+    expect(split.members.map((m) => [m.contribution.userId, m.kg])).toEqual([["big", 16_000], ["early", 500]]);
     expect(split.othersKg).toBe(700);
+  });
+
+  it("breaks kg ties by who contributed first", () => {
+    const c = (userId: string, firstCountedAt: string) => ({ userId, rawKg: 1_000, setCount: 1, sessions: 1, firstCountedAt });
+    const split = raidSplit([c("a", "2026-12-03T00:00:00Z"), c("b", "2026-12-01T00:00:00Z")], raid(), () => true);
+    expect(split.members.map((m) => m.contribution.userId)).toEqual(["b", "a"]);
   });
 });
 

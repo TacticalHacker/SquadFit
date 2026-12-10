@@ -1,6 +1,9 @@
 <!--
 Sync Impact Report
-- Version change: 2.10.0 → 2.11.0 (MINOR: principle VI allows squad program progress, feature 027)
+- Version change: 2.11.0 → 2.12.0 (MINOR: principle VI orders raid contributors by counted kg)
+- Modified principles: VI. Members-Only Visibility (raid bar segments and the contributor list are ordered by counted kg within that raid, most first, ties by first contribution; no rank numbers or per-member share; never compared across raids)
+- Templates requiring updates: none ✅
+- Previous: 2.10.0 → 2.11.0 (MINOR: principle VI allows squad program progress, feature 027)
 - Modified principles: VI. Members-Only Visibility (joined, counted-day count, today counted, milestones and cleared for visible program members, in join order and never ranked; derived from food, workouts and steps whatever the sharing settings, revealing no other food or step figure; goal, weight, food and calories never shown)
 - Templates requiring updates: none ✅
 - Previous: 2.9.0 → 2.10.0 (MINOR: principle VI states the weekly points league rule, feature 026)
@@ -112,10 +115,11 @@ request: exactly daily steps, the step goal, whether it was hit, and step-goal s
 distance may appear only on the member's own profile page, as information, and are never ranked, sorted or compared. A squad raid
 (feature 021) may show the squad's summed workout volume, which includes the volume of members hidden from the leaderboard; other
 members may appear on a raid (only while "Show contributors" is on) by name, avatar, counted kg within that raid and session
-count, as segments of one bar in the order they first contributed, never sorted, ranked or compared across raids; hidden members
+count, as segments of one bar ordered by counted kg within that raid (most first, ties by who contributed first), without
+rank numbers and never compared across raids; hidden members
 are never named and appear only as one merged "Others" share. On a raid with "Show contributors" on, the same visible
-members may also be listed with their counted kg and counted kg today, in that first-contributed order, never sorted,
-ranked or shown as a per-member share of the squad, together with an unnamed count of visible members who have not yet
+members may also be listed with their counted kg and counted kg today, in that same order, without rank numbers and
+never shown as a per-member share of the squad, together with an unnamed count of visible members who have not yet
 contributed. The Workouts squad strip (feature 023) may show, for members visible on the leaderboard, whether each
 trained today (a workout day on their own local date) and the time of their latest qualifying save today, used only to
 order the strip. A member may opt in (setting "Show squad when I'm training", default off) to a "training now" signal,
@@ -154,4 +158,4 @@ principle or section is added; PATCH: wording only), and propagates the change t
 `.specify/templates/*`. Reviewers check plans against the "Constitution Check" gate. Runtime
 guidance for agents lives in `CLAUDE.md`.
 
-**Version**: 2.11.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-07
+**Version**: 2.12.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-10

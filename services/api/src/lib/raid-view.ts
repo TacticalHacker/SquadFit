@@ -72,7 +72,7 @@ export function stillToContribute(raid: Raid, contributions: readonly RaidContri
 
 /**
  * The Squad tab card (FR-021–FR-023, FR-029). With "Show contributors" on, visible members appear as split-bar
- * segments (name, avatar, counted kg, sessions; first-contributed order); hidden members only as one "others" kg.
+ * segments (name, avatar, counted kg, sessions; most counted kg first); hidden members only as one "others" kg.
  * %, raw kg and "capped" are the viewer's own.
  */
 export async function buildRaidCard(args: {

@@ -203,25 +203,26 @@ export const countedKg = (rawKg: number, r: Pick<Raid, "targetKg" | "capPct">) =
 export const raidTotal = (raws: readonly number[], r: Pick<Raid, "targetKg" | "capPct">) =>
   Math.round(raws.reduce((t, raw) => t + countedKg(raw, r), 0) * 10) / 10;
 /**
- * The split bar: one segment per contributor with counted kg, in the order they first contributed (never by size, so
- * there is no #1). Members the viewer may not see merge into one trailing "others" segment. Capped kg is left out,
- * matching the total.
+ * The split bar: one segment per contributor with counted kg, most counted kg first (ties: who contributed first).
+ * Members the viewer may not see merge into one trailing "others" segment. Capped kg is left out, matching the total.
  */
 export function raidSplit<C extends { userId: string; rawKg: number; setCount: number; sessions: number; firstCountedAt: string | null }>(
   contributions: readonly C[],
   raid: Pick<Raid, "targetKg" | "capPct">,
   isVisible: (userId: string) => boolean,
 ): { members: { contribution: C; kg: number }[]; othersKg: number } {
-  const counted = contributions
-    .filter((c) => c.setCount > 0 && c.rawKg > 0)
-    .sort((a, b) => (a.firstCountedAt ?? "\uffff").localeCompare(b.firstCountedAt ?? "\uffff") || a.userId.localeCompare(b.userId));
   const members: { contribution: C; kg: number }[] = [];
   let others = 0;
-  for (const c of counted) {
+  for (const c of contributions) {
+    if (c.setCount <= 0 || c.rawKg <= 0) continue;
     const kg = countedKg(c.rawKg, raid);
     if (isVisible(c.userId)) members.push({ contribution: c, kg });
     else others += kg;
   }
+  const first = (c: C) => c.firstCountedAt ?? "\uffff";
+  members.sort(
+    (a, b) => b.kg - a.kg || first(a.contribution).localeCompare(first(b.contribution)) || a.contribution.userId.localeCompare(b.contribution.userId),
+  );
   return { members, othersKg: Math.round(others * 10) / 10 };
 }
 

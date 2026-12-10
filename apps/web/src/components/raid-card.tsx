@@ -22,7 +22,7 @@ import {
 import { Avatar } from "./avatar";
 import { cardClass, linkClass, secondaryButtonClass } from "./form-bits";
 import { InfoTip } from "./info-tip";
-import { RaidBarbell, RaidSplitBar } from "./raid-split-bar";
+import { RaidBarbell, RaidSplitBar, byKg } from "./raid-split-bar";
 
 const STAMP_KEY = (raidId: string) => `sf:raidstamp:v1:${raidId}`;
 
@@ -138,11 +138,11 @@ function youLine(card: RaidCardData): string {
 }
 
 /**
- * Feature 023: who is carrying the raid, in the order they first contributed (the bar's order, never by size, no rank
- * or share), then hidden and former members as one unnamed "Others" row and a count of who is still to contribute.
+ * Feature 023: who is carrying the raid, most counted kg first (the bar's order; no rank numbers or share), then hidden and former members as one unnamed "Others" row and a count of who is still to contribute.
  */
 function Contributors({ card }: { card: RaidCardData & { split: NonNullable<RaidCardData["split"]> } }) {
-  const { segments, othersKg } = card.split;
+  const segments = byKg(card.split.segments);
+  const { othersKg } = card.split;
   const still = card.stillToContribute !== null ? stillToContributeLine(card.stillToContribute) : null;
   return (
     <div className="flex flex-col gap-1">
@@ -152,7 +152,8 @@ function Contributors({ card }: { card: RaidCardData & { split: NonNullable<Raid
           {segments.map((s) => (
             <li key={s.userId}>
               <Link href={`/squad/${s.userId}`} className="flex min-h-11 items-center gap-3 rounded-md px-1 active:bg-surface-2">
-                <Avatar displayName={s.displayName} avatarUrl={s.avatarUrl} userId={s.userId} size={24} />
+                {/* No userId: the league crown is not a raid award. */}
+                <Avatar displayName={s.displayName} avatarUrl={s.avatarUrl} size={24} />
                 <span className="min-w-0 flex-1 truncate text-sm text-ink">
                   {s.displayName}
                   {s.isYou ? <span className="text-muted"> (you){card.you.capped ? " · capped" : ""}</span> : null}
