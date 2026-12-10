@@ -13,6 +13,8 @@ const AVATAR = 44;
 export function SquadToday({ members }: { members: readonly PulseMember[] }) {
   if (members.length < 2) return null;
   const trained = members.filter((m) => m.trainedToday).length;
+  // Longest streak first; ties (and no streak) keep the server's order (sort is stable).
+  const ordered = [...members].sort((a, b) => b.streakDays - a.streakDays);
   return (
     <section aria-labelledby="today-heading" className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
@@ -24,7 +26,7 @@ export function SquadToday({ members }: { members: readonly PulseMember[] }) {
         </Link>
       </div>
       <ul aria-label="Squad members today" className="no-scrollbar fade-right -mx-1 flex gap-1 overflow-x-auto px-1">
-        {members.map((m) => {
+        {ordered.map((m) => {
           const ring = m.trainedToday || m.trainingNow;
           return (
             <li key={m.userId} className="shrink-0">
