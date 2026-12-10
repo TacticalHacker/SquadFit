@@ -77,6 +77,7 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
         isYou: r.isYou,
         trainedToday: r.trainedToday,
         trainingNow: r.trainingNow,
+        streakDays: streakOf(r.profile, stats.get(r.profile.userId) ?? null, localDate(now, r.profile.timezone)).currentDays,
       })),
     ),
     you: {

@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { Flame } from "lucide-react";
 import type { PulseMember } from "@calci/shared";
-import { SQUAD_TODAY_COPY, trainedTodayLine } from "@/lib/plain";
+import { SQUAD_TODAY_COPY, streakDays, trainedTodayLine } from "@/lib/plain";
 import { Avatar } from "./avatar";
 
 const AVATAR = 44;
@@ -38,6 +39,13 @@ export function SquadToday({ members }: { members: readonly PulseMember[] }) {
                   <span className={ring ? "" : "opacity-45 grayscale"}>
                     <Avatar displayName={m.displayName} avatarUrl={m.avatarUrl} userId={m.userId} size={AVATAR} />
                   </span>
+                  {m.streakDays > 0 ? (
+                    <span className="absolute -right-1 bottom-0 inline-flex items-center gap-0.5 rounded-full border border-line bg-paper px-1 text-[11px] leading-4 font-semibold text-ink tabular-nums">
+                      <Flame aria-hidden size={10} strokeWidth={2} className="text-accent" />
+                      <span aria-hidden>{m.streakDays}</span>
+                      <span className="sr-only">{streakDays(m.streakDays)}</span>
+                    </span>
+                  ) : null}
                 </span>
                 <span className={`w-full truncate text-center text-sm ${m.isYou ? "font-semibold" : "font-medium"} text-ink`}>
                   {m.isYou ? SQUAD_TODAY_COPY.you : m.displayName}

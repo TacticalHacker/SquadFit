@@ -32,6 +32,7 @@ describe("GET /squad/pulse (feature 023)", () => {
       ["user-3", true],
     ]);
     expect(r.body.raid).toBeNull();
+    expect(r.body.members.map((m: { streakDays: number }) => m.streakDays)).toEqual([0, 1, 1]);
     expect(JSON.stringify(r.body)).not.toMatch(/2026-12-01T|Asia\/Kolkata|alice|bob/);
   });
 
