@@ -109,8 +109,18 @@ describe("stacks", () => {
     }
   });
 
-  it("stays within CloudFormation's 500-resource limit (460 after the Dec 2026 cleanup)", () => {
+  it("stays within CloudFormation's 500-resource limit (398 after the Dec 2026 cleanup)", () => {
     expect(Object.keys(apiT.toJSON().Resources).length).toBeLessThanOrEqual(500);
+  });
+
+  it("every function logs to the one shared API log group, kept two weeks", () => {
+    const groups = Object.entries(apiT.findResources("AWS::Logs::LogGroup"));
+    expect(groups).toHaveLength(1);
+    const [groupId, group] = groups[0]!;
+    expect(group.Properties.RetentionInDays).toBe(14);
+    for (const fn of Object.values(apiT.findResources("AWS::Lambda::Function"))) {
+      expect(fn.Properties.LoggingConfig?.LogGroup).toEqual({ Ref: groupId });
+    }
   });
 
   it("extra routes on a function reuse its integration and its one API-scoped invoke permission", () => {

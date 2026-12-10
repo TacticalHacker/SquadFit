@@ -85,9 +85,17 @@ export class ApiStack extends Stack {
       timeoutSeconds?: number;
     }
 
+    // One CloudWatch log group for every function (resource budget). Stream names are
+    // `YYYY/MM/DD/<function name>[version]<id>`; for one function use Logs Insights: `filter @logStream like /<name>/`.
+    const logGroup = new LogGroup(this, "ApiLogs", {
+      logGroupName: `/calci/${config.stage}/api`,
+      retention: RetentionDays.TWO_WEEKS,
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+
     /**
-     * Resource budget: a routed function costs 6 (function, role, policy, log group, integration, permission) plus 1
-     * per route. Extra routes on the same function reuse its integration (`also`) and its one API-scoped permission.
+     * Resource budget: a routed function costs 5 (function, role, policy, integration, permission) plus 1 per route.
+     * Extra routes on the same function reuse its integration (`also`) and its one API-scoped permission.
      */
     const route = (name: string, method: HttpMethod, routePath: string, opts: RouteOptions = {}) => {
       const fn = new NodejsFunction(this, `${name}Fn`, {
@@ -95,10 +103,7 @@ export class ApiStack extends Stack {
         entry: path.join(handlersDir, `${name}.ts`),
         ...(opts.memorySize ? { memorySize: opts.memorySize } : {}),
         ...(opts.timeoutSeconds ? { timeout: Duration.seconds(opts.timeoutSeconds) } : {}),
-        logGroup: new LogGroup(this, `${name}Logs`, {
-          retention: RetentionDays.TWO_WEEKS,
-          removalPolicy: RemovalPolicy.DESTROY,
-        }),
+        logGroup,
       });
       if (opts.write) table.grantReadWriteData(fn);
       else table.grantReadData(fn);
