@@ -76,7 +76,7 @@ describe("stacks", () => {
   });
 
   it("exposes the expected routes", () => {
-    for (const key of ["GET /health", "GET /me", "PUT /me/profile", "PUT /me/avatar", "DELETE /me/avatar", "GET /people",
+    for (const key of ["GET /me", "PUT /me/profile", "PUT /me/avatar", "DELETE /me/avatar",
       "GET /workouts", "GET /workouts/summary", "PUT /workouts/entries/{date}/{workoutId}",
       "DELETE /workouts/entries/{date}/{workoutId}", "POST /workouts/custom", "PUT /workouts/custom/{workoutId}",
       "DELETE /workouts/custom/{workoutId}",
@@ -97,20 +97,28 @@ describe("stacks", () => {
     }
   });
 
-  it("protects every route except /health, /mcp and /public/* with the JWT authorizer", () => {
+  it("protects every route except /mcp, /public/* and /integrations/activity with the JWT authorizer", () => {
     const routes = apiT.findResources("AWS::ApiGatewayV2::Route");
     for (const route of Object.values(routes)) {
       const props = route.Properties as { RouteKey: string; AuthorizationType?: string };
       // /mcp is guarded by an operator-issued bearer key checked in the handler (feature 004, research R2).
       // /public/* serve the landing page: two counts and the rate-limited waitlist (feature 009).
       // /integrations/activity is guarded by the member's Health sync token, checked in the handler (feature 012).
-      if (["GET /health", "ANY /mcp", "ANY /mcp/{key}", "GET /public/pulse", "POST /public/waitlist", "POST /integrations/activity"].includes(props.RouteKey)) expect(props.AuthorizationType).toBe("NONE");
+      if (["ANY /mcp", "ANY /mcp/{key}", "GET /public/pulse", "POST /public/waitlist", "POST /integrations/activity"].includes(props.RouteKey)) expect(props.AuthorizationType).toBe("NONE");
       else expect(props.AuthorizationType, props.RouteKey).toBe("JWT");
     }
   });
 
-  it("stays within CloudFormation's 500-resource limit (feature 027: 496 expected)", () => {
+  it("stays within CloudFormation's 500-resource limit (460 after the Dec 2026 cleanup)", () => {
     expect(Object.keys(apiT.toJSON().Resources).length).toBeLessThanOrEqual(500);
+  });
+
+  it("extra routes on a function reuse its integration and its one API-scoped invoke permission", () => {
+    const count = (type: string) => Object.keys(apiT.findResources(type)).length;
+    const fns = count("AWS::Lambda::Function");
+    expect(count("AWS::ApiGatewayV2::Integration")).toBe(fns);
+    expect(count("AWS::Lambda::Permission")).toBe(fns);
+    expect(count("AWS::ApiGatewayV2::Route")).toBeGreaterThan(fns);
   });
 
   it("has no CORS configuration (only the Next.js server calls the API)", () => {

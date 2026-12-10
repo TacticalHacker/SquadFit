@@ -29,7 +29,8 @@ export class ApiStack extends Stack {
   readonly api: HttpApi;
 
   constructor(scope: Construct, id: string, props: ApiStackProps) {
-    super(scope, id, props);
+    // No CDK::Metadata resource: this stack is near CloudFormation's 500-resource limit.
+    super(scope, id, { ...props, analyticsReporting: false });
     const { config, table, avatarBucket, userPool, userPoolClient } = props;
 
     this.api = new HttpApi(this, "HttpApi", {
@@ -84,6 +85,10 @@ export class ApiStack extends Stack {
       timeoutSeconds?: number;
     }
 
+    /**
+     * Resource budget: a routed function costs 6 (function, role, policy, log group, integration, permission) plus 1
+     * per route. Extra routes on the same function reuse its integration (`also`) and its one API-scoped permission.
+     */
     const route = (name: string, method: HttpMethod, routePath: string, opts: RouteOptions = {}) => {
       const fn = new NodejsFunction(this, `${name}Fn`, {
         ...fnDefaults,
@@ -104,25 +109,22 @@ export class ApiStack extends Stack {
       if (opts.sharePhotos === "read") avatarBucket.grantRead(fn, "share-photos/*");
       if (opts.sharePhotos === "readwrite") avatarBucket.grantReadWrite(fn, "share-photos/*");
       if (opts.sharePhotos === "delete") avatarBucket.grantDelete(fn, "share-photos/*");
-      this.api.addRoutes({
-        path: routePath,
-        methods: [method],
-        integration: new HttpLambdaIntegration(`${name}Integration`, fn),
-        ...(opts.auth === false ? {} : { authorizer }),
-      });
-      return fn;
+      // One Lambda permission per function for this API (not one per route).
+      const integration = new HttpLambdaIntegration(`${name}Integration`, fn, { scopePermissionToRoute: false });
+      const withAuth = opts.auth === false ? {} : { authorizer };
+      this.api.addRoutes({ path: routePath, methods: [method], integration, ...withAuth });
+      /** Serve another route from the same function, integration and auth (1 resource: the route). */
+      const also = (m: HttpMethod, p: string) => this.api.addRoutes({ path: p, methods: [m], integration, ...withAuth });
+      return { fn, also };
     };
 
-    route("health", HttpMethod.GET, "/health", { auth: false });
-    // Feature 022: the same function serves the notification routes (write: the seen marker); see the resource note below.
-    const meFn = route("me-get", HttpMethod.GET, "/me", { avatars: "read", write: true });
-    const meIntegration = new HttpLambdaIntegration("meNotificationsIntegration", meFn);
-    this.api.addRoutes({ path: "/me/notifications", methods: [HttpMethod.GET], integration: meIntegration, authorizer });
-    this.api.addRoutes({ path: "/me/notifications/seen", methods: [HttpMethod.PUT], integration: meIntegration, authorizer });
+    // Feature 022: the same function serves the notification routes (write: the seen marker).
+    const me = route("me-get", HttpMethod.GET, "/me", { avatars: "read", write: true });
+    me.also(HttpMethod.GET, "/me/notifications");
+    me.also(HttpMethod.PUT, "/me/notifications/seen");
     route("me-profile-put", HttpMethod.PUT, "/me/profile", { write: true, avatars: "read" });
     route("me-avatar-put", HttpMethod.PUT, "/me/avatar", { write: true, avatars: "readwrite" });
     route("me-avatar-delete", HttpMethod.DELETE, "/me/avatar", { write: true, avatars: "readwrite" });
-    route("people-get", HttpMethod.GET, "/people", { avatars: "read" });
     // Workouts (feature 002)
     route("workouts-get", HttpMethod.GET, "/workouts");
     route("workouts-summary-get", HttpMethod.GET, "/workouts/summary");
@@ -145,9 +147,9 @@ export class ApiStack extends Stack {
     // Feature 013: boards and Hall of Fame replace /squad/leaderboard; reactions replace high-fives.
     route("squad-league-get", HttpMethod.GET, "/squad/league", { avatars: "read", write: true }); // feature 026 replaced GET /squad/boards
     route("squad-hall-of-fame-get", HttpMethod.GET, "/squad/hall-of-fame", { avatars: "read" });
-    const squadFeedFn = route("squad-feed-get", HttpMethod.GET, "/squad/feed", { avatars: "read", sharePhotos: "read" });
     // Feature 022: "who reacted" joins the feed function.
-    this.api.addRoutes({ path: "/squad/feed/{id}/reactions", methods: [HttpMethod.GET], integration: new HttpLambdaIntegration("squadReactorsIntegration", squadFeedFn), authorizer });
+    route("squad-feed-get", HttpMethod.GET, "/squad/feed", { avatars: "read", sharePhotos: "read" })
+      .also(HttpMethod.GET, "/squad/feed/{id}/reactions");
     route("squad-member-get", HttpMethod.GET, "/squad/members/{memberId}", { avatars: "read" });
     route("squad-member-timeline-get", HttpMethod.GET, "/squad/members/{memberId}/timeline", { photos: "read" });
     route("squad-member-day-get", HttpMethod.GET, "/squad/members/{memberId}/days/{date}", { photos: "read" });
@@ -175,9 +177,9 @@ export class ApiStack extends Stack {
     // verified in the handler. ANY so the handler can answer OPTIONS (CORS) and 405.
     route("coach-note-get", HttpMethod.GET, "/coach-note");
     route("coach-action-put", HttpMethod.PUT, "/coach-note/{date}/actions/{index}", { write: true });
-    const mcpFn = route("mcp", HttpMethod.ANY, "/mcp", { auth: false, write: true, photos: "read", timeoutSeconds: 15 });
-    // Feature 008: same function, key in the path for clients that can't send headers (ChatGPT "No authentication").
-    this.api.addRoutes({ path: "/mcp/{key}", methods: [HttpMethod.ANY], integration: new HttpLambdaIntegration("mcpKeyIntegration", mcpFn) });
+    // Feature 008: same function (no authorizer), key in the path for clients that can't send headers (ChatGPT "No authentication").
+    route("mcp", HttpMethod.ANY, "/mcp", { auth: false, write: true, photos: "read", timeoutSeconds: 15 })
+      .also(HttpMethod.ANY, "/mcp/{key}");
 
     // Health activity sync (feature 012). /integrations/activity has no Cognito authorizer: an iPhone Shortcut or the
     // Health Auto Export app sends the member's sfh_ Health sync token, verified in the handler (write-only scope).
@@ -199,23 +201,21 @@ export class ApiStack extends Stack {
     route("admin-exercise-merge-post", HttpMethod.POST, "/admin/exercises/{exerciseId}/merge", { write: true, timeoutSeconds: 60, sharePhotos: "delete" });
     // Story 5: admins create member accounts. The only function with the pool id and a Cognito admin permission,
     // and only AdminCreateUser on this pool (FR-023). No table access is needed beyond the default read.
-    const adminUserFn = route("admin-user-post", HttpMethod.POST, "/admin/users");
+    const { fn: adminUserFn } = route("admin-user-post", HttpMethod.POST, "/admin/users");
     adminUserFn.addEnvironment("USER_POOL_ID", userPool.userPoolId);
     userPool.grant(adminUserFn, "cognito-idp:AdminCreateUser");
     // Squad volume raid (feature 021). Status comes from the clock, so there is no scheduler. Two functions serve all
     // raid routes (the stack is near CloudFormation's 500-resource limit); each route's logic has its own handler file.
     // Members: GET /squad/raid writes only to repair a missing sticker.
-    const squadRaidsFn = route("squad-raids", HttpMethod.GET, "/squad/raid", { write: true, avatars: "read" });
-    const squadRaidsMore = new HttpLambdaIntegration("squadRaidsHistoryIntegration", squadRaidsFn);
-    this.api.addRoutes({ path: "/squad/raids", methods: [HttpMethod.GET], integration: squadRaidsMore, authorizer });
-    // Feature 023: the Workouts squad strip rides on the same function and integration (no new Lambda).
-    this.api.addRoutes({ path: "/squad/pulse", methods: [HttpMethod.GET], integration: squadRaidsMore, authorizer });
-    // Feature 027: squad programs ride on the raid functions too (2 resources per route; the stack is at the limit).
-    this.api.addRoutes({ path: "/squad/program", methods: [HttpMethod.GET], integration: squadRaidsMore, authorizer });
-    this.api.addRoutes({ path: "/me/program", methods: [HttpMethod.PUT], integration: squadRaidsMore, authorizer });
+    const squadRaids = route("squad-raids", HttpMethod.GET, "/squad/raid", { write: true, avatars: "read" });
+    squadRaids.also(HttpMethod.GET, "/squad/raids");
+    // Feature 023: the Workouts squad strip rides on the same function (no new Lambda).
+    squadRaids.also(HttpMethod.GET, "/squad/pulse");
+    // Feature 027: squad programs ride on the raid functions too (1 resource per route).
+    squadRaids.also(HttpMethod.GET, "/squad/program");
+    squadRaids.also(HttpMethod.PUT, "/me/program");
     // Admins (each handler checks the group): create/edit recount members through the stats rebuild when a raid starts now.
-    const adminRaidsFn = route("admin-raids", HttpMethod.GET, "/admin/raids", { write: true, timeoutSeconds: 60, sharePhotos: "delete" });
-    const adminRaidsIntegration = new HttpLambdaIntegration("adminRaidsMoreIntegration", adminRaidsFn);
+    const adminRaids = route("admin-raids", HttpMethod.GET, "/admin/raids", { write: true, timeoutSeconds: 60, sharePhotos: "delete" });
     for (const [method, routePath] of [
       [HttpMethod.GET, "/admin/raids/suggest"],
       [HttpMethod.POST, "/admin/raids"],
@@ -226,7 +226,7 @@ export class ApiStack extends Stack {
       [HttpMethod.POST, "/admin/programs"],
       [HttpMethod.PUT, "/admin/programs/{programId}"],
     ] as const) {
-      this.api.addRoutes({ path: routePath, methods: [method], integration: adminRaidsIntegration, authorizer });
+      adminRaids.also(method, routePath);
     }
 
     // Public landing page (feature 009): anonymous, called only by the Next server. Pulse returns two counts

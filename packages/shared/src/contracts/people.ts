@@ -9,6 +9,3 @@ export const PublicMemberSchema = z.object({
   isYou: z.boolean(),
 });
 export type PublicMember = z.infer<typeof PublicMemberSchema>;
-
-export const PeopleResponseSchema = z.object({ members: z.array(PublicMemberSchema) });
-export type PeopleResponse = z.infer<typeof PeopleResponseSchema>;
