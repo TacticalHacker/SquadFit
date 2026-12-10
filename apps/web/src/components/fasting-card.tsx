@@ -9,6 +9,7 @@ import { FASTING_COPY, fastDuration, fastingLast7Line, fastingRecapLine, protein
 import { fastNow } from "@/server/actions/fasting";
 import { BottomSheet, SheetClose } from "./bottom-sheet";
 import { buttonClass, cardClass, inputClass, linkClass, noticeErrorClass, secondaryButtonClass } from "./form-bits";
+import { send } from "@/lib/send";
 
 const TICK_MS = 30_000;
 
@@ -54,7 +55,7 @@ export function FastingCard({ view, timezone }: { view: FastingView; timezone: s
   function act(input: Parameters<typeof fastNow>[0], close = true) {
     setError(null);
     startTransition(async () => {
-      const r = await fastNow(input);
+      const r = await send(() => fastNow(input));
       if (!r.ok) return setError(r.error);
       if (close) setOpen(false);
       router.refresh();

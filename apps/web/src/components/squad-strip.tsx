@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useId, useState, useSyncExternalStore, useTransition } from "react";
+import { ChevronDown } from "lucide-react";
 import type { PulseMember, PulseRaid, SquadPulse } from "@calci/shared";
-import { PULSE_COPY, raidGainLabel, raidTodayLine, raidTonnesLine, trainedTodayLine, trainingNowLine, stripLeagueLine, pulseProgramLine } from "@/lib/plain";
+import { PULSE_COPY, raidGainLabel, raidTodayLine, raidTonnesLine, stripSummaryLine, trainedTodayLine, trainingNowLine, stripLeagueLine, pulseProgramLine } from "@/lib/plain";
 import { onSaved } from "@/lib/saved-event";
 import { answerTrainingPrompt, loadSquadPulse } from "@/server/actions/squad";
 import { Avatar } from "./avatar";
@@ -14,6 +15,29 @@ const MAX_AVATARS = 6;
 const POLL_MS = 60_000;
 const AVATAR = 32;
 const todayHref = (userId: string) => `/squad/today#member-${userId}`;
+
+/** Folded or open, remembered on this device: the logger comes first, the squad is one tap away. */
+const OPEN_KEY = "sf:squadstrip:v1";
+const OPEN_EVENT = "sf:squadstrip-change";
+function subscribeOpen(onChange: () => void) {
+  window.addEventListener(OPEN_EVENT, onChange);
+  return () => window.removeEventListener(OPEN_EVENT, onChange);
+}
+function readOpen(): boolean {
+  try {
+    return window.localStorage.getItem(OPEN_KEY) === "open";
+  } catch {
+    return false;
+  }
+}
+function writeOpen(open: boolean) {
+  try {
+    window.localStorage.setItem(OPEN_KEY, open ? "open" : "closed");
+  } catch {
+    // private mode: the choice just isn't remembered
+  }
+  window.dispatchEvent(new Event(OPEN_EVENT));
+}
 
 /**
  * Feature 023: the squad on the Workouts screen (today only). Who trained today, who is training now (opt-in), the live
@@ -53,11 +77,75 @@ export function SquadStrip({ initial }: { initial: SquadPulse }) {
     return () => window.clearTimeout(t);
   }, [gain]);
 
+  const open = useSyncExternalStore(subscribeOpen, readOpen, () => false);
+  const panelId = useId();
+
   const showMembers = pulse.members.length > 1;
   if (!showMembers && !pulse.raid && !pulse.you.askTrainingNow && !pulse.program) return null;
 
+  const summary = stripSummaryLine({
+    trained: pulse.members.filter((m) => m.trainedToday).length,
+    total: pulse.members.length,
+    nowNames: pulse.members.filter((m) => m.trainingNow && !m.isYou).map((m) => m.displayName),
+    rank: pulse.league?.rank ?? null,
+    raidPct: pulse.raid && pulse.raid.targetKg > 0 ? Math.floor((pulse.raid.totalKg / pulse.raid.targetKg) * 100) : null,
+  });
+  const liveNow = pulse.members.some((m) => m.trainingNow && !m.isYou);
+
   return (
     <section aria-label="Your squad today" className="flex flex-col gap-2">
+      <button
+        type="button"
+        onClick={() => writeOpen(!open)}
+        aria-expanded={open}
+        aria-controls={panelId}
+        className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] min-w-0 items-center gap-2.5 rounded-md px-2 text-left transition-colors duration-150 hover:bg-press active:bg-press active:duration-0"
+      >
+        {showMembers ? <MiniAvatars members={pulse.members} /> : null}
+        {liveNow ? <span aria-hidden className="training-ring size-2 shrink-0 rounded-full bg-accent-fill" /> : null}
+        <span className="min-w-0 flex-1 truncate text-sm text-ink-2 tabular-nums">
+          {summary || PULSE_COPY.squad}
+          {gain && !open ? <span className="fade-in ml-2 font-medium text-accent">{raidGainLabel(gain.kg)}</span> : null}
+        </span>
+        <span className="sr-only">{open ? PULSE_COPY.hide : PULSE_COPY.show}</span>
+        <ChevronDown aria-hidden size={18} strokeWidth={1.75} className={`shrink-0 text-muted ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open ? <SquadDetails id={panelId} pulse={pulse} showMembers={showMembers} gainKg={gain?.kg ?? null} onAnswered={() => loadSquadPulse().then((p) => p && setPulse(p))} /> : null}
+    </section>
+  );
+}
+
+/** Up to four faces, decorative: the row itself is the button. Trained today = accent ring, not yet = faded. */
+function MiniAvatars({ members }: { members: readonly PulseMember[] }) {
+  return (
+    <span aria-hidden className="flex shrink-0 -space-x-1.5">
+      {members.slice(0, 4).map((m) => (
+        <span
+          key={m.userId}
+          className={`rounded-full ring-2 ${m.trainedToday || m.trainingNow ? "ring-accent" : "opacity-45 ring-paper grayscale"}`}
+        >
+          <Avatar displayName={m.displayName} avatarUrl={m.avatarUrl} userId={m.userId} size={24} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function SquadDetails({
+  id,
+  pulse,
+  showMembers,
+  gainKg,
+  onAnswered,
+}: {
+  id: string;
+  pulse: SquadPulse;
+  showMembers: boolean;
+  gainKg: number | null;
+  onAnswered: () => void;
+}) {
+  return (
+    <div id={id} className="flex flex-col gap-2">
       {showMembers ? <Members members={pulse.members} /> : null}
       {pulse.league ? (
         // Feature 026: "#2 this week · 12 behind Amit", or the join line before scoring; opens the league.
@@ -71,9 +159,9 @@ export function SquadStrip({ initial }: { initial: SquadPulse }) {
           {pulseProgramLine(pulse.program)}
         </Link>
       ) : null}
-      {pulse.you.askTrainingNow ? <TrainingPrompt onAnswered={() => loadSquadPulse().then((p) => p && setPulse(p))} /> : null}
-      {pulse.raid ? <RaidPace raid={pulse.raid} gainKg={gain?.kg ?? null} /> : null}
-    </section>
+      {pulse.you.askTrainingNow ? <TrainingPrompt onAnswered={onAnswered} /> : null}
+      {pulse.raid ? <RaidPace raid={pulse.raid} gainKg={gainKg} /> : null}
+    </div>
   );
 }
 
@@ -99,7 +187,7 @@ function Members({ members }: { members: readonly PulseMember[] }) {
                 {m.trainedToday || m.trainingNow ? (
                   <span
                     aria-hidden
-                    className={`absolute inset-[3px] rounded-full border-[2.5px] border-accent-fill ${m.trainingNow ? "training-ring" : ""}`}
+                    className={`absolute inset-[3px] rounded-full border-[2.5px] border-accent ${m.trainingNow ? "training-ring" : ""}`}
                   />
                 ) : null}
                 <span className={m.trainedToday || m.trainingNow ? "" : "opacity-45 grayscale"}>

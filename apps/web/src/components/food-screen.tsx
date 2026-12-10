@@ -32,6 +32,7 @@ import { buttonClass, cardClass, dangerLinkClass, iconButtonClass, inputClass, n
 import { PhotoAddPanel } from "./photo-add-panel";
 import { PhotoEntryRow } from "./photo-entry";
 import { BottomSheet, SheetClose } from "./bottom-sheet";
+import { send } from "@/lib/send";
 
 const CHECK_EVERY_MS = 60_000;
 const COMMIT_DELAY_MS = 600;
@@ -82,7 +83,7 @@ export function FoodScreen({
     setError(null);
     startTransition(async () => {
       applyOptimistic(change);
-      const result = await call();
+      const result = await send(call);
       if (result.ok) {
         setView(result.view);
         router.refresh(); // keep the recent foods list current

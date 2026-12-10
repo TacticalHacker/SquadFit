@@ -70,9 +70,11 @@ export function saveDraft(
   state: DrawerState,
   baseUpdatedAt: string | null,
   nowIso: string,
+  /** Feature 031: an automatic save couldn't reach the server ("Not sent" in the list). */
+  opts: { unsent?: boolean } = {},
 ): void {
   if (!storage) return;
-  const draft: GymDraft = { v: 1, savedAt: nowIso, baseUpdatedAt, state };
+  const draft: GymDraft = { v: 1, savedAt: nowIso, baseUpdatedAt, ...(opts.unsent ? { unsent: true } : {}), state };
   try {
     storage.setItem(draftKey(username, date, exerciseId), JSON.stringify(draft));
     notify();
@@ -88,6 +90,11 @@ export function clearDraft(storage: Storage | null, username: string, date: stri
   } catch {
     // ignore
   }
+}
+
+/** Feature 031: exercises of this day whose draft holds sets an automatic save couldn't send. */
+export function listUnsentExerciseIds(storage: Storage | null, username: string, date: string): string[] {
+  return listDraftExerciseIds(storage, username, date).filter((id) => loadDraft(storage, username, date, id)?.unsent === true);
 }
 
 export function listDraftExerciseIds(storage: Storage | null, username: string, date: string): string[] {

@@ -178,6 +178,8 @@ export const GymDraftSchema = z.object({
   v: z.literal(1),
   savedAt: z.string(),
   baseUpdatedAt: z.string().nullable(),
+  /** Feature 031: an automatic save couldn't reach the server; the list shows "Not sent" and opening it sends it. */
+  unsent: z.boolean().optional(),
   state: z.object({
     mode: ExerciseKindSchema,
     defaultReps: z.number().int().min(1).max(GYM_MAX_REPS),

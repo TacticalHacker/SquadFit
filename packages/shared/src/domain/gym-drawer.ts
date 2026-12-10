@@ -27,6 +27,7 @@ import {
 } from "./gym";
 import { DEFAULT_BODY_WEIGHT_KG } from "./profile";
 import { supportsOneArm, type Equipment, type Preset, type SetEquipment } from "./equipment";
+import type { GymSaveResult } from "../contracts/gym";
 
 /**
  * Pure state machine behind the gym drawer (research R7). Shared so the steppers are unit-tested
@@ -167,11 +168,35 @@ export function initDrawer(input: { exercise: DrawerExercise; draft?: DrawerStat
     if (keepTicks && !(input.preset && !row.completed)) return chip.equipment ? { ...row, equipment: s.equipment ?? null, ...(s.oneArm ? { oneArm: true } : {}) } : row;
     return withChip(row, chip);
   });
+  // Saved set by set: last time's remaining sets come back as untouched prefills, so set 2 isn't typed from memory.
+  if (keepTicks) {
+    for (const s of input.last?.sets?.slice(rows.length) ?? []) {
+      rows.push(withChip({ weightKg: s.weightKg, reps: s.reps, completed: false, repsEdited: false, touched: false }, chip));
+    }
+  }
   return { mode: "strength", defaultReps: rows[rows.length - 1]!.reps, rows, minutes: 0, dirty: false, ...chipState(chip) };
 }
 
 function updateRow(state: DrawerState, index: number, fn: (r: DrawerRow) => DrawerRow): DrawerRow[] {
   return state.rows.map((r, i) => (i === index ? fn(r) : r));
+}
+
+/**
+ * Fill-down: a value set on one row also goes to the later rows the app filled in (untouched, not ticked) that had the
+ * same value, so 60 kg typed on set 1 of a new exercise fills sets 2 and 3, while a pyramid from last time keeps its
+ * other weights. Filled rows stay untouched: they still count only once ticked or edited.
+ */
+function fillDown(rows: DrawerRow[], index: number, before: DrawerRow, key: "weightKg" | "reps"): DrawerRow[] {
+  const value = rows[index]![key];
+  if (value === before[key]) return rows;
+  return rows.map((r, i) => (i > index && !r.completed && r.touched === false && r[key] === before[key] ? { ...r, [key]: value } : r));
+}
+
+/** Sets one row and fills the change down. */
+function editRow(state: DrawerState, index: number, key: "weightKg" | "reps", fn: (r: DrawerRow) => DrawerRow): DrawerState {
+  const before = state.rows[index];
+  if (!before) return state;
+  return { ...state, rows: fillDown(updateRow(state, index, fn), index, before, key) };
 }
 
 function withDefaultReps(state: DrawerState, value: number): DrawerState {
@@ -190,20 +215,21 @@ function reduce(state: DrawerState, action: DrawerAction): DrawerState {
         : { weightKg: 0, reps: state.defaultReps, completed: false, repsEdited: false, touched: true, ...stamp(chip) };
       return { ...state, rows: [...state.rows, row] };
     }
+    // A ticked set is never removed this way: untick it first.
     case "removeSet":
-      return state.rows.length <= 1 ? state : { ...state, rows: state.rows.slice(0, -1) };
+      return state.rows.length <= 1 || state.rows[state.rows.length - 1]!.completed ? state : { ...state, rows: state.rows.slice(0, -1) };
     case "defaultReps":
       return withDefaultReps(state, state.defaultReps + action.delta);
     case "setDefaultReps":
       return withDefaultReps(state, action.value);
     case "weight":
-      return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, weightKg: clampWeight(stepWeight(r.weightKg, action.delta < 0 ? -1 : 1, r.equipment)), touched: true })) };
+      return editRow(state, action.index, "weightKg", (r) => ({ ...r, weightKg: clampWeight(stepWeight(r.weightKg, action.delta < 0 ? -1 : 1, r.equipment)), touched: true }));
     case "setWeight":
-      return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, weightKg: clampWeight(action.value), touched: true })) };
+      return editRow(state, action.index, "weightKg", (r) => ({ ...r, weightKg: clampWeight(action.value), touched: true }));
     case "reps":
-      return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, reps: clampReps(r.reps + action.delta), repsEdited: true, touched: true })) };
+      return editRow(state, action.index, "reps", (r) => ({ ...r, reps: clampReps(r.reps + action.delta), repsEdited: true, touched: true }));
     case "setReps":
-      return { ...state, rows: updateRow(state, action.index, (r) => ({ ...r, reps: clampReps(action.value), repsEdited: true, touched: true })) };
+      return editRow(state, action.index, "reps", (r) => ({ ...r, reps: clampReps(action.value), repsEdited: true, touched: true }));
     case "toggleDone":
       return {
         ...state,
@@ -267,6 +293,49 @@ export function resolveDrawer(state: DrawerState, choice: UntickedChoice): Drawe
     else rows.push(choice === "done" ? { ...r, completed: true } : r);
   }
   return { ...state, rows };
+}
+
+// ---------------------------------------------------------------- tick saves the set (feature 031)
+
+/**
+ * FR-001–FR-003: a change that saves on its own. Ticking or unticking a set, or changing a ticked set's weight or reps.
+ * Unticked edits, the equipment chip, adding or removing rows and cardio fields wait for a tick, Done or Save.
+ */
+export function autosaveFor(prev: DrawerState, next: DrawerState, action: DrawerAction): boolean {
+  if (next === prev || next.mode !== "strength") return false;
+  switch (action.type) {
+    case "toggleDone":
+      return true;
+    case "weight":
+    case "setWeight":
+    case "reps":
+    case "setReps":
+      return next.rows[action.index]?.completed === true;
+    default:
+      return false;
+  }
+}
+
+/** FR-004: what an automatic save sends: ticked rows plus the member's own unticked rows as draft sets (feature 025). */
+export const syncBody = (state: DrawerState) => drawerToBody(resolveDrawer(state, "draft"));
+
+/**
+ * FR-009: one toast for all the saves made while a drawer was open. The latest save's PRs, streak and entry; league
+ * points and raid kg added up; the rank from the latest save, flagged as changed if any save moved it; the program day
+ * from the save that made it count.
+ */
+export function mergeSaveResults(a: GymSaveResult | null, b: GymSaveResult): GymSaveResult {
+  if (!a) return b;
+  const league =
+    a.league || b.league
+      ? {
+          added: (a.league?.added ?? 0) + (b.league?.added ?? 0),
+          rank: b.league?.rank ?? a.league?.rank ?? null,
+          rankChanged: Boolean(a.league?.rankChanged || b.league?.rankChanged),
+        }
+      : null;
+  const program = b.program?.newlyCounted ? b.program : a.program?.newlyCounted ? a.program : b.program;
+  return { ...b, raidKg: a.raidKg + b.raidKg, league, program };
 }
 
 /** Validates a typed value before it becomes a `set*` action (FR-011, US2-6). */

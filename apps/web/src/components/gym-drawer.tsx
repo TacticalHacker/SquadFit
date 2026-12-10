@@ -12,6 +12,7 @@ import {
   GYM_MAX_WEIGHT,
   EQUIPMENT_LABELS,
   MUSCLE_GROUP_LABELS,
+  autosaveFor,
   drawerReducer,
   drawerToBody,
   drawerTotals,
@@ -22,6 +23,7 @@ import {
   previewPr,
   resolveDrawer,
   supportsOneArm,
+  syncBody,
   variantBests,
   variantLabel,
   variantOf,
@@ -35,11 +37,13 @@ import {
   type UntickedChoice,
 } from "@calci/shared";
 import { prHaptic } from "@/lib/haptics";
-import { EQUIPMENT_COPY, PAST_COPY, UNTICKED_COPY, kg, prAnnounce, untickedTitle } from "@/lib/plain";
+import { EQUIPMENT_COPY, OFFLINE_COPY, PAST_COPY, SYNC_COPY, UNTICKED_COPY, kg, prAnnounce, untickedTitle } from "@/lib/plain";
+import { useGymSync } from "@/lib/gym-sync";
+import { send } from "@/lib/send";
 import { browserStorage, clearDraft, loadDraft, saveDraft } from "@/lib/gym-draft";
 import { answerPastLogs, removeGymEntry, saveGymEntry } from "@/server/actions/gym";
 import { confirmJump } from "@/server/actions/squad";
-import { AlertTriangle, Check, Plus, Star } from "lucide-react";
+import { AlertTriangle, Check, Minus, Plus, Star } from "lucide-react";
 import { BottomSheet, SheetClose } from "./bottom-sheet";
 import { buttonClass, chipClass, dangerLinkClass, noticeErrorClass, noticeWarnClass, secondaryButtonClass } from "./form-bits";
 import { InfoTip } from "./info-tip";
@@ -57,13 +61,14 @@ const prKey = (p: PrPreview | null) => (p ? `${p.setIndex}:${p.type}:${p.value}`
 /** A locked day shows ticked sets only: unticked ones are drafts that never counted (feature 025). */
 function freshState(exercise: GymExerciseView, editable: boolean, preset: Preset | null = null): DrawerState {
   const entry = !editable && exercise.entry?.sets ? { ...exercise.entry, sets: exercise.entry.sets.filter((s) => s.completed) } : exercise.entry;
-  return initDrawer({ exercise, entry, last: exercise.entry ? null : exercise.last, preset });
+  // On an editable day last time's sets also fill in the rows not saved yet (logging set by set).
+  return initDrawer({ exercise, entry, last: exercise.entry && !editable ? null : exercise.last, preset });
 }
 
 /**
- * One exercise on one day (US1, US2, US4). Values change locally; nothing reaches the server until Save.
- * Unsaved changes are kept as an on-device draft (FR-023). Totals in the footer use the same shared
- * functions the server uses to store them (FR-013, FR-014).
+ * One exercise on one day (US1, US2, US4). Strength: a tick saves the set (feature 031) through `useGymSync`, and
+ * Done closes; cardio still saves with Save. Unsaved changes are kept as an on-device draft (FR-023). Totals in the
+ * footer use the same shared functions the server uses to store them (FR-013, FR-014).
  */
 export function GymDrawer({
   exercise,
@@ -73,7 +78,8 @@ export function GymDrawer({
   bodyWeightKg,
   preset,
   onClose,
-  onSaved,
+  onSynced,
+  onSessionEnd,
   onAnswered,
 }: {
   exercise: GymExerciseView;
@@ -85,7 +91,10 @@ export function GymDrawer({
   /** Feature 029: equipment and arm setting implied by the old name the member searched for. */
   preset: Preset | null;
   onClose: () => void;
-  onSaved: (result: GymSaveResult) => void;
+  /** Feature 031: each save as it returns (the exercise's entry and the day's totals). No toast, no refresh. */
+  onSynced: (result: GymSaveResult) => void;
+  /** Once per drawer, after it closed and its last save returned: the summed result (toast, one refresh), or null. */
+  onSessionEnd: (merged: GymSaveResult | null) => void;
   /** The past-log answer was saved: reload the view. */
   onAnswered: () => void;
 }) {
@@ -105,31 +114,80 @@ export function GymDrawer({
   // Feature 010: an unusual jump the member can confirm; confirming makes the set count for PRs and the Lift board.
   const [jumpFlag, setJumpFlag] = useState(exercise.entry?.jumpFlag ?? false);
   const [pending, startTransition] = useTransition();
-  const baseUpdatedAt = useRef<string | null>(initialDraft ? initialDraft.baseUpdatedAt : (exercise.entry?.updatedAt ?? null));
+  const [initialBase] = useState<string | null>(() => (initialDraft ? initialDraft.baseUpdatedAt : (exercise.entry?.updatedAt ?? null)));
+  const baseUpdatedAt = useRef<string | null>(initialBase);
+  const strength = exercise.kind === "strength";
+  // What the server holds as the drawer opens: a body equal to it is never sent again.
+  const [savedBody] = useState(() => (strength && exercise.entry ? JSON.stringify(syncBody(initDrawer({ exercise, entry: exercise.entry }))) : null));
+  const startUnsent = Boolean(editable && strength && initialDraft?.unsent);
+  const sync = useGymSync({
+    date,
+    exerciseId: id,
+    username,
+    enabled: strength && !locked,
+    savedBody,
+    baseUpdatedAt: initialBase,
+    startUnsent,
+    onSynced: (r) => {
+      baseUpdatedAt.current = r.entry?.updatedAt ?? null;
+      setHasDraft(false); // the draft the drawer opened with is on the server now
+      setError(null);
+      onSynced(r);
+    },
+    onRefused: (f) => {
+      if (f.code === "DAY_LOCKED") setLocked(true);
+      setError(f.error);
+    },
+    onSessionEnd,
+  });
 
   // Feature 019: the haptic fires inside the tap that made a new PR (browsers ignore it later); a restored draft never buzzes.
   const latest = useRef(state);
   const buzzedKey = useRef(prKey(prOf(exercise, state)));
   const dispatch = (action: DrawerAction) => {
     if (locked) return;
-    const next = drawerReducer(latest.current, action);
+    const prev = latest.current;
+    const next = drawerReducer(prev, action);
     latest.current = next;
     const key = prKey(prOf(exercise, next));
     if (key && key !== buzzedKey.current) prHaptic();
     buzzedKey.current = key;
     setState(next);
+    // Feature 031: a tick (or an edit of a ticked set) saves on its own, after a short pause.
+    if (autosaveFor(prev, next, action)) sync.schedule(next);
   };
   const pr = useMemo(() => prOf(exercise, state), [exercise, state]);
 
-  // Persist unsaved changes on the device, debounced (FR-023).
+  // Persist unsaved changes on the device, debounced (FR-023); a draft an automatic save couldn't send stays "unsent".
+  // The "Unsaved draft" notice is only for a draft the drawer opened with, so it doesn't flicker between ticks.
+  const unsent = sync.status === "unsent";
   useEffect(() => {
     if (locked || !state.dirty) return;
     const t = setTimeout(() => {
-      saveDraft(browserStorage(), username, date, id, state, baseUpdatedAt.current, new Date().toISOString());
-      setHasDraft(true);
+      saveDraft(browserStorage(), username, date, id, state, baseUpdatedAt.current, new Date().toISOString(), { unsent });
     }, DRAFT_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [state, locked, username, date, id]);
+  }, [state, locked, username, date, id, unsent]);
+
+  // Leaving the app before the debounce ran (lock screen between sets): write the draft now, timers may not run.
+  useEffect(() => {
+    const hide = () => {
+      if (document.visibilityState === "visible" || locked || !latest.current.dirty) return;
+      saveDraft(browserStorage(), username, date, id, latest.current, baseUpdatedAt.current, new Date().toISOString(), { unsent });
+    };
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("pagehide", hide);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("pagehide", hide);
+    };
+  }, [locked, username, date, id, unsent]);
+
+  // Feature 031: opened with sets an earlier save couldn't send: send them now.
+  useEffect(() => {
+    if (startUnsent) sync.flush(latest.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on open
+  }, []);
 
   const dropDraft = () => {
     clearDraft(browserStorage(), username, date, id);
@@ -149,10 +207,16 @@ export function GymDrawer({
   const finish = (call: () => ReturnType<typeof saveGymEntry>) => {
     setError(null);
     startTransition(async () => {
-      const r = await call();
+      const r = await send(call, OFFLINE_COPY.sets);
+      if (!r.ok && r.code === "NETWORK" && !locked && latest.current.dirty) {
+        // No signal: keep what's on screen on this phone now, not after the debounce, and leave the sheet open.
+        saveDraft(browserStorage(), username, date, id, latest.current, baseUpdatedAt.current, new Date().toISOString());
+        setHasDraft(true);
+      }
       if (r.ok) {
         dropDraft();
-        onSaved(r.result);
+        onSynced(r.result);
+        sync.close(r.result);
         onClose();
         return;
       }
@@ -161,10 +225,14 @@ export function GymDrawer({
     });
   };
 
-  // Closing keeps unsaved values as a draft right away, without waiting for the debounce (FR-023).
+  // Closing keeps unsaved values as a draft right away, without waiting for the debounce (FR-023). Strength: anything
+  // the server doesn't have yet is sent now (feature 031) and the session's toast follows when it returns.
   const close = () => {
-    if (!locked && state.dirty) {
-      saveDraft(browserStorage(), username, date, id, state, baseUpdatedAt.current, new Date().toISOString());
+    if (strength && !locked) {
+      sync.finish(latest.current);
+    } else {
+      if (!locked && state.dirty) saveDraft(browserStorage(), username, date, id, state, baseUpdatedAt.current, new Date().toISOString());
+      sync.close();
     }
     onClose();
   };
@@ -174,7 +242,7 @@ export function GymDrawer({
     const updatedAt = exercise.entry.updatedAt;
     setError(null);
     startTransition(async () => {
-      const r = await confirmJump(date, id, updatedAt);
+      const r = await send(() => confirmJump(date, id, updatedAt));
       if (r.ok) setJumpFlag(false);
       else setError(r.error);
     });
@@ -188,14 +256,28 @@ export function GymDrawer({
     return false;
   };
 
-  /** Saves the rows left after the prompt; no rows left removes the day's entry (or just closes). */
+  /** The server's copy, removed: a waiting automatic save is cancelled first so it can't write the entry back. */
+  const removeEntry = () =>
+    finish(async () => {
+      await sync.stop();
+      return removeGymEntry(date, id);
+    });
+
+  /** Saves the rows left after the prompt and closes; no rows left removes the day's entry (or just closes). */
   const commit = (next: DrawerState) => {
     if (next.mode === "strength" && next.rows.length === 0) {
       if (exercise.entry) {
-        finish(() => removeGymEntry(date, id));
+        removeEntry();
         return;
       }
       dropDraft();
+      sync.close();
+      onClose();
+      return;
+    }
+    if (strength) {
+      latest.current = next;
+      sync.finish(next);
       onClose();
       return;
     }
@@ -204,30 +286,25 @@ export function GymDrawer({
 
   const choose = (choice: UntickedChoice) => {
     setAskUnticked(false);
-    // Nothing changed and the drafts are already saved: keeping them is just leaving.
-    if (choice === "draft" && !state.dirty && exercise.entry) {
-      onClose();
-      return;
-    }
     commit(resolveDrawer(state, choice));
   };
 
+  /** Strength: Done (feature 031; ticks are already saved). Cardio: Save. */
   const save = () => {
     if (untickedCount > 0) {
       setAskUnticked(true);
       return;
     }
-    const next = resolveDrawer(state, "draft");
-    if (next.mode === "strength" && next.rows.length === 0 && !exercise.entry) {
-      setError(UNTICKED_COPY.nothingToSave);
+    if (strength) {
+      close();
       return;
     }
-    commit(next);
+    commit(state);
   };
   const answer = (pastLogs: PastAnswer) => {
     setError(null);
     startTransition(async () => {
-      const r = await answerPastLogs(date, id, pastLogs);
+      const r = await send(() => answerPastLogs(date, id, pastLogs));
       if (!r.ok) return void setError(r.error);
       dropDraft();
       onAnswered();
@@ -239,7 +316,7 @@ export function GymDrawer({
       setConfirmRemove(true);
       return;
     }
-    finish(() => removeGymEntry(date, id));
+    removeEntry();
   };
 
   const totals = drawerTotals(state, { ...exercise, bodyWeightKg });
@@ -287,13 +364,19 @@ export function GymDrawer({
         <p className={`text-center ${noticeWarnClass}`}>This day can no longer be edited</p>
       ) : (
         <>
+          {strength ? (
+            // Feature 031: the quiet save status, at a fixed height so Done never moves.
+            <p aria-live="polite" className={`min-h-4 text-center text-xs leading-4 ${unsent ? "text-warning" : "text-muted"}`}>
+              {sync.status === "saving" ? SYNC_COPY.saving : sync.status === "saved" ? SYNC_COPY.saved : unsent ? SYNC_COPY.unsent : ""}
+            </p>
+          ) : null}
           <button
             type="button"
             onClick={save}
             disabled={pending}
             className={`min-h-12 w-full touch-manipulation text-base ${buttonClass}`}
           >
-            {pending ? "Saving…" : exercise.entry ? "Save changes" : "Save"}
+            {strength ? SYNC_COPY.done : pending ? "Saving…" : exercise.entry ? "Save changes" : "Save"}
           </button>
           {exercise.entry ? (
             <button
@@ -319,7 +402,7 @@ export function GymDrawer({
             <span className="flex-1">
               Unsaved draft{savedElsewhere ? " · a saved version also exists" : ""}
             </span>
-            <button type="button" onClick={discard} className="min-h-11 touch-manipulation rounded-md px-2 font-medium text-accent underline underline-offset-4">
+            <button type="button" onClick={discard} className={`touch-manipulation ${dangerLinkClass}`}>
               Discard draft
             </button>
           </div>
@@ -443,6 +526,7 @@ function StrengthBody({
 }) {
   const chip = state.equipment;
   const copy = chip ? EQUIPMENT_COPY[chip] : null;
+  const canRemove = state.rows.length > 1 && !state.rows[state.rows.length - 1]!.completed;
   return (
     <>
       {chip ? (
@@ -461,44 +545,6 @@ function StrengthBody({
           ) : null}
         </div>
       ) : null}
-
-      <div className="grid grid-cols-2 gap-2">
-        <div className="flex flex-col items-center gap-0.5">
-          <span className="eyebrow">Sets</span>
-          <Stepper
-            label="sets"
-            onDec={() => dispatch({ type: "removeSet" })}
-            onInc={() => dispatch({ type: "addSet" })}
-            decDisabled={disabled || state.rows.length <= 1}
-            incDisabled={disabled || state.rows.length >= GYM_MAX_SETS}
-          >
-            <span className="w-10 text-center font-mono text-lg font-medium" aria-live="polite">
-              {state.rows.length}
-            </span>
-          </Stepper>
-        </div>
-        <div className="flex flex-col items-center gap-0.5">
-          <span className="eyebrow">Default reps</span>
-          <Stepper
-            label="default reps"
-            onDec={() => dispatch({ type: "defaultReps", delta: -1 })}
-            onInc={() => dispatch({ type: "defaultReps", delta: 1 })}
-            decDisabled={disabled || state.defaultReps <= 1}
-            incDisabled={disabled || state.defaultReps >= GYM_MAX_REPS}
-          >
-            <NumberField
-              value={state.defaultReps}
-              display={String(state.defaultReps)}
-              field="reps"
-              label="Default reps"
-              widthClass="w-10"
-              disabled={disabled}
-              onCommit={(value) => dispatch({ type: "setDefaultReps", value })}
-              onError={onError}
-            />
-          </Stepper>
-        </div>
-      </div>
 
       {copy ? (
         <p className="-my-2 flex items-center text-sm text-ink-2">
@@ -528,7 +574,7 @@ function StrengthBody({
               {prSet === i ? (
                 <Star aria-hidden size={12} strokeWidth={1.75} className="fade-in absolute right-0 top-0.5 fill-accent-fill text-accent" />
               ) : null}
-              <span className="w-3 shrink-0 pt-3 text-center text-sm text-muted">{n}</span>
+              <span className={`w-3 shrink-0 pt-3 text-center text-sm tabular-nums ${row.completed ? "font-semibold text-ink" : "text-muted"}`}>{n}</span>
               <div className="flex flex-1 flex-col items-center">
                 <Stepper
                   tight
@@ -578,28 +624,47 @@ function StrengthBody({
                 onClick={() => dispatch({ type: "toggleDone", index: i })}
                 aria-pressed={row.completed}
                 aria-label={`Set ${n} done`}
-                className={`grid min-h-11 min-w-11 touch-manipulation place-items-center rounded-md border transition-colors duration-150 active:duration-0 ${
-                  row.completed
-                    ? "border-accent bg-accent-soft text-accent active:bg-accent-fill/30"
-                    : "border-line-strong bg-surface text-faint hover:text-muted active:bg-press"
-                }`}
+                className="grid min-h-11 min-w-11 touch-manipulation place-items-center rounded-md"
               >
-                <Check aria-hidden size={18} strokeWidth={1.75} />
+                {/* An ink tick in a logbook box: empty until done, solid when done, readable at arm's length. */}
+                <span
+                  aria-hidden
+                  className={`grid size-7 place-items-center rounded-md border-[1.5px] transition-colors duration-150 ${
+                    row.completed ? "border-ink bg-ink text-paper" : "border-muted bg-surface"
+                  }`}
+                >
+                  {row.completed ? <Check size={18} strokeWidth={2.25} /> : null}
+                </span>
               </button>
             </li>
           );
         })}
       </ol>
-      {!disabled && state.rows.length < GYM_MAX_SETS ? (
-        // The next set where the thumb already is; it copies the last set like the Sets stepper does.
-        <button
-          type="button"
-          onClick={() => dispatch({ type: "addSet" })}
-          className="-mt-2 flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-md text-sm font-medium text-ink-2 transition-colors duration-150 hover:bg-press active:bg-press active:duration-0"
-        >
-          <Plus aria-hidden size={16} strokeWidth={1.75} />
-          Add set
-        </button>
+      {!disabled ? (
+        <div className="-mt-2 flex">
+          {state.rows.length < GYM_MAX_SETS ? (
+            // The next set where the thumb already is; it copies the last set.
+            <button
+              type="button"
+              onClick={() => dispatch({ type: "addSet" })}
+              className="flex min-h-11 flex-1 touch-manipulation items-center justify-center gap-1.5 rounded-md text-sm font-medium text-ink-2 transition-colors duration-150 hover:bg-press active:bg-press active:duration-0"
+            >
+              <Plus aria-hidden size={16} strokeWidth={1.75} />
+              Add set
+            </button>
+          ) : null}
+          {canRemove ? (
+            // Only an unticked last set: a done set is never dropped by accident.
+            <button
+              type="button"
+              onClick={() => dispatch({ type: "removeSet" })}
+              className="flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-md px-3 text-sm text-muted transition-colors duration-150 hover:bg-press hover:text-ink active:bg-press active:duration-0"
+            >
+              <Minus aria-hidden size={16} strokeWidth={1.75} />
+              Remove set {state.rows.length}
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </>
   );

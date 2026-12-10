@@ -6,6 +6,7 @@ import { Users } from "lucide-react";
 import type { ReactionType, Reactions as ReactionsData } from "@calci/shared";
 import { toggleReaction } from "@/server/actions/squad";
 import { NOTIFY_COPY, REACTIONS } from "@/lib/plain";
+import { send } from "@/lib/send";
 
 const ReactorsSheet = dynamic(() => import("./reactors-sheet").then((m) => m.ReactorsSheet), { ssr: false });
 
@@ -26,7 +27,7 @@ export function Reactions({ id, reactions, canReact }: { id: string; reactions: 
     setError(false);
     setState({ ...state, [type]: { mine: on, count: Math.max(0, state[type].count + (on ? 1 : -1)) } });
     startTransition(async () => {
-      const r = await toggleReaction(id, type, on);
+      const r = await send(() => toggleReaction(id, type, on));
       if (r.ok) setState(r.reactions);
       else {
         setState(before);
