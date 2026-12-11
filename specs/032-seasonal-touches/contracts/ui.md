@@ -21,6 +21,7 @@ export function seasonFor(date: string): Season; // member-local YYYY-MM-DD
 - `<header className="relative ...">`; when `season.phase`:
   - wordmark link: `SquadFit` + `<TreePine/>` (christmas) or `<Sparkle/>` (new_year), `aria-hidden`, 16 px, stroke 1.75, `text-accent`;
   - `<SeasonLights />` on the header's bottom edge;
+  - `<SnowToggle />` before the bell (both header layouts);
   - `<SeasonSnow />` once, after the header.
 - Bell and Settings links use `chromeButtonClass`.
 - Suspense fallback = `ShellSkeleton` (header box, `NavLinks`, empty slots, content wrapper, `BottomNav`; no seasonal elements).
@@ -30,7 +31,8 @@ export function seasonFor(date: string): Season; // member-local YYYY-MM-DD
 | Component | File | Kind | Props | Notes |
 |---|---|---|---|---|
 | `SeasonLights` | `components/season-lights.tsx` | server | none | ~28 × 4 px `bg-accent` dots, every 3rd `.twinkle` with staggered delay; every other dot hidden below `sm`; `aria-hidden`, `pointer-events-none` |
-| `SeasonSnow` | `components/season-snow.tsx` | client | `{}` | plays on every full page load (no storage), ~20 flakes, ≈4 s, `pointer-events-none`, unmounts after; flakes carry `.snow-still` for reduced motion |
+| `SeasonSnow` | `components/season-snow.tsx` | client | `{}` | 20 flakes falling continuously behind the content (`fixed -z-10`, `pointer-events-none`, `aria-hidden`); renders nothing on the server or when switched off (`sf:snow:v1`) |
+| `SnowToggle` | `components/season-snow.tsx` | client | `{}` | header icon button, `aria-pressed`, label `SEASON_COPY.snow`, accent icon when on |
 | `SeasonGreeting` | `components/season-greeting.tsx` | client | `{ username: string; date: string; text: string }` | under `DayNav`, today only; `text-sm text-ink-2 line-clamp-2`; close button (`X`, label `SEASON_COPY.hide`); hidden on server render and after dismissal (`sf:season:v1:…`); `.fade-in` |
 
 ## Workouts pages (`workouts/gym/page.tsx`, `workouts/page.tsx`)
@@ -55,7 +57,7 @@ Placed directly after `<DayNav>`. The Activities page also takes `username` from
 ## Wording (`lib/plain.ts`)
 
 ```ts
-export const SEASON_COPY = { hide: "Hide greeting" } as const;
+export const SEASON_COPY = { hide: "Hide greeting", snow: "Snowfall" } as const;
 export function seasonGreetingText(season: Season, displayName: string): string;
 // countdown: "🎄 December · 20 days left in 2026" (✨ in the new_year phase; "1 day left")
 // christmas: "🎄 Merry Christmas, {name}"
@@ -66,8 +68,8 @@ export function seasonGreetingText(season: Season, displayName: string): string;
 ## CSS (`app/globals.css`)
 
 - `@keyframes sf-twinkle` (opacity 1 → 0.3 → 1) + `.twinkle { animation: sf-twinkle 2.4s ease-in-out infinite }`.
-- `@keyframes sf-snow` (translate down with small drift, opacity → 0 in the last third).
-- `@keyframes sf-fade-out` + inside `@media (prefers-reduced-motion: reduce)`: `.snow-still { animation: sf-fade-out 1.5s ease-out forwards !important; }`.
+- `@keyframes sf-snow` (fall the full screen height with one sideways sway; infinite).
+- Inside `@media (prefers-reduced-motion: reduce)`: `.snow-flake` is still, placed at `--flake-y`.
 
 ## Root viewport (`app/layout.tsx`)
 
