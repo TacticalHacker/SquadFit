@@ -19,6 +19,10 @@
   red/green). Emoji, the tree icon and the twinkle/snow motion are a one-season exception to the theme
   rules.
 
+- Q: (follow-up) Should the snow keep falling, and can it be switched off? → A: It falls continuously
+  behind the page content, and a snowflake switch in the header turns it off. This replaces the 4-second
+  burst in User Story 3.
+
 **Input**: User description: "Audit the UI, styling, and top navbar, then suggest very minimalist December/New Year touches that fit the existing dark gold theme."
 
 The audit is in [audit.md](audit.md). This spec covers the seasonal touches it led to and the audit
@@ -101,30 +105,28 @@ there is no greeting.
 
 ---
 
-### User Story 3 - Gold snowfall when the app opens (Priority: P2)
+### User Story 3 - Gold snow falls behind the app (Priority: P2)
 
-The first time a member opens SquadFit on a given day in the season, soft gold flakes drift down
-over the top of the screen for about four seconds and fade away. It never blocks a tap and does not come
-back until the next day.
+Through the season soft gold flakes drift down behind the page while a member uses SquadFit. A snowflake
+switch in the header turns the snow off, and it stays off on that device until they turn it on again.
 
-**Why this priority**: It is the "welcome" moment that makes the season felt on open, but it lasts four
-seconds a day, so it ranks after the always-visible touches.
+**Why this priority**: It is what makes the app feel like winter, but it is decoration, so it ranks after
+the lights, mark and greeting and must be easy to switch off.
 
-**Independent Test**: Clear the device's stored seasonal state, open any signed-in page in December:
-snowfall plays once; navigate and reload: it does not play again that day.
+**Independent Test**: Open any signed-in page in December: snow falls behind the content. Tap the
+snowflake switch: it stops. Reload: it stays off. Tap again: it returns.
 
 **Acceptance Scenarios**:
 
-1. **Given** the season is on and the member has not seen the snowfall today on this device, **When**
-   the first signed-in page loads, **Then** gold flakes fall over the top part of the screen for about 4
-   seconds and fade out.
-2. **Given** the snowfall already played today on this device, **When** they open another page or
-   reload, **Then** it does not play.
-3. **Given** the snowfall is playing, **When** the member taps a button or link under it, **Then** the
-   tap works as if the flakes were not there.
-4. **Given** reduced motion is on, **When** the snowfall would play, **Then** the flakes appear still and
-   fade out without moving.
-5. **Given** the season is off, **Then** no snowfall plays.
+1. **Given** the season is on and the member has not switched snow off on this device, **When** a
+   signed-in page shows, **Then** gold flakes fall continuously behind cards and text.
+2. **Given** snow is falling, **When** the member taps the header switch, **Then** the snow disappears at
+   once, and stays off after navigating or reloading.
+3. **Given** snow is falling, **When** the member taps a button or link, **Then** the tap works as if the
+   flakes were not there.
+4. **Given** reduced motion is on, **Then** the flakes appear still, and the switch still shows or hides
+   them.
+5. **Given** the season is off, **Then** there is no snow and no switch.
 
 ---
 
@@ -183,10 +185,10 @@ and bottom bar; reload on a slow connection and watch for a jump.
   to 31 December; names are the member's own display name.
 - **FR-007**: A hidden greeting MUST stay hidden for the rest of that local day on that device; the
   dismissal is kept on the device only and never sent to the server.
-- **FR-008**: On the first signed-in page view of each local day in the season, per device, a gold
-  snowfall MUST play over the top of the screen for about 4 seconds and fade out; it MUST NOT block
-  taps, MUST NOT play again that day on that device, and with reduced motion the flakes MUST stay still
-  while fading.
+- **FR-008**: During the season gold snow MUST fall continuously behind the page content and MUST NOT
+  block taps. A header switch (labelled, with its on/off state exposed to assistive technology) MUST turn
+  it off and on; the choice is kept on the device only, and snow is on by default. With reduced motion the
+  flakes MUST stay still.
 - **FR-009**: Seasonal touches MUST use only the existing gold accent and neutral theme colours (no red,
   green or new colours), no gradients, glows, blur, confetti, sound or scale motion. As a one-season
   exception to the theme rules they MAY use emoji in the greeting text, the tree icon, and the
@@ -211,7 +213,7 @@ and bottom bar; reload on a slow connection and watch for a jump.
   or manual switch needed.
 - **SC-003**: In a check across 5 time zones around 26/27 December and 31 December / 1 January, 100% of
   members see the phase and greeting that match their own local date.
-- **SC-004**: The snowfall plays at most once per device per local day and never delays or blocks a tap.
+- **SC-004**: One tap stops the snow, the choice survives a reload, and the snow never blocks a tap.
 - **SC-005**: Every seasonal graphic meets WCAG AA for non-text contrast (3:1) against its background in
   light and dark mode, and the greeting text meets AA for text (4.5:1).
 - **SC-006**: Zero changes to points, streaks, feed items or anything visible to other members, verified
@@ -219,8 +221,8 @@ and bottom bar; reload on a slow connection and watch for a jump.
 
 ## Assumptions
 
-- No on/off setting: the season ends by itself on 2 January, the greeting can be hidden each day, and the
-  snowfall is four seconds on each page load. A setting can be added later if members ask.
+- The season ends by itself on 2 January and the greeting can be hidden each day. The only switch is for
+  the snowfall; it is per device, not a profile setting.
 - Dates, phases and wording are fixed in code for this season; making them admin-editable is out of scope.
 - Logo marks come from the existing icon set (a tree and a four-point sparkle).
 - "Gold only" keeps SquadFit's look; the Christmas feel comes from the shapes (lights, tree, snow) and

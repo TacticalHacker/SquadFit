@@ -795,7 +795,7 @@ export const fastingRecapLine = (hit: number) => `Last week: fasting window hit 
 export const fastingLast7Line = (hit: number) => `Window hit ${hit} of the last 7 days.`;
 
 /** Feature 032: the December / New Year greeting. Emoji are allowed here for the season only. */
-export const SEASON_COPY = { hide: "Hide greeting" } as const;
+export const SEASON_COPY = { hide: "Hide greeting", snow: "Snowfall" } as const;
 
 export function seasonGreetingText({ phase, greeting }: Season, displayName: string): string {
   switch (greeting?.kind) {

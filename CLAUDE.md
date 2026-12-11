@@ -309,7 +309,7 @@ AWS runs only in **ap-south-1** (`AWS_REGION` in `infra/lib/config.ts`): CDK sta
 ## Seasonal touches (feature 032)
 
 - Signed-in app only, 1 Dec – 1 Jan, off by itself on 2 Jan. `seasonFor(date)` (`packages/shared/src/domain/season.ts`) gives the phase (`christmas` 1–26 Dec, `new_year` 27 Dec – 1 Jan) and greeting kind from the member's local date, decided on the server (`localDate` with the profile timezone in the layout, `view.today` on Workouts).
-- Header: tree / sparkle mark after the wordmark and `SeasonLights`. `SeasonSnow` plays ~4 s on every full page load (not on in-app navigation; nothing stored). `SeasonGreeting` sits under `DayNav` on both Workouts tabs, today only, dismissible per day (`sf:season:v1:<username>:<date>`). Wording in `plain.ts` (`SEASON_COPY`, `seasonGreetingText`).
+- Header: tree / sparkle mark after the wordmark and `SeasonLights`. `SeasonSnow` falls continuously behind the page content (`-z-10`, still with reduced motion); `SnowToggle` in the header switches it off, remembered on the device at `sf:snow:v1` (default on). `SeasonGreeting` sits under `DayNav` on both Workouts tabs, today only, dismissible per day (`sf:season:v1:<username>:<date>`). Wording in `plain.ts` (`SEASON_COPY`, `seasonGreetingText`).
 - **One-season theme exception**: emoji in the greeting, the tree mark, twinkle and snowfall. Still gold `accent` only, no gradients, glows or scale. It never touches points, streaks, feed, share images or anything others see. Don't copy these into other features.
 
 ## Clear weight entry (feature 029)

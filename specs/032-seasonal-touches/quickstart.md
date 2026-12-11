@@ -37,11 +37,10 @@ Today is in December (Christmas phase):
 
 ## 4. Snowfall (US3)
 
-- In DevTools → Application → Local Storage, delete keys starting `sf:snow:v1:`, then reload any signed-in
-  page: gold flakes fall over the top of the screen for about 4 s and fade.
-- While it plays, tap the bell or a tab: it works.
-- Reload or navigate: no snowfall again today.
-- With "reduce motion" on (and the key deleted): flakes appear still and fade out.
+- Open any signed-in page: gold flakes fall continuously behind the cards and text; buttons work normally.
+- Tap the snowflake in the header: the snow stops. Navigate and reload: still off. Tap again: it returns.
+- DevTools → Rendering → emulate `prefers-reduced-motion: reduce`: the flakes are still.
+- Check light and dark mode, and a 320 px wide screen (header icons stay on one row).
 
 ## 5. Chrome fixes (US4)
 

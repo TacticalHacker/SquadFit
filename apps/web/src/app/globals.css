@@ -267,26 +267,16 @@ dialog::backdrop {
   animation: sf-twinkle 2.4s ease-in-out infinite;
 }
 
-/* Feature 032: the snowfall on each page load. Each flake starts just above the screen and fades as it lands. */
+/* Feature 032: continuous snowfall behind the page. Each flake falls past the screen, swaying once on the way. */
 @keyframes sf-snow {
   from {
-    transform: translate(0, -200%);
-    opacity: var(--flake-o, 0.8);
+    transform: translate(0, 0);
   }
-  66% {
-    opacity: var(--flake-o, 0.8);
-  }
-  to {
-    transform: translate(var(--flake-dx, 12px), 45vh);
-    opacity: 0;
-  }
-}
-@keyframes sf-fade-out {
-  from {
-    opacity: var(--flake-o, 0.8);
+  50% {
+    transform: translate(var(--flake-dx, 12px), 52vh);
   }
   to {
-    opacity: 0;
+    transform: translate(0, 104vh);
   }
 }
 
@@ -299,12 +289,11 @@ dialog::backdrop {
   }
 }
 
-/* Must follow the rule above. A fade is not motion: the flakes show still, spread out, and fade (feature 032). */
+/* Must follow the rule above: with reduced motion the flakes show still, spread over the screen (feature 032). */
 @media (prefers-reduced-motion: reduce) {
-  .snow-still {
+  .snow-flake {
     top: var(--flake-y, 0) !important;
-    transform: none !important;
-    animation: sf-fade-out 1.5s ease-out forwards !important;
+    animation: none !important;
   }
 }
 

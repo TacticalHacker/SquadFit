@@ -6,7 +6,7 @@ import { chromeButtonClass } from "@/components/form-bits";
 import { LeagueBadgesProvider } from "@/components/league-badges";
 import { BottomNav, NavLinks } from "@/components/nav-links";
 import { SeasonLights } from "@/components/season-lights";
-import { SeasonSnow } from "@/components/season-snow";
+import { SeasonSnow, SnowToggle } from "@/components/season-snow";
 import { NOTIFY_COPY, badgeCount } from "@/lib/plain";
 import { getMe, requireProfile } from "@/server/session";
 import { localDate, seasonFor, type OwnProfile, type SeasonPhase } from "@calci/shared";
@@ -110,6 +110,7 @@ async function Shell({ children }: { children: ReactNode }) {
           <div className="flex items-center justify-between gap-3">
             <Wordmark phase={season.phase} />
             <span className="-mr-1.5 flex items-center gap-1 sm:hidden">
+              {season.phase ? <SnowToggle /> : null}
               <NotificationsLink unread={unreadNotifications} />
               <SettingsLink />
               <ProfileLink userId={userId} profile={profile} />
@@ -119,6 +120,7 @@ async function Shell({ children }: { children: ReactNode }) {
             <NavLinks />
           </nav>
           <span className="-mr-1.5 ml-auto hidden items-center gap-1 sm:flex">
+            {season.phase ? <SnowToggle /> : null}
             <NotificationsLink unread={unreadNotifications} />
             <SettingsLink />
             <ProfileLink userId={userId} profile={profile} />
