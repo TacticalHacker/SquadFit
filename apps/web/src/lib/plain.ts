@@ -1,5 +1,5 @@
 import { formatSetShort, isOneArm, variantOf, type SetVariant } from "@calci/shared";
-import type { Club, NotificationView, PointType, ReactionType, ShareRowDto, SquadFeedItem, TitleId } from "@calci/shared";
+import type { Club, NotificationView, PointType, ReactionType, Season, ShareRowDto, SquadFeedItem, TitleId } from "@calci/shared";
 
 /**
  * Feature 013: every squad-area phrase in one place, written for someone who has never been to a gym. Always with
@@ -793,3 +793,21 @@ export const proteinTipLine = (lo: number, hi: number) => `Window's open. Aim fo
 export const fastingRecapLine = (hit: number) => `Last week: fasting window hit ${hit}/7 days.`;
 /** Sheet line. */
 export const fastingLast7Line = (hit: number) => `Window hit ${hit} of the last 7 days.`;
+
+/** Feature 032: the December / New Year greeting. Emoji are allowed here for the season only. */
+export const SEASON_COPY = { hide: "Hide greeting" } as const;
+
+export function seasonGreetingText({ phase, greeting }: Season, displayName: string): string {
+  switch (greeting?.kind) {
+    case "countdown":
+      return `${phase === "new_year" ? "✨" : "🎄"} December · ${greeting.daysLeft} ${greeting.daysLeft === 1 ? "day" : "days"} left in ${greeting.year}`;
+    case "christmas":
+      return `🎄 Merry Christmas, ${displayName}`;
+    case "year_end":
+      return `✨ Last session of ${greeting.year}?`;
+    case "new_year":
+      return `🎆 Happy New Year, ${displayName}. First session of ${greeting.year}.`;
+    default:
+      return "";
+  }
+}

@@ -22,6 +22,9 @@ export const cardClass = "rounded-lg border border-line bg-surface shadow-card";
 /** Square stepper / icon button: surface-2 fill, ink icon, 44 px. */
 export const iconButtonClass = `grid min-h-11 min-w-11 shrink-0 touch-manipulation select-none place-items-center rounded-md bg-surface-2 text-ink ${motion} hover:bg-line active:bg-line-strong active:duration-0 disabled:text-faint disabled:hover:bg-surface-2`;
 
+/** Borderless header icon links (bell, settings); same press colour as the bottom tabs. */
+export const chromeButtonClass = `grid min-h-11 min-w-11 place-items-center rounded-md text-muted ${motion} hover:text-ink active:bg-press active:duration-0`;
+
 /** Chip / toggle. Selected uses accent-soft + accent border/text. */
 export const chipClass = (selected: boolean, compact = false) =>
   `inline-flex min-h-11 shrink-0 touch-manipulation items-center justify-center rounded-full border ${compact ? "px-3" : "px-4"} text-sm font-medium ${motion} ${

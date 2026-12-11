@@ -24,6 +24,11 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   interactiveWidget: "resizes-content",
+  // The browser bar matches the page; keep equal to --bg in globals.css.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#faf7f2" },
+    { media: "(prefers-color-scheme: dark)", color: "#141310" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
