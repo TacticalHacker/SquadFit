@@ -61,6 +61,7 @@ AWS runs only in **ap-south-1** (`AWS_REGION` in `infra/lib/config.ts`): CDK sta
 - Reuse the class strings in `components/form-bits.tsx` (`buttonClass` = the one primary per section, `secondaryButtonClass`, `inputClass`, `cardClass`, `chipClass`, `segmentClass`, `notice*Class`, `iconButtonClass`). Focus rings are global (`:focus-visible`); don't add per-element outlines.
 - Icons are `lucide-react` (size 16–20, `strokeWidth={1.75}`); no emoji as icons, no gradients, glows, blur or scale animations. Radius is 6–8 px (`rounded-md`/`rounded-lg`); `rounded-full` only for tiny badges/chips and avatars.
 - Press feedback is colour on `:active` (touch has no hover). `BottomSheet` motion runs through the spring in `lib/spring.ts` (interruptible, velocity hand-off, momentum projection); close buttons in a sheet header must be `<SheetClose />` so the sheet slides out before `onClose`.
+- Chrome: header and phone bottom bar are both `bg-paper`; header icon links use `chromeButtonClass` (presses to `bg-press`, like the bottom tabs). `viewport.themeColor` in `app/layout.tsx` repeats `--bg` for light and dark: change them together. The `(app)` layout's fallback is a header-shaped `ShellSkeleton`.
 
 ## Workouts (feature 002)
 
@@ -304,6 +305,12 @@ AWS runs only in **ap-south-1** (`AWS_REGION` in `infra/lib/config.ts`): CDK sta
 - Privacy (constitution VI 2.11.0): others see only that a visible member joined, their counted days, today counted yes/no and cleared. Hidden members are only in unnamed counts. Goals, weights, food and calories are never shown to others; the finale share card's weight change is opt-in (off by default).
 - Web: `ProgramCard` on `/squad` after `RivalCard` (`#program`), page `/squad/programs/[programId]` (how it works, plan sections as plain text, week focus, calendar, weekly summaries, stickers, finale + share image via `drawProgramFinale` in `share-render.ts`), `SquadStrip` program line, profile line and "Program Cleared ×N", admin tab **Programs** in `/settings/admin?tab=programs` (`AdminPrograms`, Lean Cut template in `lib/program-templates.ts`). Wording in `plain.ts` (`PROGRAM_COPY`, `FINALE_COPY`, `checksLine`, `progressLine`, `todayOpenLine`, `pulseProgramLine`, `programMomentLine`, …): never "missed", "failed" or "broken".
 - Programs earn no league points. Never log goals, weights, counted days, names or program text.
+
+## Seasonal touches (feature 032)
+
+- Signed-in app only, 1 Dec – 1 Jan, off by itself on 2 Jan. `seasonFor(date)` (`packages/shared/src/domain/season.ts`) gives the phase (`christmas` 1–26 Dec, `new_year` 27 Dec – 1 Jan) and greeting kind from the member's local date, decided on the server (`localDate` with the profile timezone in the layout, `view.today` on Workouts).
+- Header: tree / sparkle mark after the wordmark and `SeasonLights`. `SeasonSnow` plays ~4 s on every full page load (not on in-app navigation; nothing stored). `SeasonGreeting` sits under `DayNav` on both Workouts tabs, today only, dismissible per day (`sf:season:v1:<username>:<date>`). Wording in `plain.ts` (`SEASON_COPY`, `seasonGreetingText`).
+- **One-season theme exception**: emoji in the greeting, the tree mark, twinkle and snowfall. Still gold `accent` only, no gradients, glows or scale. It never touches points, streaks, feed, share images or anything others see. Don't copy these into other features.
 
 ## Clear weight entry (feature 029)
 

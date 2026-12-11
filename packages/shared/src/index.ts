@@ -12,6 +12,7 @@ export * from "./domain/profile";
 export * from "./domain/timezone";
 export * from "./domain/calories";
 export * from "./domain/day";
+export * from "./domain/season";
 export * from "./domain/log-id";
 export * from "./domain/workouts";
 export * from "./domain/day-view";

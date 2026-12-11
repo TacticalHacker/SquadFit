@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 import { Dumbbell, Users, Utensils, type LucideIcon } from "lucide-react";
 
 const LINKS: readonly { href: string; match: string; label: string; icon: LucideIcon }[] = [
@@ -13,9 +14,31 @@ const LINKS: readonly { href: string; match: string; label: string; icon: Lucide
 
 const isActive = (pathname: string, match: string) => pathname === match || pathname.startsWith(`${match}/`);
 
+/**
+ * The path isn't known while a dynamic route is prerendered (the loading header draws these tabs then),
+ * so both navs show with no tab active until it is.
+ */
+function WithPathname({ tabs: Tabs }: { tabs: (props: { pathname: string }) => React.ReactNode }) {
+  return <Tabs pathname={usePathname()} />;
+}
+
+const withPathname = (tabs: (props: { pathname: string }) => React.ReactNode) => (
+  <Suspense fallback={tabs({ pathname: "" })}>
+    <WithPathname tabs={tabs} />
+  </Suspense>
+);
+
 /** Tab-style links in the header (wider screens). */
 export function NavLinks() {
-  const pathname = usePathname();
+  return withPathname(HeaderTabs);
+}
+
+/** Phones: the same three tabs fixed at the bottom, in thumb reach. */
+export function BottomNav() {
+  return withPathname(BottomTabs);
+}
+
+function HeaderTabs({ pathname }: { pathname: string }) {
   return (
     <ul className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1">
       {LINKS.map((l) => {
@@ -38,11 +61,9 @@ export function NavLinks() {
   );
 }
 
-/** Phones: the same three tabs fixed at the bottom, in thumb reach. */
-export function BottomNav() {
-  const pathname = usePathname();
+function BottomTabs({ pathname }: { pathname: string }) {
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] sm:hidden">
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] sm:hidden">
       <ul className="mx-auto grid max-w-2xl grid-cols-3">
         {LINKS.map(({ href, match, label, icon: Icon }) => {
           const active = isActive(pathname, match);

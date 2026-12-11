@@ -1,6 +1,11 @@
 <!--
 Sync Impact Report
-- Version change: 2.12.0 → 2.13.0 (MINOR: principle VI allows an opt-in "fasting today" marker)
+- Version change: 2.13.0 → 2.13.1 (PATCH: Technology Constraints names the actual web host)
+- Modified sections: Technology Constraints (frontend is deployed on AWS Amplify Hosting via `amplify.yml`, not Vercel)
+- Modified principles: none
+- Templates requiring updates: none ✅
+- Follow-up TODOs: none
+- Previous: 2.12.0 → 2.13.0 (MINOR: principle VI allows an opt-in "fasting today" marker)
 - Modified principles: VI. Members-Only Visibility (fasting data is private; a member may opt in to a yes/no "fasting today" marker on their avatar on the Squad page, only while visible on the leaderboard; never hours, start times, streaks or ranks)
 - Templates requiring updates: none ✅
 - Previous: 2.11.0 → 2.12.0 (MINOR: principle VI orders raid contributors by counted kg)
@@ -140,7 +145,7 @@ with the simpler option that was rejected.
 ## Technology Constraints
 
 - **Monorepo:** pnpm workspaces, Node.js ≥ 24, TypeScript 6.0.
-- **Frontend:** `apps/web`, Next.js 16 App Router + Tailwind CSS 4, deployed on Vercel (Root Directory `apps/web`).
+- **Frontend:** `apps/web`, Next.js 16 App Router + Tailwind CSS 4, deployed on AWS Amplify Hosting (`amplify.yml`, app root `apps/web`).
 - **Backend:** `services/api`, Lambda handlers bundled by CDK `NodejsFunction` (esbuild, ESM).
 - **Shared:** `packages/shared`, zod contracts and pure domain logic, consumed as TS source.
 - **Infra:** `infra`, AWS CDK v2, one app with `-c stage=dev|prod`.
@@ -161,4 +166,4 @@ principle or section is added; PATCH: wording only), and propagates the change t
 `.specify/templates/*`. Reviewers check plans against the "Constitution Check" gate. Runtime
 guidance for agents lives in `CLAUDE.md`.
 
-**Version**: 2.13.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-10
+**Version**: 2.13.1 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-11
