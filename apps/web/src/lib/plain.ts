@@ -807,6 +807,11 @@ export const FASTING_COPY = {
   safety: "Check with a doctor first if you have diabetes, are pregnant or breastfeeding, take medication with food, or have had an eating disorder.",
   plan: "Plan",
   planHint: "Fasting hours : eating-window hours.",
+  daily: "Daily",
+  dailyHint: "One fast a day, as long as you choose. It counts for the day you started, even if it ends the next day.",
+  dailyHours: "Fasting hours",
+  dailyShorter: "One hour shorter",
+  dailyLonger: "One hour longer",
   opensAt: "Eating window usually opens at",
   opensAtHint: "Optional. Leave blank to open it when the fasting hours are up.",
   squad: "Show squad I'm fasting today",
@@ -828,6 +833,12 @@ export const FASTING_COPY = {
   markerLabel: "Fasting today",
   lowIntake: "You've eaten under half your target 3 days running. Eat to your target today; skip the extra fasting.",
 } as const;
+
+/** Plan chip and sheet label: "16:8", "Daily", or with the hours known "Daily · 18h". */
+export function fastingPlanLabel(plan: string, fastHours?: number): string {
+  if (plan !== "daily") return plan;
+  return fastHours === undefined ? FASTING_COPY.daily : `${FASTING_COPY.daily} · ${fastHours}h`;
+}
 
 /** "14h 20m" (fasted time; minutes only under an hour). */
 export function fastDuration(min: number): string {

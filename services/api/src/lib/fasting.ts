@@ -1,4 +1,4 @@
-import { addDays, buildFastingView, fastedToday, localDate, mealTimes, walkFasts, type FastingView } from "@calci/shared";
+import { addDays, buildFastingView, fastedToday, fastingRatio, hitDayOf, localDate, mealTimes, walkFasts, type FastingView } from "@calci/shared";
 import type { Deps } from "./deps";
 import { fastingSettingsOf, type ProfileItem } from "./profile-repo";
 
@@ -11,7 +11,7 @@ const EVENT_LOOKBACK_MS = 10 * 86_400_000;
 
 type FastingProfile = Pick<
   ProfileItem,
-  "userId" | "timezone" | "dailyCalorieTarget" | "dailyProteinTarget" | "fastingEnabled" | "fastingPlan" | "fastingWindowOpensAt" | "showFastingToSquad" | "fastingNoteSeen"
+  "userId" | "timezone" | "dailyCalorieTarget" | "dailyProteinTarget" | "fastingEnabled" | "fastingPlan" | "fastingDailyHours" | "fastingWindowOpensAt" | "showFastingToSquad" | "fastingNoteSeen"
 >;
 
 async function loadInputs(p: FastingProfile, deps: Deps, now: Date) {
@@ -46,8 +46,9 @@ export async function fastingMarker(p: FastingProfile, deps: Deps): Promise<bool
   if (!settings.enabled || !settings.showToSquad) return false;
   const now = deps.now();
   const { entries, events } = await loadInputs(p, deps, now);
-  const t = walkFasts({ meals: mealTimes(entries, p.timezone), events, plan: settings.plan, windowOpensAt: settings.windowOpensAt, timezone: p.timezone, now });
-  return fastedToday(t, settings.plan, now, p.timezone);
+  const ratio = fastingRatio(settings);
+  const t = walkFasts({ meals: mealTimes(entries, p.timezone), events, plan: ratio, windowOpensAt: settings.windowOpensAt, timezone: p.timezone, now });
+  return fastedToday(t, ratio, now, p.timezone, hitDayOf(settings.plan));
 }
 
 /** Best effort: a failed read hides the marker rather than failing the squad page. Logs only the error name. */

@@ -4,6 +4,8 @@ import {
   buildFastingView,
   fastedToday,
   fastingDisplay,
+  fastingRatio,
+  hitDayOf,
   lowIntake,
   mealTimes,
   proteinTip,
@@ -153,5 +155,35 @@ describe("hits, coach and view", () => {
     expect(view).toMatchObject({ phase: "fasting", startAt: at("2026-12-13", "20:00"), opensAt: at("2026-12-14", "12:30"), lastWeekHit: 1, last7Hit: 1, lowIntake: false });
     const tue = buildFastingView({ settings: { plan: "16:8", windowOpensAt: null }, entries: [], events: [], now: new Date(at("2026-12-15", "10:00")), timezone: TZ, target: 2000, proteinTarget: null });
     expect(tue).toMatchObject({ phase: "unknown", startAt: null, lastWeekHit: null });
+  });
+});
+
+describe("13:11 and Daily fast", () => {
+  it("resolve to fasting:eating hours; Daily uses the member's hours and the rest of the day", () => {
+    expect(fastingRatio({ plan: "13:11" })).toBe("13:11");
+    expect(fastingRatio({ plan: "daily", dailyHours: 18 })).toBe("18:6");
+    expect(fastingRatio({ plan: "daily" })).toBe("16:8");
+    expect(hitDayOf("daily")).toBe("start");
+    expect(hitDayOf("16:8")).toBe("end");
+  });
+
+  it("a Daily fast counts for the day it started; fixed plans keep the day it ended", () => {
+    const t = walkFasts({ meals: [at("2026-12-09", "20:00"), at("2026-12-10", "14:30")], events: [], plan: "18:6", windowOpensAt: null, timezone: TZ, now: new Date(at("2026-12-10", "15:00")) });
+    expect([...windowHitDates(t.fasts, "18:6", TZ, "start")]).toEqual(["2026-12-09"]);
+    expect([...windowHitDates(t.fasts, "18:6", TZ)]).toEqual(["2026-12-10"]);
+    expect(fastedToday(t, "18:6", new Date(at("2026-12-10", "15:00")), TZ, "start")).toBe(false);
+  });
+
+  it("builds the view with the Daily hours", () => {
+    const view = buildFastingView({
+      settings: { plan: "daily", dailyHours: 18, windowOpensAt: null },
+      entries: [meal("2026-12-09", "20:00"), meal("2026-12-10", "14:30")],
+      events: [],
+      now: new Date(at("2026-12-10", "15:00")),
+      timezone: TZ,
+      target: 2000,
+      proteinTarget: null,
+    });
+    expect(view).toMatchObject({ plan: "daily", fastHours: 18, eatHours: 6, phase: "window", last7Hit: 1 });
   });
 });

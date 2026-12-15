@@ -4,7 +4,7 @@ import { isValidTimeZone } from "../domain/timezone";
 import { DEFAULT_SQUAD_SETTINGS, SquadSettingsSchema } from "./squad";
 import { LeagueBadgesSchema, NO_LEAGUE_BADGES } from "./league";
 import { DEFAULT_STEP_SETTINGS, StepSettingsSchema } from "./activity";
-import { DEFAULT_FASTING_SETTINGS, FastingPlanSchema, FastingSettingsSchema, WindowTimeSchema } from "../domain/fasting";
+import { DailyFastHoursSchema, DEFAULT_FASTING_SETTINGS, FastingPlanSchema, FastingSettingsSchema, WindowTimeSchema } from "../domain/fasting";
 
 export const ProfileInputSchema = z.object({
   displayName: DisplayNameSchema,
@@ -55,6 +55,8 @@ export type MeResponse = z.infer<typeof MeResponseSchema>;
 export const FastingSettingsInputSchema = z.strictObject({
   enabled: z.boolean(),
   plan: FastingPlanSchema,
+  /** The "daily" plan's fasting hours (12–20). Optional: absent keeps the saved value. */
+  dailyHours: DailyFastHoursSchema.optional(),
   windowOpensAt: WindowTimeSchema.nullable(),
   showToSquad: z.boolean(),
 });
