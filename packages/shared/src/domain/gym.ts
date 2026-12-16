@@ -34,6 +34,8 @@ export interface GymExerciseDef {
   rateCalories?: number;
   /** Treadmill cardio: entries may also log incline (%) and speed (km/h). */
   treadmill?: true;
+  /** Outdoor cardio: entries may also log distance (km); calories then follow the pace and body weight. */
+  distance?: true;
   /** Feature 015: added by an admin at runtime (not in code). */
   source?: "catalog";
   /** Feature 029: strength only. */
@@ -164,6 +166,8 @@ export const GYM_EXERCISES: readonly GymExerciseDef[] = [
   strength("v-up", "V-Up", "core", ["bodyweight"]),
   { id: "gx-incline-treadmill-walk", name: "Incline Treadmill Walk", group: "cardio", kind: "cardio", rateMinutes: 20, rateCalories: 140, treadmill: true },
   { id: "gx-stairmaster", name: "Stairmaster", group: "cardio", kind: "cardio", rateMinutes: 20, rateCalories: 180 },
+  // Flat walking at about 5 km/h for a 75 kg member (ACSM, gross); with a distance the pace decides instead.
+  { id: "gx-outdoor-walk", name: "Outdoor Walk", group: "cardio", kind: "cardio", rateMinutes: 20, rateCalories: 90, distance: true },
 ];
 
 /** Feature 029: built-ins folded into another exercise. Their ids are never reused. */
@@ -266,16 +270,29 @@ export function treadmillCalories(input: { minutes: number; inclinePct: number; 
   return Math.round(((vo2 * input.bodyWeightKg) / 1000) * 5 * input.minutes);
 }
 
-/** Cardio entry totals: the treadmill equation when incline and speed are both logged, else feature 002's rate rule. */
+/** Average pace of a distance cardio entry, km/h (one decimal is enough for display). */
+export const paceKmh = (distanceKm: number, minutes: number) => (distanceKm * 60) / minutes;
+
+/**
+ * Cardio entry totals: the treadmill equation when incline and speed are both logged; for an outdoor entry with a
+ * distance, the same equation on level ground at its average pace (elevation gain is not net climb, so it is
+ * ignored); else feature 002's rate rule.
+ */
 export function cardioEntryTotals(input: {
   rateMinutes: number;
   rateCalories: number;
   minutes: number;
   treadmill?: { inclinePct?: number | null | undefined; speedKmh?: number | null | undefined; bodyWeightKg: number } | null;
+  outdoor?: { distanceKm?: number | null | undefined; bodyWeightKg: number } | null;
 }): { minutes: number; calories: number } {
   const t = input.treadmill;
   if (t && t.inclinePct != null && t.speedKmh != null) {
     return { minutes: input.minutes, calories: treadmillCalories({ minutes: input.minutes, inclinePct: t.inclinePct, speedKmh: t.speedKmh, bodyWeightKg: t.bodyWeightKg }) };
+  }
+  const o = input.outdoor;
+  if (o && o.distanceKm != null && o.distanceKm > 0) {
+    const speedKmh = paceKmh(o.distanceKm, input.minutes);
+    return { minutes: input.minutes, calories: treadmillCalories({ minutes: input.minutes, inclinePct: 0, speedKmh, bodyWeightKg: o.bodyWeightKg }) };
   }
   return cardioTotals(input.rateMinutes, input.rateCalories, input.minutes);
 }
@@ -385,6 +402,22 @@ export function parseSpeed(raw: string): ParseResult {
 }
 export const parseMinutes = wholeIn(1, 600, GYM_MINUTES_MESSAGE);
 
+// Outdoor distance (optional, Outdoor Walk only). With it, calories follow the average pace.
+export const GYM_MIN_DISTANCE = 0.01;
+export const GYM_MAX_DISTANCE = 150;
+export const GYM_DISTANCE_STEP = 0.5;
+export const GYM_DEFAULT_DISTANCE = 3;
+export const DISTANCE_MESSAGE = `Distance must be ${GYM_MIN_DISTANCE}–${GYM_MAX_DISTANCE} km with at most two decimals`;
+export const PACE_MESSAGE = `That's faster than ${GYM_MAX_SPEED} km/h: check the distance and minutes`;
+/** The distance and minutes give a pace nobody walks or runs. */
+export const paceTooFast = (distanceKm: number, minutes: number) => paceKmh(distanceKm, minutes) > GYM_MAX_SPEED;
+
+export function parseDistance(raw: string): ParseResult {
+  const n = toNumber(raw);
+  if (n === null || n < GYM_MIN_DISTANCE || n > GYM_MAX_DISTANCE || Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) return { ok: false, message: DISTANCE_MESSAGE };
+  return { ok: true, value: Math.round(n * 100) / 100 };
+}
+
 // ---------------------------------------------------------------- own exercises
 
 export const ExerciseNameSchema = z
@@ -470,6 +503,8 @@ export interface GymEntryView {
   /** Treadmill details, null when not logged. */
   inclinePct: number | null;
   speedKmh: number | null;
+  /** Outdoor distance (km), null when not logged. */
+  distanceKm: number | null;
   updatedAt: string;
 }
 
@@ -479,6 +514,7 @@ export interface GymLast {
   minutes: number;
   inclinePct: number | null;
   speedKmh: number | null;
+  distanceKm: number | null;
   top: { weightKg: number; reps: number; equipment?: SetEquipment; oneArm?: boolean } | null;
 }
 
@@ -490,6 +526,8 @@ export interface GymExerciseView {
   isBuiltIn: boolean;
   /** Logs incline and speed too (Incline Treadmill Walk). */
   treadmill: boolean;
+  /** Logs distance too (Outdoor Walk). */
+  distance: boolean;
   /** Cardio rate (built-in cardio only). */
   rateMinutes: number | null;
   rateCalories: number | null;
@@ -555,6 +593,7 @@ export function toGymEntryView(e: StoredEntry): GymEntryView {
     jumpFlag: false,
     inclinePct: e.inclinePct ?? null,
     speedKmh: e.speedKmh ?? null,
+    distanceKm: e.distanceKm ?? null,
     updatedAt: e.updatedAt ?? "",
   };
 }
@@ -563,7 +602,7 @@ export function toGymLast(e: StoredEntry & { date: string }): GymLast {
   const v = toGymEntryView(e);
   const top = v.sets ? topSet(v.sets) : null;
   const { setNumber: _n, ...best } = top ?? { setNumber: 0, weightKg: 0, reps: 0 };
-  return { date: e.date, sets: v.sets, minutes: v.minutes, inclinePct: v.inclinePct, speedKmh: v.speedKmh, top: top ? best : null };
+  return { date: e.date, sets: v.sets, minutes: v.minutes, inclinePct: v.inclinePct, speedKmh: v.speedKmh, distanceKm: v.distanceKm, top: top ? best : null };
 }
 
 /** Latest gym entries kept per exercise in the member's "last time" index. */
@@ -619,6 +658,7 @@ export function buildGymView(input: {
       kind: d.kind,
       isBuiltIn: true,
       treadmill: d.treadmill === true,
+      distance: d.distance === true,
       rateMinutes: d.rateMinutes ?? null,
       rateCalories: d.rateCalories ?? null,
       ...equipmentView(d.equipment ?? null, false, d.aliases),
@@ -634,6 +674,7 @@ export function buildGymView(input: {
         kind: "strength",
         isBuiltIn: false,
         treadmill: false,
+        distance: false,
         rateMinutes: null,
         rateCalories: null,
         ...equipmentView(openEquipment(o.name, o.equipment), o.oneArm === true),
@@ -651,6 +692,7 @@ export function buildGymView(input: {
       kind: v.exerciseKind,
       isBuiltIn: false,
       treadmill: false,
+      distance: false,
       rateMinutes: e.rateMinutes,
       rateCalories: e.rateCalories,
       ...equipmentView(v.exerciseKind === "strength" ? openEquipment(v.name) : null),

@@ -4,7 +4,10 @@ import { ProgramSaveSchema } from "./program";
 import { DateSchema } from "../domain/day";
 import { EquipmentSchema, PastAnswerSchema, SetEquipmentSchema } from "../domain/equipment";
 import {
+  DISTANCE_MESSAGE,
   ExerciseNameSchema,
+  GYM_MAX_DISTANCE,
+  GYM_MIN_DISTANCE,
   GYM_MAX_REPS,
   GYM_MAX_SETS,
   GYM_MAX_WEIGHT,
@@ -58,11 +61,19 @@ export const SpeedKmhSchema = z
   .max(GYM_MAX_SPEED, SPEED_MESSAGE)
   .refine((n) => Math.abs(n * 10 - Math.round(n * 10)) < 1e-9, SPEED_MESSAGE);
 
+export const DistanceKmSchema = z
+  .number({ error: DISTANCE_MESSAGE })
+  .min(GYM_MIN_DISTANCE, DISTANCE_MESSAGE)
+  .max(GYM_MAX_DISTANCE, DISTANCE_MESSAGE)
+  .refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, DISTANCE_MESSAGE);
+
 export const GymCardioPutSchema = z.strictObject({
   minutes: z.number({ error: GYM_MINUTES_MESSAGE }).int(GYM_MINUTES_MESSAGE).min(1, GYM_MINUTES_MESSAGE).max(600, GYM_MINUTES_MESSAGE),
   /** Treadmill only (Incline Treadmill Walk); each optional. */
   inclinePct: InclinePctSchema.optional(),
   speedKmh: SpeedKmhSchema.optional(),
+  /** Outdoor only (Outdoor Walk); optional. */
+  distanceKm: DistanceKmSchema.optional(),
 });
 export const GymEntryPutSchema = z.union([GymStrengthPutSchema, GymCardioPutSchema]);
 export type GymEntryPut = z.infer<typeof GymEntryPutSchema>;
@@ -82,6 +93,7 @@ export const GymEntryViewSchema = z.object({
   /** Treadmill details; defaults cover an API deployed before them. */
   inclinePct: z.number().nullable().default(null),
   speedKmh: z.number().nullable().default(null),
+  distanceKm: z.number().nullable().default(null),
   updatedAt: z.string(),
 });
 
@@ -91,6 +103,7 @@ export const GymLastSchema = z.object({
   minutes: z.number(),
   inclinePct: z.number().nullable().default(null),
   speedKmh: z.number().nullable().default(null),
+  distanceKm: z.number().nullable().default(null),
   top: z.object({ weightKg: z.number(), reps: z.number(), equipment: SetEquipmentSchema.optional(), oneArm: z.boolean().optional() }).nullable(),
 });
 
@@ -109,6 +122,7 @@ export const GymExerciseSchema = z.object({
   kind: ExerciseKindSchema,
   isBuiltIn: z.boolean(),
   treadmill: z.boolean().default(false),
+  distance: z.boolean().default(false),
   rateMinutes: z.number().nullable(),
   rateCalories: z.number().nullable(),
   entry: GymEntryViewSchema.nullable(),

@@ -5,6 +5,7 @@ import {
   isEditableDay,
   exerciseNameKey,
   normalizeWorkoutName,
+  paceKmh,
   parseLogId,
   STANDARD_FOODS,
   summarize,
@@ -87,16 +88,17 @@ function failWrite(f: WriteFailure): ToolResult {
 }
 
 const nf = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+const km = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
 
 const upsertWorkoutLog: Tool = {
   name: "upsert_workout_log",
   description:
-    "Logs a gym exercise for the member, or replaces that exercise's entry for the day (one entry per exercise per day). exercise: an id (gx-..., gc-...) or the exact exercise name. Strength exercises take sets (reps, weightKg = the number written on the equipment: one dumbbell, bar plus plates, the stack pin, or added kg for bodyweight) plus optional equipment and oneArm (omitted = the exercise's default, both arms); completed defaults to true; unticked sets are drafts and count toward nothing); cardio exercises take minutes (Incline Treadmill Walk also takes optional inclinePct and speedKmh). Minutes, calories and volume are computed by the app, so do not send them; call update_workout_calories afterwards for a body-weight-based estimate. Only today and the 2 previous days.",
+    "Logs a gym exercise for the member, or replaces that exercise's entry for the day (one entry per exercise per day). exercise: an id (gx-..., gc-...) or the exact exercise name. Strength exercises take sets (reps, weightKg = the number written on the equipment: one dumbbell, bar plus plates, the stack pin, or added kg for bodyweight) plus optional equipment and oneArm (omitted = the exercise's default, both arms); completed defaults to true; unticked sets are drafts and count toward nothing); cardio exercises take minutes (Incline Treadmill Walk also takes optional inclinePct and speedKmh; Outdoor Walk takes optional distanceKm). For a walk recorded in Apple Fitness, Apple Health or a similar app (e.g. a screenshot the member shares), log exercise \"Outdoor Walk\" with the workout time as whole minutes and the distance in km, on the date the workout shows; not as an activity or as daily steps. Minutes, calories and volume are computed by the app, so do not send them. With distanceKm (or both inclinePct and speedKmh) the app already uses the member's body weight and pace, so don't re-estimate; otherwise you may call update_workout_calories afterwards for a body-weight-based estimate. One entry per exercise per day: for two walks on one day, send the combined minutes and distance. Only today and the 2 previous days.",
   shape: UpsertWorkoutShape,
   async run(args, ctx) {
     const parsed = UpsertWorkoutInputSchema.safeParse(stripUnknown(args, UpsertWorkoutShape));
     if (!parsed.success) return fail(describeIssues(parsed.error));
-    const { date, exercise, sets, equipment, oneArm, minutes, inclinePct, speedKmh } = parsed.data;
+    const { date, exercise, sets, equipment, oneArm, minutes, inclinePct, speedKmh, distanceKm } = parsed.data;
     const problem = writableDateProblem(date, ctx.today);
     if (problem) return fail(problem);
 
@@ -122,14 +124,20 @@ const upsertWorkoutLog: Tool = {
             return { setNumber: i + 1, reps: s.reps, weightKg: s.weightKg, completed: s.completed ?? true, ...(used ? { equipment: used } : {}), ...(arm !== undefined ? { oneArm: arm } : {}) };
           }),
         }
-      : { minutes: minutes!, ...(inclinePct !== undefined ? { inclinePct } : {}), ...(speedKmh !== undefined ? { speedKmh } : {}) };
+      : {
+          minutes: minutes!,
+          ...(inclinePct !== undefined ? { inclinePct } : {}),
+          ...(speedKmh !== undefined ? { speedKmh } : {}),
+          ...(distanceKm !== undefined ? { distanceKm } : {}),
+        };
     const saved = await saveGymEntry(ctx.userId, date, found.exerciseId, body, ctx.deps);
     if (!saved.ok) return failWrite(saved);
     const e = saved.entry;
     const tread = [e.inclinePct !== undefined ? `${nf.format(e.inclinePct)}% incline` : "", e.speedKmh !== undefined ? `${nf.format(e.speedKmh)} km/h` : ""].filter(Boolean);
+    const walk = e.distanceKm !== undefined ? `, ${km.format(e.distanceKm)} km (${nf.format(paceKmh(e.distanceKm, e.minutes))} km/h)` : "";
     const detail = e.sets
       ? `${e.sets.length} ${e.sets.length === 1 ? "set" : "sets"}, ${nf.format(e.volumeKg ?? 0)} kg volume`
-      : `${e.minutes} min${tread.length ? ` at ${tread.join(", ")}` : ""}`;
+      : `${e.minutes} min${tread.length ? ` at ${tread.join(", ")}` : ""}${walk}`;
     return { text: `Saved ${e.name} on ${date}: ${detail}, ${e.calories} kcal. logId ${formatLogId(date, saved.entry.workoutId)}` };
   },
 };

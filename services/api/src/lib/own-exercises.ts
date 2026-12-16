@@ -26,6 +26,7 @@ export function toExerciseResponse(e: OwnExerciseFields & { exerciseId: string }
       kind: "strength",
       isBuiltIn: false,
       treadmill: false,
+      distance: false,
       rateMinutes: null,
       rateCalories: null,
       // A new own exercise has no history yet: every variant is a baseline (feature 019).

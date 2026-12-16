@@ -15,6 +15,9 @@ import {
   dayGymVolume,
   findGymExerciseByName,
   treadmillCalories,
+  cardioEntryTotals,
+  paceTooFast,
+  parseDistance,
   stampDoneAt,
 } from "../src/domain/gym";
 import { normalizeWorkoutName } from "../src/domain/workouts";
@@ -23,27 +26,28 @@ const sets = (n: number, weightKg: number, reps: number, completed = true) =>
   Array.from({ length: n }, (_, i) => ({ setNumber: i + 1, weightKg, reps, completed }));
 
 describe("GYM_EXERCISES", () => {
-  it("has the 49 built-in exercises in their groups", () => {
+  it("has the 50 built-in exercises in their groups", () => {
     const byGroup = (g: string) => GYM_EXERCISES.filter((e) => e.group === g).map((e) => e.name);
-    expect(GYM_EXERCISES).toHaveLength(49);
+    expect(GYM_EXERCISES).toHaveLength(50);
     expect(byGroup("chest")).toEqual(["Bench Press", "Incline Dumbbell Press", "Cable Flyes", "Chest Dips", "Machine Chest Press", "Machine Pec Fly", "Dumbbell Fly", "Dumbbell Pullover"]);
     expect(byGroup("back")).toEqual(["Deadlift", "Lat Pulldown", "Bent-Over Row", "Seated Cable Row", "Pull-Ups", "T-Bar Row", "Straight Arm Pulldown", "Back Extension"]);
     expect(byGroup("legs")).toEqual(["Barbell Squat", "Leg Press", "Romanian Deadlift", "Leg Extension", "Hamstring Curl", "Calf Raises"]);
     expect(byGroup("shoulders")).toEqual(["Overhead Press", "Lateral Raises", "Face Pulls", "Rear Delt Flyes", "Front Raises", "Seated Dumbbell Shoulder Press", "Arnold Press", "Upright Rows"]);
     expect(byGroup("arms")).toEqual(["Bicep Curl", "Hammer Curl", "Tricep Pushdown", "Skullcrushers", "Wrist Curl", "Reverse Wrist Curl", "Incline Dumbbell Curl", "Overhead Cable Extension"]);
     expect(byGroup("core")).toEqual(["Hanging Leg Raises", "Cable Crunch", "Sit-Ups", "Russian Twists", "Bicycle Crunches", "Pallof Press", "Bird Dog", "Dead Bug", "V-Up"]);
-    expect(byGroup("cardio")).toEqual(["Incline Treadmill Walk", "Stairmaster"]);
+    expect(byGroup("cardio")).toEqual(["Incline Treadmill Walk", "Stairmaster", "Outdoor Walk"]);
   });
 
   it("uses unique gx- ids and names that clash with nothing", () => {
     expect(GYM_EXERCISES.every((e) => /^gx-[a-z0-9-]+$/.test(e.id))).toBe(true);
-    expect(new Set(GYM_EXERCISES.map((e) => e.id)).size).toBe(49);
+    expect(new Set(GYM_EXERCISES.map((e) => e.id)).size).toBe(50);
     const names = GYM_EXERCISES.map((e) => normalizeWorkoutName(e.name));
     expect(new Set(names).size).toBe(names.length);
   });
 
   it("only cardio items are cardio, with their rates", () => {
-    expect(GYM_EXERCISES.filter((e) => e.kind === "cardio").map((e) => e.id)).toEqual(["gx-incline-treadmill-walk", "gx-stairmaster"]);
+    expect(GYM_EXERCISES.filter((e) => e.kind === "cardio").map((e) => e.id)).toEqual(["gx-incline-treadmill-walk", "gx-stairmaster", "gx-outdoor-walk"]);
+    expect(findGymExercise("gx-outdoor-walk", GYM_EXERCISES)).toMatchObject({ rateMinutes: 20, rateCalories: 90, distance: true });
     expect(findGymExercise("gx-incline-treadmill-walk", GYM_EXERCISES)).toMatchObject({ rateMinutes: 20, rateCalories: 140 });
     expect(findGymExercise("gx-stairmaster", GYM_EXERCISES)).toMatchObject({ rateMinutes: 20, rateCalories: 180 });
   });
@@ -174,6 +178,26 @@ describe("treadmillCalories (ACSM)", () => {
     expect(treadmillCalories({ minutes: 30, inclinePct: 0, speedKmh: 5, bodyWeightKg: 75 })).toBe(133);
     expect(treadmillCalories({ minutes: 30, inclinePct: 12, speedKmh: 5, bodyWeightKg: 90 })).toBe(403);
     expect(treadmillCalories({ minutes: 30, inclinePct: 1, speedKmh: 10, bodyWeightKg: 75 })).toBe(431);
+  });
+});
+
+describe("outdoor distance", () => {
+  it("calories follow the average pace on level ground at body weight; without a distance, the rate", () => {
+    // 4.04 km in 51 min ≈ 4.75 km/h.
+    expect(cardioEntryTotals({ rateMinutes: 20, rateCalories: 90, minutes: 51, outdoor: { distanceKm: 4.04, bodyWeightKg: 75 } })).toEqual({ minutes: 51, calories: 218 });
+    expect(cardioEntryTotals({ rateMinutes: 20, rateCalories: 90, minutes: 51, outdoor: { distanceKm: 4.04, bodyWeightKg: 90 } }).calories).toBe(262);
+    expect(cardioEntryTotals({ rateMinutes: 20, rateCalories: 90, minutes: 51, outdoor: { distanceKm: null, bodyWeightKg: 75 } }).calories).toBe(230);
+    expect(cardioEntryTotals({ rateMinutes: 20, rateCalories: 90, minutes: 51 }).calories).toBe(230);
+  });
+
+  it("parses up to two decimals within range and spots impossible paces", () => {
+    expect(parseDistance("4.04")).toEqual({ ok: true, value: 4.04 });
+    expect(parseDistance("4,04")).toEqual({ ok: true, value: 4.04 });
+    expect(parseDistance("4.045").ok).toBe(false);
+    expect(parseDistance("0").ok).toBe(false);
+    expect(parseDistance("151").ok).toBe(false);
+    expect(paceTooFast(4.04, 51)).toBe(false);
+    expect(paceTooFast(30, 60)).toBe(true);
   });
 });
 

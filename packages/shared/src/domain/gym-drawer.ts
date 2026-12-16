@@ -1,5 +1,9 @@
 import {
   GYM_CARDIO_STEP,
+  GYM_DEFAULT_DISTANCE,
+  GYM_DISTANCE_STEP,
+  GYM_MAX_DISTANCE,
+  GYM_MIN_DISTANCE,
   GYM_DEFAULT_INCLINE,
   GYM_DEFAULT_SPEED,
   GYM_INCLINE_STEP,
@@ -15,6 +19,7 @@ import {
   GYM_MAX_WEIGHT,
   cardioEntryTotals,
   gymTotals,
+  parseDistance,
   parseIncline,
   parseMinutes,
   parseReps,
@@ -58,6 +63,8 @@ export interface DrawerState {
   /** Treadmill details; null = not logged. Optional so drafts saved before them still load. */
   inclinePct?: number | null;
   speedKmh?: number | null;
+  /** Outdoor distance (km); null = not logged. Optional so older drafts still load. */
+  distanceKm?: number | null;
   /** Feature 029: the selected chip and arm setting (strength). Applies to sets not yet ticked. */
   equipment?: Equipment;
   oneArm?: boolean;
@@ -81,6 +88,8 @@ export type DrawerAction =
   | { type: "setIncline"; value: number | null }
   | { type: "speed"; delta: number }
   | { type: "setSpeed"; value: number | null }
+  | { type: "distance"; delta: number }
+  | { type: "setDistance"; value: number | null }
   | { type: "equipment"; value: Equipment }
   | { type: "oneArm"; value: boolean };
 
@@ -90,6 +99,8 @@ export interface DrawerExercise {
   rateCalories?: number | null;
   /** Incline Treadmill Walk: calories follow incline, speed and the member's body weight once both are set. */
   treadmill?: boolean;
+  /** Outdoor Walk: calories follow the pace (distance ÷ minutes) and the member's body weight once a distance is set. */
+  distance?: boolean;
   bodyWeightKg?: number;
   equipmentOptions?: readonly Equipment[];
   defaultEquipment?: Equipment | null;
@@ -124,7 +135,7 @@ function withChip(row: DrawerRow, chip: Chip): DrawerRow {
   return { ...rest, ...stamp(chip) };
 }
 
-type Source = { sets?: readonly GymSet[] | null; minutes?: number; inclinePct?: number | null; speedKmh?: number | null };
+type Source = { sets?: readonly GymSet[] | null; minutes?: number; inclinePct?: number | null; speedKmh?: number | null; distanceKm?: number | null };
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 const clampWeight = (n: number) => clamp(Math.round(n * 2) / 2, 0, GYM_MAX_WEIGHT);
@@ -132,6 +143,7 @@ const clampReps = (n: number) => clamp(Math.round(n), 1, GYM_MAX_REPS);
 const clampMinutes = (n: number) => clamp(Math.round(n), 1, 600);
 const clampIncline = (n: number) => clamp(Math.round(n * 2) / 2, 0, GYM_MAX_INCLINE);
 const clampSpeed = (n: number) => clamp(Math.round(n * 10) / 10, GYM_MIN_SPEED, GYM_MAX_SPEED);
+const clampDistance = (n: number) => clamp(Math.round(n * 100) / 100, GYM_MIN_DISTANCE, GYM_MAX_DISTANCE);
 
 /** Starting state: draft → saved entry → last earlier entry → defaults (data-model "Drawer state"). */
 export function initDrawer(input: { exercise: DrawerExercise; draft?: DrawerState | null; entry?: Source | null; last?: Source | null; preset?: Preset | null }): DrawerState {
@@ -153,6 +165,7 @@ export function initDrawer(input: { exercise: DrawerExercise; draft?: DrawerStat
       // Prefilled from the saved entry or last time; nothing is logged until the member sets a value.
       inclinePct: from?.inclinePct ?? null,
       speedKmh: from?.speedKmh ?? null,
+      distanceKm: from?.distanceKm ?? null,
       dirty: false,
     };
   }
@@ -260,6 +273,15 @@ function reduce(state: DrawerState, action: DrawerAction): DrawerState {
       return { ...state, speedKmh: state.speedKmh == null ? GYM_DEFAULT_SPEED : clampSpeed(state.speedKmh + action.delta * GYM_SPEED_STEP) };
     case "setSpeed":
       return { ...state, speedKmh: action.value === null ? null : clampSpeed(action.value) };
+    // Steps land on the 0.5 km grid; a typed 4.04 keeps its decimals until the next tap.
+    case "distance": {
+      const d = state.distanceKm;
+      if (d == null) return { ...state, distanceKm: GYM_DEFAULT_DISTANCE };
+      const grid = action.delta > 0 ? Math.floor(d / GYM_DISTANCE_STEP + 1e-9) + 1 : Math.ceil(d / GYM_DISTANCE_STEP - 1e-9) - 1;
+      return { ...state, distanceKm: clampDistance(grid * GYM_DISTANCE_STEP) };
+    }
+    case "setDistance":
+      return { ...state, distanceKm: action.value === null ? null : clampDistance(action.value) };
   }
 }
 
@@ -339,21 +361,23 @@ export function mergeSaveResults(a: GymSaveResult | null, b: GymSaveResult): Gym
 }
 
 /** Validates a typed value before it becomes a `set*` action (FR-011, US2-6). */
-export function commitTyped(field: "weight" | "reps" | "minutes" | "incline" | "speed", raw: string): ParseResult {
+export function commitTyped(field: "weight" | "reps" | "minutes" | "incline" | "speed" | "distance", raw: string): ParseResult {
   if (field === "weight") return parseWeight(raw);
   if (field === "reps") return parseReps(raw);
   if (field === "incline") return parseIncline(raw);
   if (field === "speed") return parseSpeed(raw);
+  if (field === "distance") return parseDistance(raw);
   return parseMinutes(raw);
 }
 
 /** The PUT body: never includes totals (FR-014). */
-export function drawerToBody(state: DrawerState): { sets: GymSet[] } | { minutes: number; inclinePct?: number; speedKmh?: number } {
+export function drawerToBody(state: DrawerState): { sets: GymSet[] } | { minutes: number; inclinePct?: number; speedKmh?: number; distanceKm?: number } {
   if (state.mode === "cardio") {
     return {
       minutes: state.minutes,
       ...(state.inclinePct != null ? { inclinePct: state.inclinePct } : {}),
       ...(state.speedKmh != null ? { speedKmh: state.speedKmh } : {}),
+      ...(state.distanceKm != null ? { distanceKm: state.distanceKm } : {}),
     };
   }
   return {
@@ -378,6 +402,7 @@ export function drawerTotals(state: DrawerState, exercise: DrawerExercise): { vo
       treadmill: exercise.treadmill
         ? { inclinePct: state.inclinePct, speedKmh: state.speedKmh, bodyWeightKg: exercise.bodyWeightKg ?? DEFAULT_BODY_WEIGHT_KG }
         : null,
+      outdoor: exercise.distance ? { distanceKm: state.distanceKm, bodyWeightKg: exercise.bodyWeightKg ?? DEFAULT_BODY_WEIGHT_KG } : null,
     });
     return { volumeKg: null, ...t };
   }

@@ -71,6 +71,21 @@ describe("initDrawer", () => {
     expect(drawerReducer(s, { type: "setIncline", value: 40 }).inclinePct).toBe(15);
   });
 
+  it("outdoor: distance comes from last time, starts at 3 km, steps on the 0.5 km grid and previews pace calories", () => {
+    const walk = { kind: "cardio" as const, rateMinutes: 20, rateCalories: 90, distance: true, bodyWeightKg: 75 };
+    const s = initDrawer({ exercise: walk, last: { minutes: 51, distanceKm: 4.04 } });
+    expect(drawerToBody(s)).toEqual({ minutes: 51, distanceKm: 4.04 });
+    expect(drawerTotals(s, walk)).toEqual({ volumeKg: null, minutes: 51, calories: 218 });
+    const fresh = initDrawer({ exercise: walk });
+    expect(drawerToBody(fresh)).toEqual({ minutes: 20 });
+    expect(drawerReducer(fresh, { type: "distance", delta: 1 }).distanceKm).toBe(3);
+    expect(drawerReducer(s, { type: "distance", delta: 1 }).distanceKm).toBe(4.5);
+    expect(drawerReducer(s, { type: "distance", delta: -1 }).distanceKm).toBe(4);
+    expect(drawerReducer(s, { type: "setDistance", value: 500 }).distanceKm).toBe(150);
+    expect(drawerReducer(s, { type: "setDistance", value: null }).distanceKm).toBeNull();
+    expect(commitTyped("distance", "4.04")).toEqual({ ok: true, value: 4.04 });
+  });
+
   it("cardio starts at 20 minutes or last time's minutes", () => {
     expect(initDrawer({ exercise: cardio }).minutes).toBe(20);
     expect(initDrawer({ exercise: cardio, last: { minutes: 35 } }).minutes).toBe(35);

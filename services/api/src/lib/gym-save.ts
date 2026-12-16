@@ -1,5 +1,7 @@
 import {
   MERGED_EXERCISES,
+  PACE_MESSAGE,
+  paceTooFast,
   STRENGTH_RATE,
   openEquipment,
   supportsOneArm,
@@ -30,6 +32,8 @@ interface Target {
   rateMinutes: number;
   rateCalories: number;
   treadmill: boolean;
+  /** Outdoor Walk: takes a distance. */
+  distance: boolean;
   /** Feature 029: what a set without equipment gets. */
   equipment?: Equipment | undefined;
   oneArm?: boolean;
@@ -66,13 +70,14 @@ export async function saveGymEntry(
       rateMinutes: builtIn.rateMinutes ?? STRENGTH_RATE.rateMinutes,
       rateCalories: builtIn.rateCalories ?? STRENGTH_RATE.rateCalories,
       treadmill: builtIn.treadmill === true,
+      distance: builtIn.distance === true,
       equipment: merged?.equipment ?? builtIn.equipment?.default,
       oneArm: merged?.oneArm === true,
     };
   } else if (exerciseId.startsWith("gc-")) {
     const own = await deps.gym.getOwnExercise(userId, exerciseId);
     if (own && !own.removedAt) {
-      target = { name: own.name, group: own.group, kind: "strength", ...STRENGTH_RATE, treadmill: false, equipment: openEquipment(own.name, own.equipment).default, oneArm: own.oneArm === true };
+      target = { name: own.name, group: own.group, kind: "strength", ...STRENGTH_RATE, treadmill: false, distance: false, equipment: openEquipment(own.name, own.equipment).default, oneArm: own.oneArm === true };
     }
   }
   // A removed own exercise can still be re-saved on a day it was logged, keeping its stored snapshot (006 FR-018).
@@ -84,6 +89,7 @@ export async function saveGymEntry(
       rateMinutes: existingGym.rateMinutes,
       rateCalories: existingGym.rateCalories,
       treadmill: existingGym.inclinePct !== undefined || existingGym.speedKmh !== undefined,
+      distance: existingGym.distanceKm !== undefined,
       equipment: openEquipment(existingGym.name).default,
     };
   }
@@ -98,6 +104,12 @@ export async function saveGymEntry(
 
   if ("minutes" in data && (data.inclinePct !== undefined || data.speedKmh !== undefined) && !target.treadmill) {
     return { ok: false, status: 400, code: "VALIDATION_FAILED", message: "Only treadmill exercises take incline and speed" };
+  }
+  if ("minutes" in data && data.distanceKm !== undefined) {
+    if (!target.distance) return { ok: false, status: 400, code: "VALIDATION_FAILED", message: "Only outdoor exercises take a distance" };
+    if (paceTooFast(data.distanceKm, data.minutes)) {
+      return { ok: false, status: 400, code: "VALIDATION_FAILED", message: PACE_MESSAGE, fields: { distanceKm: PACE_MESSAGE } };
+    }
   }
 
   const nowIso = deps.now().toISOString();
@@ -121,14 +133,17 @@ export async function saveGymEntry(
     const sets = stampDoneAt(existingGym?.sets ?? [], classified, nowIso);
     entry = { ...common, sets, volumeKg: totals.volumeKg, minutes: totals.minutes, calories: totals.calories };
   } else {
-    // Treadmill with incline and speed: the ACSM equation at the member's body weight; otherwise minutes × rate.
+    // Treadmill with incline and speed, or outdoor with a distance: the ACSM equation at the member's body weight;
+    // otherwise minutes × rate.
     const detailed = target.treadmill && data.inclinePct !== undefined && data.speedKmh !== undefined;
-    const bodyWeightKg = detailed ? effectiveBodyWeight((await deps.profiles.get(userId)) ?? {}).kg : 0;
+    const outdoor = target.distance && data.distanceKm !== undefined;
+    const bodyWeightKg = detailed || outdoor ? effectiveBodyWeight((await deps.profiles.get(userId)) ?? {}).kg : 0;
     const totals = cardioEntryTotals({
       rateMinutes: target.rateMinutes,
       rateCalories: target.rateCalories,
       minutes: data.minutes,
       treadmill: detailed ? { inclinePct: data.inclinePct, speedKmh: data.speedKmh, bodyWeightKg } : null,
+      outdoor: outdoor ? { distanceKm: data.distanceKm, bodyWeightKg } : null,
     });
     entry = {
       ...common,
@@ -136,6 +151,7 @@ export async function saveGymEntry(
       calories: totals.calories,
       ...(data.inclinePct !== undefined ? { inclinePct: data.inclinePct } : {}),
       ...(data.speedKmh !== undefined ? { speedKmh: data.speedKmh } : {}),
+      ...(data.distanceKm !== undefined ? { distanceKm: data.distanceKm } : {}),
     };
   }
   await deps.gym.putGymEntry(userId, entry);

@@ -59,7 +59,7 @@ export function NumberField({
 }: {
   value: number;
   display: string;
-  field: "weight" | "reps" | "minutes" | "incline" | "speed";
+  field: "weight" | "reps" | "minutes" | "incline" | "speed" | "distance";
   label: string;
   disabled?: boolean;
   widthClass?: string;

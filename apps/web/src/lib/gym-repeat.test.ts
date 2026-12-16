@@ -7,7 +7,7 @@ const ex = (id: string, group: "chest" | "back" | "legs", last: string | null, e
   group,
   kind: "strength" as const,
   entry: entry ? ({ sets: [{ setNumber: 1, weightKg: 60, reps: 8, completed: true }], minutes: 3 } as never) : null,
-  last: last ? { date: last, sets: null, minutes: 0, inclinePct: null, speedKmh: null, top: { weightKg: 70, reps: 12 } } : null,
+  last: last ? { date: last, sets: null, minutes: 0, inclinePct: null, speedKmh: null, distanceKm: null, top: { weightKg: 70, reps: 12 } } : null,
 });
 
 describe("pickRepeatSession", () => {

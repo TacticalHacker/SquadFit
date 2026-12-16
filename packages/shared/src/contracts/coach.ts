@@ -17,7 +17,7 @@ import { MinutesSchema } from "../domain/calories";
 import { FoodNameSchema } from "../domain/foods";
 import { GYM_MAX_SETS } from "../domain/gym";
 import { CaloriesSchema, MacrosSchema, MealSchema, ServingsSchema } from "../domain/nutrition";
-import { GymSetSchema, InclinePctSchema, SpeedKmhSchema } from "./gym";
+import { DistanceKmSchema, GymSetSchema, InclinePctSchema, SpeedKmhSchema } from "./gym";
 import { CalorieTargetSchema, ProteinTargetSchema } from "../domain/profile";
 
 /** Raw shapes are what the MCP SDK registers; the strict objects below are what handlers parse with. */
@@ -156,9 +156,12 @@ export const UpsertWorkoutShape = {
     ),
   equipment: EquipmentSchema.optional().describe("Equipment for every set; omit for the exercise's default"),
   oneArm: z.boolean().optional().describe("Every set was one arm at a time (dumbbell or cable only); reps are per arm. Default false"),
-  minutes: MinutesSchema.optional().describe("Cardio exercises only: minutes (1-600)"),
+  minutes: MinutesSchema.optional().describe("Cardio exercises only: whole minutes (1-600); round a workout time like 0:51:07 to 51"),
   inclinePct: InclinePctSchema.optional().describe("Incline Treadmill Walk only: incline in % (0-15, steps of 0.5)"),
   speedKmh: SpeedKmhSchema.optional().describe("Incline Treadmill Walk only: speed in km/h (0.5-25, one decimal)"),
+  distanceKm: DistanceKmSchema.optional().describe(
+    "Outdoor Walk only: distance in km (0.01-150, up to two decimals); convert miles (× 1.609). Calories then follow the pace",
+  ),
 };
 export const UpsertWorkoutInputSchema = z.strictObject(UpsertWorkoutShape);
 

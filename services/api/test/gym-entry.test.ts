@@ -198,6 +198,20 @@ describe("treadmill incline and speed", () => {
   });
 });
 
+describe("outdoor walk distance", () => {
+  it("stores it on Outdoor Walk with pace-based calories, and refuses it elsewhere or at impossible paces", async () => {
+    const { deps } = await setup();
+    const r = await gymPut(deps, "2026-11-10", "gx-outdoor-walk", { minutes: 51, distanceKm: 4.04 });
+    expect(r.status).toBe(200);
+    expect(r.body.entry).toMatchObject({ minutes: 51, distanceKm: 4.04, calories: 218 });
+    expect(exercise(await gymGet(deps, "2026-11-11"), "gx-outdoor-walk")?.last).toMatchObject({ minutes: 51, distanceKm: 4.04 });
+    expect((await gymPut(deps, "2026-11-11", "gx-outdoor-walk", { minutes: 51 })).body.entry).toMatchObject({ calories: 230, distanceKm: null });
+    expect((await gymPut(deps, "2026-11-11", "gx-incline-treadmill-walk", { minutes: 20, distanceKm: 2 })).status).toBe(400);
+    expect((await gymPut(deps, "2026-11-11", "gx-outdoor-walk", { minutes: 20, distanceKm: 30 })).status).toBe(400);
+    expect((await gymPut(deps, "2026-11-11", "gx-outdoor-walk", { minutes: 20, distanceKm: 2.005 })).status).toBe(400);
+  });
+});
+
 describe("treadmill calories", () => {
   it("follow incline, speed and body weight when both are logged; minutes × rate otherwise", async () => {
     const { deps, profiles } = await setup();

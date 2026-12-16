@@ -30,6 +30,8 @@ export interface StoredEntry {
   /** Treadmill details (Incline Treadmill Walk); informational. */
   inclinePct?: number;
   speedKmh?: number;
+  /** Outdoor distance in km (Outdoor Walk); with it, calories follow the pace. */
+  distanceKm?: number;
   createdAt?: string;
   updatedAt?: string;
 }

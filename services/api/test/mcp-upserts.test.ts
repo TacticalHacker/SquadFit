@@ -54,6 +54,16 @@ describe("upsert_workout_log", () => {
     expect(noSets.text).toMatch(/sets/);
   });
 
+  it("logs an Outdoor Walk with distance from a fitness app screenshot", async () => {
+    const { deps, workouts, token } = await setup();
+    const r = toolText(await callTool(deps, token, "upsert_workout_log", { date: "2026-11-11", exercise: "Outdoor Walk", minutes: 51, distanceKm: 4.04 }));
+    expect(r.isError).toBe(false);
+    expect(r.text).toContain("51 min, 4.04 km (4.8 km/h)");
+    expect(await workouts.getEntry("user-1", "2026-11-11", "gx-outdoor-walk")).toMatchObject({ kind: "gym", exerciseKind: "cardio", minutes: 51, distanceKm: 4.04, calories: 218 });
+    const wrong = toolText(await callTool(deps, token, "upsert_workout_log", { date: "2026-11-11", exercise: "Stairmaster", minutes: 20, distanceKm: 1 }));
+    expect(wrong.isError).toBe(true);
+  });
+
   it("lists close matches for an unknown name", async () => {
     const { deps, token } = await setup();
     const r = toolText(await callTool(deps, token, "upsert_workout_log", { date: "2026-11-11", exercise: "bench", sets: lifts(1) }));

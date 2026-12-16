@@ -25,6 +25,8 @@ function workoutLine(w: StoredEntry & { date: string }) {
     // Treadmill details: with both, the app already computed calories from them (ACSM, body weight).
     ...(w.inclinePct !== undefined ? { inclinePct: w.inclinePct } : {}),
     ...(w.speedKmh !== undefined ? { speedKmh: w.speedKmh } : {}),
+    // Outdoor Walk: with a distance, the app already computed calories from the pace (ACSM, body weight).
+    ...(w.distanceKm !== undefined ? { distanceKm: w.distanceKm } : {}),
   };
 }
 

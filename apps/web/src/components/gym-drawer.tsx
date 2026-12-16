@@ -2,8 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
+  GYM_DEFAULT_DISTANCE,
   GYM_DEFAULT_INCLINE,
   GYM_DEFAULT_SPEED,
+  GYM_MAX_DISTANCE,
+  GYM_MIN_DISTANCE,
   GYM_MAX_INCLINE,
   GYM_MAX_REPS,
   GYM_MAX_SPEED,
@@ -52,6 +55,7 @@ import { NumberField, Stepper } from "./stepper";
 
 const DRAFT_DEBOUNCE_MS = 300;
 const nf = new Intl.NumberFormat("en");
+const km = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
 
 /** Feature 019: the live PR check (every set with weight and reps, ticked or not). */
 const prOf = (exercise: GymExerciseView, s: DrawerState): PrPreview | null =>
@@ -338,6 +342,7 @@ export function GymDrawer({
               Last: {exercise.last.minutes} min
               {exercise.last.inclinePct != null ? ` · ${nf.format(exercise.last.inclinePct)}%` : ""}
               {exercise.last.speedKmh != null ? ` · ${nf.format(exercise.last.speedKmh)} km/h` : ""}
+              {exercise.last.distanceKm != null ? ` · ${km.format(exercise.last.distanceKm)} km` : ""}
             </span>
           ) : null}
         </p>
@@ -431,7 +436,7 @@ export function GymDrawer({
         </div>
 
         {state.mode === "cardio" ? (
-          <CardioBody state={state} disabled={locked} dispatch={dispatch} onError={setError} name={exercise.name} treadmill={exercise.treadmill} />
+          <CardioBody state={state} disabled={locked} dispatch={dispatch} onError={setError} name={exercise.name} treadmill={exercise.treadmill} distance={exercise.distance} />
         ) : (
           <StrengthBody state={state} options={exercise.equipmentOptions ?? []} disabled={locked} dispatch={dispatch} onError={setError} prSet={pr?.setIndex ?? null} />
         )}
@@ -677,6 +682,7 @@ function CardioBody({
   onError,
   name,
   treadmill,
+  distance,
 }: {
   state: DrawerState;
   disabled: boolean;
@@ -684,6 +690,7 @@ function CardioBody({
   onError: (m: string | null) => void;
   name: string;
   treadmill: boolean;
+  distance: boolean;
 }) {
   return (
     <>
@@ -709,7 +716,58 @@ function CardioBody({
       </Stepper>
     </div>
     {treadmill ? <TreadmillFields state={state} disabled={disabled} dispatch={dispatch} onError={onError} /> : null}
+    {distance ? <DistanceField state={state} disabled={disabled} dispatch={dispatch} onError={onError} /> : null}
     </>
+  );
+}
+
+/** Optional distance (Outdoor Walk). Unset shows "–"; the first tap starts at 3 km. With it, calories follow the pace. */
+function DistanceField({
+  state,
+  disabled,
+  dispatch,
+  onError,
+}: {
+  state: DrawerState;
+  disabled: boolean;
+  dispatch: (a: DrawerAction) => void;
+  onError: (m: string | null) => void;
+}) {
+  const value = state.distanceKm ?? null;
+  const pace = value !== null && state.minutes > 0 ? (value * 60) / state.minutes : null;
+  return (
+    <div className="flex flex-col items-center gap-1 rounded-md border border-line py-2">
+      <span className="eyebrow">Distance km</span>
+      <Stepper
+        label="Distance km"
+        onDec={() => dispatch({ type: "distance", delta: -1 })}
+        onInc={() => dispatch({ type: "distance", delta: 1 })}
+        decDisabled={disabled || value === null || value <= GYM_MIN_DISTANCE}
+        incDisabled={disabled || (value !== null && value >= GYM_MAX_DISTANCE)}
+      >
+        <NumberField
+          value={value ?? GYM_DEFAULT_DISTANCE}
+          display={value === null ? "–" : km.format(value)}
+          field="distance"
+          label="Distance km"
+          widthClass="w-16"
+          unset={value === null}
+          disabled={disabled}
+          onCommit={(v) => dispatch({ type: "setDistance", value: v })}
+          onError={onError}
+        />
+      </Stepper>
+      {value !== null && !disabled ? (
+        <span className="flex items-center gap-2 text-xs text-muted">
+          {pace !== null ? <span className="tabular-nums">{pace.toFixed(1)} km/h</span> : null}
+          <button type="button" onClick={() => dispatch({ type: "setDistance", value: null })} className="min-h-8 px-2 underline underline-offset-4 hover:text-ink">
+            Don&apos;t log
+          </button>
+        </span>
+      ) : (
+        <span className="min-h-8 px-2 text-xs leading-8 text-faint">Optional</span>
+      )}
+    </div>
   );
 }
 

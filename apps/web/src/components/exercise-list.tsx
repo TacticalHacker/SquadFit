@@ -7,13 +7,15 @@ import { AiBadge } from "./ai-badge";
 
 const nf = new Intl.NumberFormat("en");
 
-/** "3 sets · 1,920 kg" or "25 min" (US3-5). Ticked sets only: unticked ones are drafts (feature 025). */
+const km = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
+
+/** "3 sets · 1,920 kg", "25 min" or "51 min · 4.04 km" (US3-5). Ticked sets only: unticked ones are drafts (feature 025). */
 export function gymEntrySummary(entry: NonNullable<GymExerciseView["entry"]>): string {
   if (entry.sets) {
     const n = entry.sets.filter((s) => s.completed).length;
     return `${n} ${n === 1 ? "set" : "sets"} · ${nf.format(entry.volumeKg ?? 0)} kg`;
   }
-  return `${entry.minutes} min`;
+  return entry.distanceKm != null ? `${entry.minutes} min · ${km.format(entry.distanceKm)} km` : `${entry.minutes} min`;
 }
 
 /** Feature 025: draft (unticked) sets saved on this entry. */
