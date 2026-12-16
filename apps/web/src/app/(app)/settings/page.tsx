@@ -12,6 +12,7 @@ import { HealthSyncStatusSchema } from "@calci/shared";
 import { HealthSyncSection } from "@/components/health-sync-section";
 import { apiFetch } from "@/server/api";
 import { PasswordForm } from "./password-form";
+import { BrandLoader } from "@/components/brand";
 
 export const metadata = { title: "Settings · SquadFit" };
 
@@ -131,7 +132,7 @@ export default function SettingsPage() {
       <Suspense fallback={null}>
         <AdminLink />
       </Suspense>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<BrandLoader compact />}>
         <ProfileSection />
       </Suspense>
       <Suspense fallback={null}>

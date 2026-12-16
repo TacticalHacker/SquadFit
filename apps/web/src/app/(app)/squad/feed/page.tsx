@@ -6,6 +6,7 @@ import { linkClass } from "@/components/form-bits";
 import { SquadFeed } from "@/components/squad-feed";
 import { apiFetch } from "@/server/api";
 import { requireProfile } from "@/server/session";
+import { BrandLoader } from "@/components/brand";
 
 export const metadata = { title: "Activity · SquadFit" };
 
@@ -24,7 +25,7 @@ export default function FeedPage() {
         Squad
       </Link>
       <h1 className="text-3xl font-semibold tracking-[-0.02em]">Activity</h1>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<BrandLoader />}>
         <FeedContent />
       </Suspense>
     </div>

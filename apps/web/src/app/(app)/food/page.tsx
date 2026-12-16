@@ -8,6 +8,7 @@ import { linkClass } from "@/components/form-bits";
 import { TargetsPrompt } from "@/components/targets-prompt";
 import { ApiRequestError, apiFetch } from "@/server/api";
 import { requireProfile } from "@/server/session";
+import { BrandLoader } from "@/components/brand";
 
 export const metadata = { title: "Food · SquadFit" };
 
@@ -56,7 +57,7 @@ async function FoodContent({ searchParams }: { searchParams: PageProps<"/food">[
 
 export default function FoodPage(props: PageProps<"/food">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<BrandLoader />}>
       <FoodContent searchParams={props.searchParams} />
     </Suspense>
   );

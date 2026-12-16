@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { Logo } from "@/components/brand";
 import { safeNextPath } from "@/server/cookie-config";
 import { SignInForm } from "./sign-in-form";
 
@@ -16,8 +17,10 @@ export default function SignInPage(props: PageProps<"/sign-in">) {
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-16">
       <div>
-        <h1 className="text-3xl font-semibold tracking-[-0.02em]">SquadFit</h1>
-        <p className="mt-2 text-muted">Sign in to log your workouts and meals.</p>
+        <h1>
+          <Logo className="h-10 w-auto" />
+        </h1>
+        <p className="mt-4 text-muted">Sign in to log your workouts and meals.</p>
       </div>
       <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
         <SignInContent searchParams={props.searchParams} />

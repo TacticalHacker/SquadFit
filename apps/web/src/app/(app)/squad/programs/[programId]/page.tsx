@@ -26,6 +26,7 @@ import {
 } from "@/lib/plain";
 import { ApiRequestError, apiFetch } from "@/server/api";
 import { requireProfile } from "@/server/session";
+import { BrandLoader } from "@/components/brand";
 
 export const metadata = { title: "Program · SquadFit" };
 
@@ -142,7 +143,7 @@ export default function ProgramPage(props: PageProps<"/squad/programs/[programId
         <ArrowLeft aria-hidden size={16} strokeWidth={1.75} />
         Squad
       </Link>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<BrandLoader />}>
         <ProgramContent params={props.params} />
       </Suspense>
     </div>

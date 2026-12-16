@@ -8,6 +8,7 @@ import { RaidForm } from "@/components/raid-form";
 import { RAID_COPY } from "@/lib/plain";
 import { apiFetch } from "@/server/api";
 import { getMe } from "@/server/session";
+import { BrandLoader } from "@/components/brand";
 
 export const metadata = { title: "Manage raid · SquadFit" };
 
@@ -30,7 +31,7 @@ export default function EditRaidPage(props: PageProps<"/squad/raids/[raidId]">) 
         Squad
       </Link>
       <h1 className="text-3xl font-semibold tracking-[-0.02em]">{RAID_COPY.manage}</h1>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<BrandLoader />}>
         <EditRaid params={props.params} />
       </Suspense>
     </div>

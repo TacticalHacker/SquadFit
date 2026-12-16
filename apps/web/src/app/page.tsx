@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { Flame, Lock, Plug, type LucideIcon } from "lucide-react";
+import { Logo } from "@/components/brand";
 import { badgeClass, buttonClass, cardClass, secondaryButtonClass } from "@/components/form-bits";
 import { InviteForm } from "./_landing/invite-form";
 import { ProductPreview } from "./_landing/product-preview";
@@ -22,7 +23,7 @@ export default function LandingPage() {
       <header className="sticky top-0 z-20 border-b border-line bg-paper">
         <nav aria-label="Main" className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
           <span className="flex min-w-0 items-center gap-2.5">
-            <span className="text-lg font-semibold tracking-[-0.015em]">SquadFit</span>
+            <Logo />
             <span className={badgeClass}>Private beta</span>
           </span>
           <Link href="/sign-in" className={`shrink-0 text-sm ${secondaryButtonClass}`}>

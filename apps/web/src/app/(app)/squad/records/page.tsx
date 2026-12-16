@@ -6,6 +6,7 @@ import { HallOfFame } from "@/components/hall-of-fame";
 import { LEAGUE_COPY } from "@/lib/plain";
 import { apiFetch } from "@/server/api";
 import { requireProfile } from "@/server/session";
+import { BrandLoader } from "@/components/brand";
 
 export const metadata = { title: "All-time records · SquadFit" };
 
@@ -26,7 +27,7 @@ async function RecordsContent() {
 
 export default function RecordsPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<BrandLoader />}>
       <RecordsContent />
     </Suspense>
   );

@@ -13,6 +13,7 @@ import { linkClass } from "@/components/form-bits";
 import { seasonGreetingText } from "@/lib/plain";
 import { ApiRequestError, apiFetch } from "@/server/api";
 import { requireProfile } from "@/server/session";
+import { BrandLoader } from "@/components/brand";
 
 export const metadata = { title: "Workouts · SquadFit" };
 
@@ -66,7 +67,7 @@ async function WorkoutsContent({ searchParams }: { searchParams: PageProps<"/wor
 
 export default function WorkoutsPage(props: PageProps<"/workouts">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<BrandLoader />}>
       <WorkoutsContent searchParams={props.searchParams} />
     </Suspense>
   );

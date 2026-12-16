@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { ProfileForm } from "@/components/profile-form";
 import { requireNoProfile } from "@/server/session";
+import { BrandLoader } from "@/components/brand";
 
 export const metadata = { title: "Set up your profile · SquadFit" };
 
@@ -18,7 +19,7 @@ export default function SetupPage() {
           Everyone on SquadFit shares one leaderboard. Pick the name and photo your friends will see.
         </p>
       </div>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<BrandLoader compact />}>
         <SetupContent />
       </Suspense>
     </main>

@@ -6,6 +6,7 @@ import { linkClass } from "@/components/form-bits";
 import { TodayWorkouts } from "@/components/today-workouts";
 import { apiFetch } from "@/server/api";
 import { requireProfile } from "@/server/session";
+import { BrandLoader } from "@/components/brand";
 
 export const metadata = { title: "Today's workouts · SquadFit" };
 
@@ -54,7 +55,7 @@ export default function TodayPage(props: PageProps<"/squad/today">) {
         Squad
       </Link>
       <h1 className="text-3xl font-semibold tracking-[-0.02em]">Today&apos;s workouts</h1>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<BrandLoader />}>
         <TodayContent searchParams={props.searchParams} />
       </Suspense>
     </div>

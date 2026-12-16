@@ -4,6 +4,7 @@ import { NotificationList } from "@/components/notification-list";
 import { NOTIFY_COPY } from "@/lib/plain";
 import { apiFetch } from "@/server/api";
 import { requireProfile } from "@/server/session";
+import { BrandLoader } from "@/components/brand";
 
 export const metadata = { title: "Notifications · SquadFit" };
 
@@ -18,7 +19,7 @@ export default function NotificationsPage() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-3xl font-semibold tracking-[-0.02em]">{NOTIFY_COPY.title}</h1>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<BrandLoader />}>
         <NotificationsContent />
       </Suspense>
     </div>

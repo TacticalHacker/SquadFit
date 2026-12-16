@@ -234,6 +234,10 @@ dialog::backdrop {
 .fade-in {
   animation: sf-fade-in 200ms ease-out;
 }
+/* Brand loader: waits 300 ms, then fades in, so a quick load never flashes the logo. */
+.brand-loader {
+  animation: sf-fade-in 250ms ease-out 300ms both;
+}
 /* Feature 021: the "RAID CLEARED" stamp fades in once after a win (no scale). */
 .stamp-in {
   animation: sf-fade-in 700ms ease-out;

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { Bell, Settings, Sparkle, TreePine } from "lucide-react";
 import { Avatar } from "@/components/avatar";
+import { BrandLoader, Logo } from "@/components/brand";
 import { chromeButtonClass } from "@/components/form-bits";
 import { LeagueBadgesProvider } from "@/components/league-badges";
 import { BottomNav, NavLinks } from "@/components/nav-links";
@@ -58,8 +59,8 @@ const contentClass = "mx-auto w-full max-w-2xl flex-1 px-4 pt-6 pb-[calc(6rem+en
 function Wordmark({ phase = null }: { phase?: SeasonPhase | null }) {
   const Mark = phase === "christmas" ? TreePine : phase === "new_year" ? Sparkle : null;
   return (
-    <Link href="/workouts/gym" className={`text-lg font-semibold tracking-[-0.015em] ${Mark ? "inline-flex items-center gap-1" : ""}`}>
-      SquadFit
+    <Link href="/workouts/gym" className="inline-flex h-7 items-center gap-1">
+      <Logo />
       {Mark ? <Mark aria-hidden size={16} strokeWidth={1.75} className="text-accent" /> : null}
     </Link>
   );
@@ -90,7 +91,9 @@ function ShellSkeleton() {
           <span className="-mr-1.5 ml-auto hidden items-center gap-1 sm:flex">{slots}</span>
         </div>
       </header>
-      <div aria-busy="true" aria-label="Loading" className={contentClass} />
+      <div aria-busy="true" className={contentClass}>
+        <BrandLoader />
+      </div>
       <BottomNav />
     </>
   );

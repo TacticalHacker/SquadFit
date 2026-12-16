@@ -6,6 +6,7 @@ import { cardClass, linkClass } from "@/components/form-bits";
 import { LEAGUE_COPY, breakdownLine, leagueWeekLabel, pts } from "@/lib/plain";
 import { apiFetch } from "@/server/api";
 import { requireProfile } from "@/server/session";
+import { BrandLoader } from "@/components/brand";
 
 export const metadata = { title: "Past weeks · SquadFit" };
 
@@ -78,7 +79,7 @@ async function LeagueHistory({ searchParams }: { searchParams: PageProps<"/squad
 
 export default function LeagueHistoryPage(props: PageProps<"/squad/league">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<BrandLoader />}>
       <LeagueHistory searchParams={props.searchParams} />
     </Suspense>
   );

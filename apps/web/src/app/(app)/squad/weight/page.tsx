@@ -9,6 +9,7 @@ import { SquadWeightChart } from "@/components/squad-weight-chart";
 import { WEIGHT_COPY } from "@/lib/plain";
 import { apiFetch } from "@/server/api";
 import { requireProfile } from "@/server/session";
+import { BrandLoader } from "@/components/brand";
 
 export const metadata = { title: "Bodyweight · SquadFit" };
 
@@ -55,7 +56,7 @@ export default function WeightPage(props: PageProps<"/squad/weight">) {
         Squad
       </Link>
       <h1 className="text-3xl font-semibold tracking-[-0.02em]">{WEIGHT_COPY.title}</h1>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<BrandLoader />}>
         <WeightContent searchParams={props.searchParams} />
       </Suspense>
     </div>

@@ -15,6 +15,7 @@ import { TargetsPrompt } from "@/components/targets-prompt";
 import { TitleRace } from "@/components/title-race";
 import { apiFetch } from "@/server/api";
 import { requireProfile } from "@/server/session";
+import { BrandLoader } from "@/components/brand";
 
 export const metadata = { title: "Squad · SquadFit" };
 
@@ -86,7 +87,7 @@ async function SquadContent() {
 
 export default function SquadPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<BrandLoader />}>
       <SquadContent />
     </Suspense>
   );

@@ -8,6 +8,7 @@ import { MemberProfileView } from "@/components/member-profile";
 import { Timeline } from "@/components/timeline";
 import { ApiRequestError, apiFetch } from "@/server/api";
 import { requireProfile } from "@/server/session";
+import { BrandLoader } from "@/components/brand";
 
 export const metadata = { title: "Member · SquadFit" };
 
@@ -50,7 +51,7 @@ export default function MemberPage(props: PageProps<"/squad/[memberId]">) {
         <ArrowLeft aria-hidden size={16} strokeWidth={1.75} />
         Squad
       </Link>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<BrandLoader />}>
         <MemberContent params={props.params} />
       </Suspense>
     </div>

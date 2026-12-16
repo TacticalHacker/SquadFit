@@ -6,6 +6,7 @@ import { cardClass, linkClass, secondaryButtonClass } from "@/components/form-bi
 import { RAID_COPY, kg, raidDates, raidStatusLabel } from "@/lib/plain";
 import { apiFetch } from "@/server/api";
 import { getMe, requireProfile } from "@/server/session";
+import { BrandLoader } from "@/components/brand";
 
 export const metadata = { title: "Raid history · SquadFit" };
 
@@ -81,7 +82,7 @@ async function Raids() {
 
 export default function RaidsPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<BrandLoader />}>
       <Raids />
     </Suspense>
   );

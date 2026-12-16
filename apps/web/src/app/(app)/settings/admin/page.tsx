@@ -11,6 +11,7 @@ import { linkClass } from "@/components/form-bits";
 import { SegmentLinks } from "@/components/segment-links";
 import { apiFetch } from "@/server/api";
 import { getMe } from "@/server/session";
+import { BrandLoader } from "@/components/brand";
 
 export const metadata = { title: "Admin · SquadFit" };
 
@@ -71,7 +72,7 @@ export default function AdminPage(props: PageProps<"/settings/admin">) {
         </Link>
       </p>
       <h1 className="mb-6 text-3xl font-semibold tracking-[-0.02em]">Admin</h1>
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<BrandLoader />}>
         <Panel searchParams={props.searchParams} />
       </Suspense>
     </>
