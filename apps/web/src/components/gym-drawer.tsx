@@ -747,7 +747,7 @@ function StrengthBody({
           const note = [other ?? suffix].filter(Boolean).join(" ");
           const weight = row.equipment ? String(row.weightKg) : formatWeight(row.weightKg);
           const repsUnit = state.oneArm ? "reps per arm" : "reps";
-          const tickBox = <TickBox n={n} done={row.completed} disabled={disabled} onToggle={() => onTick(i)} />;
+          const tickBox = <TickBox n={n} done={row.completed} current={i === focused} disabled={disabled} onToggle={() => onTick(i)} />;
           if (i === focused) {
             return (
               <li key={i} ref={focusedRef} className="flex flex-col gap-1.5 rounded-lg border-2 border-accent-fill bg-surface px-2.5 pt-1 pb-2.5">
@@ -763,8 +763,9 @@ function StrengthBody({
                     </span>
                   ) : null}
                   {lastSets?.[i] && !row.completed ? <span className="shrink-0 text-xs text-muted tabular-nums">{formatLast(lastSets[i]!)}</span> : null}
-                  {/* Feature 036: the footer's Log button logs this set; the box only comes back to untick a done set. */}
-                  {row.completed ? tickBox : null}
+                  {/* Feature 037: the set being logged has its own tick box (same as the footer's Log button); only
+                      this set and logged sets have one, so it's clear which set a tick logs. */}
+                  {tickBox}
                 </div>
                 <div className="rounded-md bg-surface-2 p-1">
                   <Stepper
@@ -861,7 +862,7 @@ function StrengthBody({
                   <span className="ml-auto shrink-0 self-center text-xs font-medium text-accent">{TICK_COPY.upNext}</span>
                 ) : null}
               </button>
-              {/* Feature 037: only a logged set has a box (green, tap to untick); sets to do are logged with the button. */}
+              {/* Feature 037: sets still to do have no box (tap the line to bring it into focus); logged ones are green. */}
               {row.completed ? tickBox : <span aria-hidden className="w-2 shrink-0" />}
             </li>
           );
@@ -887,20 +888,20 @@ function StrengthBody({
 }
 
 /** A set's box: empty until done, solid green when done (feature 033), in a 44 px target. */
-function TickBox({ n, done, disabled, onToggle }: { n: number; done: boolean; disabled: boolean; onToggle: () => void }) {
+function TickBox({ n, done, current = false, disabled, onToggle }: { n: number; done: boolean; current?: boolean; disabled: boolean; onToggle: () => void }) {
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onToggle}
       aria-pressed={done}
-      aria-label={`Set ${n} done`}
+      aria-label={done ? `Set ${n} done` : TICK_COPY.tickLabel(n)}
       className="grid min-h-11 min-w-11 shrink-0 touch-manipulation place-items-center rounded-md"
     >
       <span
         aria-hidden
-        className={`grid size-9 place-items-center rounded-md border-[1.5px] transition-colors duration-150 ${
-          done ? "border-success bg-success text-on-success" : "border-line-strong bg-surface"
+        className={`grid size-9 place-items-center rounded-md transition-colors duration-150 ${
+          done ? "border-[1.5px] border-success bg-success text-on-success" : current ? "border-2 border-accent-fill bg-surface" : "border-[1.5px] border-line-strong bg-surface"
         }`}
       >
         {done ? <Check size={20} strokeWidth={2.25} /> : null}

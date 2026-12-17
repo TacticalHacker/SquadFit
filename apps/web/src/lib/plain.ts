@@ -581,6 +581,8 @@ export const TICK_COPY = {
   logged: "Logged",
   upNext: "Up next",
   announce: (n: number) => `Set ${n} logged`,
+  /** The tick box on the set being logged (feature 037): one tap logs it, like the footer button. */
+  tickLabel: (n: number) => `Log set ${n}`,
 } as const;
 
 /** Feature 036: the rest timer that starts after a set is logged (on this phone only). */
