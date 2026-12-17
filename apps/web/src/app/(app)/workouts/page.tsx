@@ -1,16 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { CoachPulseResponseSchema, DateSchema, SquadPulseSchema, DayViewSchema, SummaryRangeResponseSchema, addDays, seasonFor } from "@calci/shared";
+import { CoachPulseResponseSchema, DateSchema, SquadPulseSchema, DayViewSchema, SummaryRangeResponseSchema, addDays } from "@calci/shared";
 import { DayNav } from "@/components/day-nav";
 import { DayStrip } from "@/components/day-strip";
 import { PulseBar } from "@/components/pulse-bar";
-import { SeasonGreeting } from "@/components/season-greeting";
 import { SquadStrip } from "@/components/squad-strip";
 import { WorkoutChecklist } from "@/components/workout-checklist";
 import { WorkoutsTabs } from "@/components/workouts-tabs";
 import { linkClass } from "@/components/form-bits";
-import { seasonGreetingText } from "@/lib/plain";
 import { ApiRequestError, apiFetch } from "@/server/api";
 import { requireProfile } from "@/server/session";
 import { BrandLoader } from "@/components/brand";
@@ -40,14 +38,10 @@ async function WorkoutsContent({ searchParams }: { searchParams: PageProps<"/wor
     view.date === view.today ? apiFetch("/squad/pulse", { schema: SquadPulseSchema }).catch(() => null) : null,
   ]);
   const streak = strip?.streak ?? null;
-  const season = seasonFor(view.today);
 
   return (
     <div className="flex flex-col gap-6">
       <DayNav date={view.date} today={view.today} basePath="/workouts" streak={streak} />
-      {view.date === view.today && season.greeting ? (
-        <SeasonGreeting username={username} date={view.today} text={seasonGreetingText(season, profile.displayName)} />
-      ) : null}
       {strip ? <DayStrip days={strip.days} current={view.date} today={view.today} /> : null}
       {squad ? <SquadStrip initial={squad} /> : null}
       <WorkoutsTabs active="activities" date={view.date} today={view.today} />

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ChevronDown, RotateCcw, X } from "lucide-react";
+import { ChevronDown, RotateCcw, Search, X } from "lucide-react";
 import {
   MUSCLE_GROUP_LABELS,
   MUSCLE_REGION_LABELS,
@@ -100,6 +100,8 @@ export function GymScreen({
     return initialView.exercises.some((e) => e.entry) ? "today" : (target?.group ?? "chest");
   });
   const [query, setQuery] = useState("");
+  // Feature 036: search folds into a round button beside the muscle tabs until it's tapped.
+  const [searchOpen, setSearchOpen] = useState(false);
   // Feature 018: "Show exercises" from the muscle heatmap; cleared by a pill, a search or another day.
   const [region, setRegion] = useState<MuscleRegion | null>(null);
   // `?open=<id>` (from the Activities tab) opens that drawer; it renders only after hydration (drafts are browser-only).
@@ -206,6 +208,7 @@ export function GymScreen({
     }
     setGroup(repeat.group);
     setQuery("");
+    setSearchOpen(false);
     setRegion(null);
   };
   const open = hydrated && openId ? (view.exercises.find((e) => e.exerciseId === openId) ?? null) : null;
@@ -250,6 +253,7 @@ export function GymScreen({
       return { ...v, exercises };
     });
     setQuery("");
+    setSearchOpen(false);
     setGroup(ex.group);
     setRegion(null);
   };
@@ -292,6 +296,7 @@ export function GymScreen({
                     onClick={() => {
                       setRegion(r);
                       setQuery("");
+                      setSearchOpen(false);
                     }}
                     className="min-h-11 rounded-md px-1.5 transition-colors duration-150 hover:text-ink active:bg-press active:duration-0"
                   >
@@ -317,6 +322,7 @@ export function GymScreen({
             onShowExercises={(r) => {
               setRegion(r);
               setQuery("");
+              setSearchOpen(false);
             }}
           />
         ) : null}
@@ -329,20 +335,41 @@ export function GymScreen({
       ) : null}
 
       <div className="sticky top-0 z-10 -mx-4 flex flex-col bg-paper px-4">
-        <ExerciseSearch
-          value={query}
-          onChange={(q) => {
-            setQuery(q);
-            setRegion(null);
-          }}
-        />
+        {searchOpen || query !== "" ? (
+          <ExerciseSearch
+            value={query}
+            onChange={(q) => {
+              setQuery(q);
+              setRegion(null);
+            }}
+            onClose={() => {
+              setQuery("");
+              setSearchOpen(false);
+            }}
+          />
+        ) : null}
         <MusclePills
           value={group}
           dimmed={query.trim() !== "" || region !== null}
           showToday={hasToday || group === "today"}
+          lead={
+            searchOpen || query !== "" ? undefined : (
+              <button
+                type="button"
+                aria-label="Search exercises"
+                onClick={() => setSearchOpen(true)}
+                className="mr-1 grid min-h-11 min-w-11 shrink-0 touch-manipulation place-items-center rounded-full text-ink-2 transition-colors duration-150 hover:bg-press active:bg-press active:duration-0"
+              >
+                <span aria-hidden className="grid size-9 place-items-center rounded-full bg-surface-1">
+                  <Search size={18} strokeWidth={1.75} />
+                </span>
+              </button>
+            )
+          }
           onChange={(g) => {
             setGroup(g);
             setQuery("");
+            setSearchOpen(false);
             setRegion(null);
           }}
         />
