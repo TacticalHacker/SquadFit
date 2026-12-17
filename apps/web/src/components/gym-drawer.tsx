@@ -174,12 +174,14 @@ export function GymDrawer({
   // Feature 036: logging a set starts the rest timer when another set is still to do; unticking stops it.
   const [restFor, setRestFor] = useState<RestSeconds>(() => loadRest(browserStorage()));
   const [restEnd, setRestEnd] = useState<number | null>(null);
+  const [lastLogged, setLastLogged] = useState<number | null>(null);
   const tick = (index: number) => {
     const logging = rows[index] !== undefined && !rows[index]!.completed;
     const othersOpen = rows.some((r, i) => i !== index && !r.completed);
     dispatch({ type: "toggleDone", index });
     if (index === focused) setPicked(null);
     setRestEnd(logging && othersOpen && restFor > 0 ? Date.now() + restFor * 1000 : null);
+    setLastLogged(logging ? index + 1 : null);
   };
   const chooseRest = (seconds: RestSeconds) => {
     setRestFor(seconds);
@@ -413,7 +415,7 @@ export function GymDrawer({
   const announce = (
     <p className="sr-only" aria-live="polite">
       {/* A polite region reads only changes, so a PR is announced once and a restored draft isn't. */}
-      {pr ? prAnnounce(pr) : ""}
+      {pr ? prAnnounce(pr) : lastLogged !== null ? TICK_COPY.announce(lastLogged) : ""}
     </p>
   );
   const removeButton = exercise.entry ? (
@@ -440,24 +442,40 @@ export function GymDrawer({
           <RestPill
             key={restEnd}
             endsAt={restEnd}
+            next={nextOpen >= 0 ? nextOpen + 1 : null}
             onAdd={() => setRestEnd((e) => (e === null ? null : Math.max(e, Date.now()) + 30_000))}
             onSkip={() => setRestEnd(null)}
           />
         ) : null}
         {focusedRow && !focusedRow.completed ? (
-          // Feature 033: the set in focus is logged here, where the thumb rests.
+          // Feature 033: the set in focus is logged here, where the thumb rests. Feature 037: logging it ticks it
+          // (it turns into a green "Logged" line) and the next set comes into focus.
           <button
             type="button"
             onClick={() => tick(focused)}
             className="flex min-h-14 w-full touch-manipulation items-center justify-center gap-2 rounded-lg bg-success px-4 text-lg font-bold text-on-success transition-opacity duration-150 active:opacity-85 active:duration-0"
           >
             <Check aria-hidden size={22} strokeWidth={2.25} />
-            {TICK_COPY.button(focused + 1)}
+            {TICK_COPY.button(focused + 1, rows.length)}
+          </button>
+        ) : focusedRow && nextOpen >= 0 ? (
+          // Feature 037: a done set opened to change it (its edits save on their own); this goes back to the next one.
+          <button type="button" onClick={() => setPicked(null)} className={`min-h-14 w-full touch-manipulation text-lg ${secondaryButtonClass}`}>
+            {TICK_COPY.back(nextOpen + 1)}
           </button>
         ) : (
-          <button type="button" onClick={save} disabled={pending} className={`min-h-12 w-full touch-manipulation text-base ${buttonClass}`}>
-            {SYNC_COPY.done}
-          </button>
+          // Feature 037: every set is logged; the one way out is a clear finish.
+          <>
+            {rows.length > 0 && nextOpen < 0 ? (
+              <p className="flex items-center justify-center gap-1.5 text-sm font-medium text-success">
+                <Check aria-hidden size={16} strokeWidth={2.25} />
+                {TICK_COPY.allDone(rows.length)}
+              </p>
+            ) : null}
+            <button type="button" onClick={save} disabled={pending} className={`min-h-14 w-full touch-manipulation text-lg font-bold ${buttonClass}`}>
+              {TICK_COPY.finish}
+            </button>
+          </>
         )}
       </div>
     ) : (
@@ -837,8 +855,14 @@ function StrengthBody({
                 <span className={`font-mono text-xl font-semibold tabular-nums ${row.completed ? "text-ink" : "text-ink-2"}`}>{row.reps}</span>
                 <span className="truncate text-xs text-muted">{note || repsUnit}</span>
                 {prSet === i ? <Star aria-hidden size={14} strokeWidth={1.75} className="fade-in shrink-0 self-center fill-accent-fill text-accent" /> : null}
+                {row.completed ? (
+                  <span className="ml-auto shrink-0 self-center text-xs font-semibold text-success">{TICK_COPY.logged}</span>
+                ) : i === nextOpen ? (
+                  <span className="ml-auto shrink-0 self-center text-xs font-medium text-accent">{TICK_COPY.upNext}</span>
+                ) : null}
               </button>
-              {tickBox}
+              {/* Feature 037: only a logged set has a box (green, tap to untick); sets to do are logged with the button. */}
+              {row.completed ? tickBox : <span aria-hidden className="w-2 shrink-0" />}
             </li>
           );
         })}
@@ -1054,7 +1078,7 @@ function TreadmillFields({
  * Feature 036: the rest countdown after a set is logged. It counts from a fixed end time, so it stays right after
  * the phone was locked; at zero it buzzes once (where the phone allows) and folds away.
  */
-function RestPill({ endsAt, onAdd, onSkip }: { endsAt: number; onAdd: () => void; onSkip: () => void }) {
+function RestPill({ endsAt, next, onAdd, onSkip }: { endsAt: number; next: number | null; onAdd: () => void; onSkip: () => void }) {
   const [now, setNow] = useState(() => Date.now());
   const left = restLeft(endsAt, now);
   useEffect(() => {
@@ -1071,6 +1095,7 @@ function RestPill({ endsAt, onAdd, onSkip }: { endsAt: number; onAdd: () => void
       <Timer aria-hidden size={18} strokeWidth={1.75} className="shrink-0 text-accent" />
       <span className="text-sm font-medium text-ink-2">{REST_COPY.label}</span>
       <span className="font-mono text-xl font-semibold text-accent tabular-nums">{restClock(left)}</span>
+      {next !== null ? <span className="truncate text-xs text-muted">{REST_COPY.then(next)}</span> : null}
       <span className="ml-auto flex">
         <button type="button" aria-label={REST_COPY.addLabel} onClick={onAdd} className="min-h-11 touch-manipulation rounded-md px-3 text-sm font-semibold text-ink transition-colors duration-150 active:bg-press active:duration-0">
           {REST_COPY.add}

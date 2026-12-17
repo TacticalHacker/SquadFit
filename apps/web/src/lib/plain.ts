@@ -572,7 +572,15 @@ export const SYNC_COPY = {
 /** Feature 033: the big button that ticks the set in focus. */
 export const TICK_COPY = {
   /** Feature 036: one big button logs the set in focus (the card's own box is gone until the set is done). */
-  button: (n: number) => `Log set ${n}`,
+  /** Feature 037: which set of how many, so it's clear the button logs this set and moves on. */
+  button: (n: number, total: number) => (total > 1 ? `Log set ${n} of ${total}` : `Log set ${n}`),
+  /** A done set was opened to change it: its edits save on their own, this goes back to the next set. */
+  back: (n: number) => `Back to set ${n}`,
+  finish: "Finish exercise",
+  allDone: (total: number) => (total === 1 ? "Set logged" : `All ${total} sets logged`),
+  logged: "Logged",
+  upNext: "Up next",
+  announce: (n: number) => `Set ${n} logged`,
 } as const;
 
 /** Feature 036: the rest timer that starts after a set is logged (on this phone only). */
@@ -585,6 +593,7 @@ export const REST_COPY = {
   setting: "Rest timer",
   off: "Off",
   over: "Rest over",
+  then: (n: number) => `then set ${n}`,
 } as const;
 
 /** Feature 036: the set logger's ••• menu. */
