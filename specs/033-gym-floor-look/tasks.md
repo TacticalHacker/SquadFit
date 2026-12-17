@@ -8,4 +8,5 @@
 - [x] T005 `league-board.tsx`: `YourWeek` (rank, points, bar to the member above, gap line), rival line under it,
   crown for #1, larger rank, names and points.
 - [x] T006 Docs: root `CLAUDE.md` (Theme, gym logger), `apps/web/PRODUCT.md` (360 / 402 px targets).
+- [x] T007a `pnpm check` and the web build pass (Dec 17).
 - [ ] T007 Check on a phone at 360 and 402 px, light and dark (Roshan, on the deploy preview or `pnpm dev`).

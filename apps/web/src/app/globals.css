@@ -39,7 +39,7 @@
 
   /* status */
   --success: #2f7a4f; /* saved, ticked sets, the Tick button (feature 033) */
-  --on-success: #ffffff; /* text and icons on a solid --success fill (5.4:1) */
+  --on-success: #ffffff; /* text and icons on a solid --success fill (5.2:1) */
   --warning: #b84718; /* "adjusted" calorie values: copper, kept apart from the accent */
   --danger: #b23a2e; /* errors, delete */
 
