@@ -337,12 +337,15 @@ export class InMemoryGymRepo implements GymRepo {
 
 /** Mirrors the DynamoDB update: caption/photoStatus live on `photo`. */
 function applyFields(e: FoodEntryItem, fields: EntryUpdate, nowIso: string): FoodEntryItem {
-  const { caption, photoStatus, ...rest } = fields;
+  const { caption, photoStatus, items, ...rest } = fields;
   const defined = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
   const photo = e.photo
     ? { ...e.photo, ...(caption !== undefined ? { caption } : {}), ...(photoStatus !== undefined ? { status: photoStatus } : {}) }
     : undefined;
-  return { ...e, ...defined, ...(photo ? { photo } : {}), updatedAt: nowIso };
+  // Like DynamoDB's REMOVE: items null drops the attribute (feature 035).
+  const { items: oldItems, ...base } = e;
+  const nextItems = items === undefined ? oldItems : items ?? undefined;
+  return { ...base, ...defined, ...(photo ? { photo } : {}), ...(nextItems ? { items: nextItems } : {}), updatedAt: nowIso };
 }
 
 export class InMemoryFoodRepo implements FoodRepo {

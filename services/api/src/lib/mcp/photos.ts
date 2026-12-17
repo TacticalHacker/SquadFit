@@ -1,10 +1,14 @@
 import {
+  cleanItems,
   completeMacros,
   EDIT_WINDOW_DAYS,
   addDays,
   GetPhotoInputSchema,
   GetPhotoShape,
   isEditableDay,
+  itemLine,
+  itemsTotalProblem,
+  sumItems,
   ListPendingInputSchema,
   ListPendingShape,
   SubmitEstimateInputSchema,
@@ -74,29 +78,37 @@ const getFoodPhoto: Tool = {
 const submitFoodEstimate: Tool = {
   name: "submit_food_estimate",
   description:
-    "Saves your estimate of calories and macros (protein, carbs, fat in grams, all required) for a pending photo meal. The meal then counts in the member's day and is labelled AI-estimated. Works once per meal and only while it is still pending.",
+    "Saves your estimate for a pending photo meal. Preferred: items, one per food you can see (e.g. mutton curry 1 bowl, rice 2 cups, boiled egg 1), each with calories and protein, carbs, fat in grams; the app shows each food's macros and adds them up for the meal. Without items, give calories, protein, carbs and fat for the whole meal. The meal then counts in the member's day and is labelled AI-estimated. Works once per meal and only while it is still pending.",
   shape: SubmitEstimateShape,
   async run(args, ctx) {
     const parsed = SubmitEstimateInputSchema.safeParse(stripUnknown(args, SubmitEstimateShape));
     if (!parsed.success) return fail(describeIssues(parsed.error));
-    const { date, entryId, calories, protein, carbs, fat } = parsed.data;
+    const { date, entryId } = parsed.data;
+    const items = parsed.data.items ? cleanItems(parsed.data.items) : undefined;
+    if (items) {
+      const problem = itemsTotalProblem(items);
+      if (problem) return fail(`items: ${problem}`);
+    }
     const entry = await ownPhotoEntry(ctx, date, entryId);
     if (!entry) return fail(NOT_FOUND);
     if (!isEditableDay(date, ctx.today)) return fail("That day is locked, so this meal can no longer be analysed.");
     if (entry.photo?.status !== "pending") return fail("This meal is not pending (already analysed or filled in); it was not changed.");
 
-    const macros = completeMacros({ protein, carbs, fat });
+    const { calories, macros } = items
+      ? sumItems(items)
+      : { calories: parsed.data.calories!, macros: completeMacros(parsed.data) ?? { protein: 0, carbs: 0, fat: 0 } };
     const applied = await ctx.deps.food.updateEntryIf(
       ctx.userId,
       date,
       entryId,
-      { calories, macros, rate: { calories, macros }, photoStatus: "ai" },
+      { calories, macros, rate: { calories, macros }, photoStatus: "ai", ...(items ? { items } : {}) },
       ctx.deps.now().toISOString(),
       ["pending"],
     );
     if (!applied) return fail("This meal is no longer pending; it was not changed.");
     await safeRefreshProtein(ctx.userId, ctx.deps);
-    return { text: `Estimate saved for ${entry.meal} on ${date}: ${calories} kcal, P ${protein} g, C ${carbs} g, F ${fat} g.` };
+    const head = `Estimate saved for ${entry.meal} on ${date}: ${calories} kcal, P ${macros.protein} g, C ${macros.carbs} g, F ${macros.fat} g.`;
+    return { text: items ? [head, ...items.map((it) => `- ${itemLine(it)}`)].join("\n") : head };
   },
 };
 

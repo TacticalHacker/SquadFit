@@ -3,6 +3,9 @@ import {
   findStandardFood,
   formatLogId,
   isEditableDay,
+  itemLine,
+  itemsTotalProblem,
+  sumItems,
   exerciseNameKey,
   normalizeWorkoutName,
   paceKmh,
@@ -16,6 +19,7 @@ import {
   UpsertWorkoutInputSchema,
   UpsertWorkoutShape,
   type EntryCreate,
+  type FoodItem,
   type GymEntryPut,
   type UpsertFoodInput, resolveGymExercise } from "@calci/shared";
 import { createFoodEntry, patchFoodEntry } from "../food-write";
@@ -166,19 +170,24 @@ async function createFood(ctx: ToolContext, v: UpsertFoodInput): Promise<ToolRes
   const list = await resolveFood(ctx, v.food!);
   let input: EntryCreate;
   if (list) {
-    if (v.calories !== undefined || v.protein !== undefined || v.name !== undefined) return fail(LIST_ONLY);
+    if (v.calories !== undefined || v.protein !== undefined || v.name !== undefined || v.items !== undefined) return fail(LIST_ONLY);
     input = { kind: list.kind, meal: v.meal!, foodId: list.foodId, servings: v.servings ?? 1 };
   } else {
-    if (v.calories === undefined) return fail("calories: required for a food that is not in the built-in or the member's own foods");
+    if (v.calories === undefined && v.items === undefined) {
+      return fail("calories or items: required for a food that is not in the built-in or the member's own foods");
+    }
     if (v.servings !== undefined) return fail("servings: only for foods from a list; give the total calories instead");
     const macros = macrosOf(v);
-    input = { kind: "typed", meal: v.meal!, name: v.food!, calories: v.calories, ...(macros ? { macros } : {}) };
+    input = v.items
+      ? { kind: "typed", meal: v.meal!, name: v.food!, calories: sumItems(v.items).calories, items: v.items }
+      : { kind: "typed", meal: v.meal!, name: v.food!, calories: v.calories!, ...(macros ? { macros } : {}) };
   }
   const created = await createFoodEntry(ctx.userId, date, input, ctx.deps);
   if (!created.ok) return failWrite(created);
   const e = created.entry;
   const what = e.source === "typed" ? e.name : `${e.servings} × ${e.name}`;
-  return { text: `Logged ${what} (${e.calories} kcal) for ${e.meal} on ${date}. logId ${formatLogId(date, created.entryId)}` };
+  const head = `Logged ${what} (${e.calories} kcal) for ${e.meal} on ${date}. logId ${formatLogId(date, created.entryId)}`;
+  return { text: withItemLines(head, e.items) };
 }
 
 async function updateFood(ctx: ToolContext, v: UpsertFoodInput): Promise<ToolResult> {
@@ -190,23 +199,33 @@ async function updateFood(ctx: ToolContext, v: UpsertFoodInput): Promise<ToolRes
   const existing = await ctx.deps.food.getEntry(ctx.userId, ref.date, ref.id);
   if (!existing) return fail(NOT_FOUND);
   const macros = macrosOf(v);
+  if (v.items && existing.source !== "typed") return fail(LIST_ONLY);
+  const itemsProblem = v.items ? itemsTotalProblem(v.items) : null;
+  if (itemsProblem) return fail(`items: ${itemsProblem}`);
   const patch = EntryPatchSchema.parse({
     ...(v.meal !== undefined ? { meal: v.meal } : {}),
     ...(v.servings !== undefined ? { servings: v.servings } : {}),
     ...(v.name !== undefined ? { name: v.name } : {}),
-    ...(v.calories !== undefined ? { calories: v.calories } : {}),
-    ...(macros ? { macros } : {}),
+    ...(v.items !== undefined
+      ? { items: v.items }
+      : { ...(v.calories !== undefined ? { calories: v.calories } : {}), ...(macros ? { macros } : {}) }),
   });
   const saved = await patchFoodEntry(ctx.userId, existing, patch, ctx.deps);
   if (!saved.ok) return failWrite(saved);
   const after = await ctx.deps.food.getEntry(ctx.userId, ref.date, ref.id);
-  return { text: `Updated ${after?.name ?? existing.name} on ${ref.date}: ${after?.calories ?? existing.calories} kcal. logId ${v.logId}` };
+  const head = `Updated ${after?.name ?? existing.name} on ${ref.date}: ${after?.calories ?? existing.calories} kcal. logId ${v.logId}`;
+  return { text: withItemLines(head, after?.items) };
+}
+
+/** Feature 035: one line per food under the tool's reply, so the agent sees what it saved. */
+function withItemLines(head: string, items: readonly FoodItem[] | undefined): string {
+  return items?.length ? [head, ...items.map((it) => `- ${itemLine(it)}`)].join("\n") : head;
 }
 
 const upsertFoodLog: Tool = {
   name: "upsert_food_log",
   description:
-    "Logs a food entry for the member, or updates one. Create: date, meal (breakfast, lunch, dinner, snacks, preworkout) and food: a built-in id (sf-...), the member's own food id, the exact name of either (then servings, default 1; calories follow the servings), or any other name for a free-form entry (then calories, and optionally protein, carbs and fat together). Update: logId plus the fields to change (meal; servings for list foods; name, calories, macros for free-form). Photo meals are filled with submit_food_estimate instead. Only today and the 2 previous days.",
+    "Logs a food entry for the member, or updates one. Create: date, meal (breakfast, lunch, dinner, snacks, preworkout) and food: a built-in id (sf-...), the member's own food id, the exact name of either (then servings, default 1; calories follow the servings), or any other name for a free-form entry (then calories, and optionally protein, carbs and fat together; or better, items: one per food in the meal with its amount, calories and macros, and the entry's totals are their sum). Update: logId plus the fields to change (meal; servings for list foods; name, calories, macros or items for free-form). Photo meals are filled with submit_food_estimate instead. Only today and the 2 previous days.",
   shape: UpsertFoodShape,
   async run(args, ctx) {
     const parsed = UpsertFoodInputSchema.safeParse(stripUnknown(args, UpsertFoodShape));

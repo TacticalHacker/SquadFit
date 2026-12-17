@@ -65,6 +65,7 @@ export function buildHistoryDays(
           servings: e.servings,
           calories: e.calories,
           ...(e.macros ?? {}),
+          ...(e.items?.length ? { items: e.items } : {}),
           ...(e.photo
             ? { status: e.photo.status, caption: e.photo.caption, ...(e.photo.status === "pending" ? { pending: true } : {}) }
             : {}),

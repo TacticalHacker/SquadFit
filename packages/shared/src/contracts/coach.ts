@@ -15,6 +15,7 @@ import { DateSchema } from "../domain/day";
 import { EquipmentSchema } from "../domain/equipment";
 import { MinutesSchema } from "../domain/calories";
 import { FoodNameSchema } from "../domain/foods";
+import { FoodItemsSchema } from "../domain/food-items";
 import { GYM_MAX_SETS } from "../domain/gym";
 import { CaloriesSchema, MacrosSchema, MealSchema, ServingsSchema } from "../domain/nutrition";
 import { DistanceKmSchema, GymSetSchema, InclinePctSchema, SpeedKmhSchema } from "./gym";
@@ -179,6 +180,9 @@ export const UpsertFoodShape = {
   protein: MacrosSchema.shape.protein.optional().describe("Free-form entries only, with carbs and fat: grams"),
   carbs: MacrosSchema.shape.carbs.optional().describe("Free-form entries only, with protein and fat: grams"),
   fat: MacrosSchema.shape.fat.optional().describe("Free-form entries only, with protein and carbs: grams"),
+  items: FoodItemsSchema.optional().describe(
+    "Free-form entries only, instead of calories and macros: each food in the meal with its amount, calories, protein, carbs and fat (e.g. curry, rice, egg). The entry's totals are their sum (calories and macros sent with items are ignored)",
+  ),
 };
 export const UpsertFoodInputSchema = z
   .strictObject(UpsertFoodShape)
@@ -206,9 +210,17 @@ export const GetPhotoInputSchema = z.strictObject(GetPhotoShape);
 
 export const SubmitEstimateShape = {
   ...GetPhotoShape,
-  calories: CaloriesSchema.describe("Estimated total calories for the whole meal (whole number, 1-5000)"),
-  protein: MacrosSchema.shape.protein.describe("Estimated protein in grams (0-500, one decimal)"),
-  carbs: MacrosSchema.shape.carbs.describe("Estimated carbohydrates in grams (0-500, one decimal)"),
-  fat: MacrosSchema.shape.fat.describe("Estimated fat in grams (0-500, one decimal)"),
+  items: FoodItemsSchema.optional().describe(
+    "Preferred: each food you can see, one item each (e.g. mutton curry 1 bowl, rice 2 cups, boiled egg 1), with its amount, calories and protein, carbs, fat in grams. The meal's totals are their sum; with items, any calories and macros you send are ignored",
+  ),
+  calories: CaloriesSchema.optional().describe("Only without items: estimated total calories for the whole meal (whole number, 1-5000)"),
+  protein: MacrosSchema.shape.protein.optional().describe("Only without items: estimated protein in grams (0-500, one decimal)"),
+  carbs: MacrosSchema.shape.carbs.optional().describe("Only without items: estimated carbohydrates in grams (0-500, one decimal)"),
+  fat: MacrosSchema.shape.fat.optional().describe("Only without items: estimated fat in grams (0-500, one decimal)"),
 };
-export const SubmitEstimateInputSchema = z.strictObject(SubmitEstimateShape);
+export const SubmitEstimateInputSchema = z
+  .strictObject(SubmitEstimateShape)
+  .refine((v) => v.items !== undefined || [v.calories, v.protein, v.carbs, v.fat].every((x) => x !== undefined), {
+    message: "Give items (preferred), or calories, protein, carbs and fat for the whole meal",
+    path: ["items"],
+  });

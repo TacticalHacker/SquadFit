@@ -14,6 +14,7 @@ import {
   type FoodChange,
   type FoodDayView,
   type FoodEntry,
+  type FoodItem,
   type Macros,
   type Meal,
   type OwnFood,
@@ -28,9 +29,10 @@ import { FoodAddPanel } from "./food-add-panel";
 import { Camera, Minus, Plus } from "lucide-react";
 import { FoodLedgerCard } from "./food-ledger";
 import { FastingCard } from "./fasting-card";
-import { buttonClass, cardClass, dangerLinkClass, iconButtonClass, inputClass, noticeErrorClass, noticeWarnClass, secondaryButtonClass } from "./form-bits";
+import { badgeClass, buttonClass, cardClass, dangerLinkClass, iconButtonClass, inputClass, noticeErrorClass, noticeWarnClass, secondaryButtonClass } from "./form-bits";
 import { PhotoAddPanel } from "./photo-add-panel";
 import { PhotoEntryRow } from "./photo-entry";
+import { MealCard, MealItemsSheet } from "./meal-card";
 import { BottomSheet, SheetClose } from "./bottom-sheet";
 import { send } from "@/lib/send";
 
@@ -263,6 +265,31 @@ export function FoodScreen({
                     }}
                     onInvalid={setError}
                   />
+                ) : entry.items?.length ? (
+                  <MealCard
+                    key={entry.entryId}
+                    entry={entry}
+                    title={entry.name}
+                    editable={!readOnly && !isTemp(entry.entryId)}
+                    onOpen={() => setOpenId(openId === entry.entryId ? null : entry.entryId)}
+                    badge={<span className={badgeClass}>{entry.items.length} foods</span>}
+                  >
+                    {openId === entry.entryId && !readOnly ? (
+                      <MealItemsSheet
+                        entry={entry}
+                        title={entry.name}
+                        onSave={(patch) => {
+                          setOpenId(null);
+                          submit({ type: "update", entryId: entry.entryId, patch }, () => updateEntry(date, entry.entryId, patch));
+                        }}
+                        onRemove={() => {
+                          setOpenId(null);
+                          submit({ type: "remove", entryId: entry.entryId }, () => removeEntry(date, entry.entryId));
+                        }}
+                        onClose={() => setOpenId(null)}
+                      />
+                    ) : null}
+                  </MealCard>
                 ) : (
                 <EntryRow
                   key={entry.entryId}
@@ -289,7 +316,7 @@ export function FoodScreen({
   );
 }
 
-type Patch = { name?: string; calories?: number; macros?: Macros | null; meal?: Meal; servings?: number };
+type Patch = { name?: string; calories?: number; macros?: Macros | null; meal?: Meal; servings?: number; items?: FoodItem[] | null };
 
 function EntryRow({
   entry,
