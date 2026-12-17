@@ -601,6 +601,13 @@ function StrengthBody({
   const chip = state.equipment;
   const copy = chip ? EQUIPMENT_COPY[chip] : null;
   const canRemove = state.rows.length > 1 && !state.rows[state.rows.length - 1]!.completed;
+  // Feature 034: after a tick the next set comes into focus; with five or more sets on a small phone it may sit
+  // below the fold, so bring it into view (only as far as needed).
+  const focusedRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    focusedRef.current?.scrollIntoView?.({ block: "nearest", behavior: still ? "auto" : "smooth" });
+  }, [focused]);
   return (
     <>
       {chip ? (
@@ -637,7 +644,7 @@ function StrengthBody({
           const tickBox = <TickBox n={n} done={row.completed} disabled={disabled} onToggle={() => onTick(i)} />;
           if (i === focused) {
             return (
-              <li key={i} className="flex flex-col gap-1.5 rounded-lg border-2 border-accent-fill bg-surface px-2.5 pt-1 pb-2.5">
+              <li key={i} ref={focusedRef} className="flex flex-col gap-1.5 rounded-lg border-2 border-accent-fill bg-surface px-2.5 pt-1 pb-2.5">
                 <div className="-mr-1.5 flex items-center gap-2">
                   <p className="eyebrow min-w-0 flex-1 text-accent">
                     Set {n}
