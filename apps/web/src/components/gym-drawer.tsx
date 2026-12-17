@@ -40,7 +40,7 @@ import {
   type UntickedChoice,
 } from "@calci/shared";
 import { prHaptic } from "@/lib/haptics";
-import { EQUIPMENT_COPY, OFFLINE_COPY, PAST_COPY, SYNC_COPY, UNTICKED_COPY, kg, prAnnounce, untickedTitle } from "@/lib/plain";
+import { EQUIPMENT_COPY, OFFLINE_COPY, PAST_COPY, SYNC_COPY, TICK_COPY, UNTICKED_COPY, kg, prAnnounce, untickedTitle } from "@/lib/plain";
 import { useGymSync } from "@/lib/gym-sync";
 import { send } from "@/lib/send";
 import { browserStorage, clearDraft, loadDraft, saveDraft } from "@/lib/gym-draft";
@@ -161,6 +161,17 @@ export function GymDrawer({
     if (autosaveFor(prev, next, action)) sync.schedule(next);
   };
   const pr = useMemo(() => prOf(exercise, state), [exercise, state]);
+
+  // Feature 033: the set shown large. The next set to do, unless one was tapped to change it; ticking it moves on.
+  const [picked, setPicked] = useState<number | null>(null);
+  const rows = state.mode === "strength" && !locked ? state.rows : state.rows.slice(0, 0);
+  const nextOpen = rows.findIndex((r) => !r.completed);
+  const focused = picked !== null && picked < rows.length ? picked : nextOpen;
+  const focusedRow = focused >= 0 ? rows[focused] : undefined;
+  const tick = (index: number) => {
+    dispatch({ type: "toggleDone", index });
+    if (index === focused) setPicked(null);
+  };
 
   // Persist unsaved changes on the device, debounced (FR-023); a draft an automatic save couldn't send stays "unsent".
   // The "Unsaved draft" notice is only for a draft the drawer opened with, so it doesn't flicker between ticks.
@@ -333,7 +344,7 @@ export function GymDrawer({
   const header = (
     <div className="flex items-start gap-3">
       <div className="min-w-0 flex-1">
-        <h2 className="truncate text-lg font-semibold">{exercise.name}</h2>
+        <h2 className="truncate text-2xl leading-8 font-bold tracking-tight">{exercise.name}</h2>
         <p className="text-xs text-muted">
           {MUSCLE_GROUP_LABELS[exercise.group]}
           {lastTop ? <span className="ml-2">{formatLast(lastTop)}</span> : null}
@@ -346,6 +357,17 @@ export function GymDrawer({
             </span>
           ) : null}
         </p>
+        {state.mode === "strength" && state.rows.length > 1 ? (
+          // Feature 033: how far through the exercise you are, at a glance (ticked green, in focus turmeric).
+          <div aria-hidden className="mt-2 flex gap-1">
+            {state.rows.map((r, i) => (
+              <span
+                key={i}
+                className={`h-1.5 flex-1 rounded-sm transition-colors duration-150 ${r.completed ? "bg-success" : i === focused ? "bg-accent-fill" : "bg-surface-2"}`}
+              />
+            ))}
+          </div>
+        ) : null}
       </div>
       <SheetClose />
     </div>
@@ -375,11 +397,22 @@ export function GymDrawer({
               {sync.status === "saving" ? SYNC_COPY.saving : sync.status === "saved" ? SYNC_COPY.saved : unsent ? SYNC_COPY.unsent : ""}
             </p>
           ) : null}
+          {focusedRow && !focusedRow.completed ? (
+            // Feature 033: the set in focus is ticked here, where the thumb rests. Done steps back to second place.
+            <button
+              type="button"
+              onClick={() => tick(focused)}
+              className="flex min-h-16 w-full touch-manipulation items-center justify-center gap-2 rounded-lg bg-success px-4 text-lg font-bold text-on-success transition-opacity duration-150 active:opacity-85 active:duration-0"
+            >
+              <Check aria-hidden size={22} strokeWidth={2.25} />
+              {TICK_COPY.button(focused + 1)}
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={save}
             disabled={pending}
-            className={`min-h-12 w-full touch-manipulation text-base ${buttonClass}`}
+            className={`min-h-12 w-full touch-manipulation text-base ${focusedRow && !focusedRow.completed ? secondaryButtonClass : buttonClass}`}
           >
             {strength ? SYNC_COPY.done : pending ? "Saving…" : exercise.entry ? "Save changes" : "Save"}
           </button>
@@ -438,7 +471,18 @@ export function GymDrawer({
         {state.mode === "cardio" ? (
           <CardioBody state={state} disabled={locked} dispatch={dispatch} onError={setError} name={exercise.name} treadmill={exercise.treadmill} distance={exercise.distance} />
         ) : (
-          <StrengthBody state={state} options={exercise.equipmentOptions ?? []} disabled={locked} dispatch={dispatch} onError={setError} prSet={pr?.setIndex ?? null} />
+          <StrengthBody
+            state={state}
+            options={exercise.equipmentOptions ?? []}
+            disabled={locked}
+            dispatch={dispatch}
+            onError={setError}
+            prSet={pr?.setIndex ?? null}
+            focused={focused}
+            nextOpen={nextOpen}
+            onFocus={setPicked}
+            onTick={tick}
+          />
         )}
       </div>
     </BottomSheet>
@@ -519,6 +563,10 @@ function StrengthBody({
   dispatch,
   onError,
   prSet,
+  focused,
+  nextOpen,
+  onFocus,
+  onTick,
 }: {
   state: DrawerState;
   /** Feature 029: the chips this exercise offers. */
@@ -528,6 +576,12 @@ function StrengthBody({
   onError: (m: string | null) => void;
   /** Feature 019: the set behind the PR badge (★ at the end of its row). */
   prSet: number | null;
+  /** Feature 033: the set shown large (-1: none, e.g. every set ticked or a locked day). */
+  focused: number;
+  /** The first set not ticked yet (-1: none). */
+  nextOpen: number;
+  onFocus: (index: number) => void;
+  onTick: (index: number) => void;
 }) {
   const chip = state.equipment;
   const copy = chip ? EQUIPMENT_COPY[chip] : null;
@@ -557,90 +611,109 @@ function StrengthBody({
           <InfoTip title={copy.header} text={copy.tip} />
         </p>
       ) : null}
-      <div className="eyebrow flex items-center gap-1 whitespace-nowrap rounded-md bg-surface-2 px-1 py-1.5">
-        <span className="w-3 text-center">#</span>
-        <span className="flex-1 text-center">kg</span>
-        <span className="flex-1 text-center">{state.oneArm ? "Reps per arm" : "Reps"}</span>
-        <span className="w-11 text-center">Done</span>
-      </div>
-
-      <ol className="flex flex-col divide-y divide-line border-b border-line">
+      {/*
+        Feature 033: one set is in focus (the next one to do, or one tapped to edit) with big steppers; the others are
+        one line each. The focused set is ticked with the big button in the footer, every set with its own box here.
+      */}
+      <ol aria-label="Sets" className="flex flex-col gap-2">
         {state.rows.map((row, i) => {
           const n = i + 1;
           const suffix = row.equipment === "dumbbell" ? (row.oneArm ? "×1" : "×2") : row.equipment === "bodyweight" ? "+BW" : null;
           // A ticked set keeps its own equipment when the chip changes: say which it was.
           const other = row.equipment && (row.equipment !== chip || Boolean(row.oneArm) !== Boolean(state.oneArm)) ? variantLabel(row) : null;
           const note = [other ?? suffix].filter(Boolean).join(" ");
+          const weight = row.equipment ? String(row.weightKg) : formatWeight(row.weightKg);
+          const repsUnit = state.oneArm ? "reps per arm" : "reps";
+          const tickBox = <TickBox n={n} done={row.completed} disabled={disabled} onToggle={() => onTick(i)} />;
+          if (i === focused) {
+            return (
+              <li key={i} className="flex flex-col gap-2 rounded-lg border-2 border-accent-fill bg-surface p-3">
+                <div className="flex items-center gap-2">
+                  <p className="eyebrow min-w-0 flex-1 text-accent">
+                    Set {n}
+                    {row.completed ? " · done" : i === nextOpen ? " · up next" : ""}
+                  </p>
+                  {prSet === i ? (
+                    <span className="fade-in inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">
+                      <Star aria-hidden size={12} strokeWidth={1.75} className="fill-accent-fill" />
+                      New best
+                    </span>
+                  ) : null}
+                  {tickBox}
+                </div>
+                <div className="rounded-md bg-surface-2 p-1">
+                  <Stepper
+                    size="lg"
+                    label={`set ${n} weight`}
+                    onDec={() => dispatch({ type: "weight", index: i, delta: -1 })}
+                    onInc={() => dispatch({ type: "weight", index: i, delta: 1 })}
+                    decDisabled={disabled || row.weightKg <= 0}
+                    incDisabled={disabled || row.weightKg >= GYM_MAX_WEIGHT}
+                  >
+                    <NumberField
+                      big
+                      unit={weight === "BW" ? undefined : "kg"}
+                      value={row.weightKg}
+                      display={weight}
+                      field="weight"
+                      label={`Set ${n} weight in kg`}
+                      widthClass="min-w-0 flex-1"
+                      disabled={disabled}
+                      onCommit={(value) => dispatch({ type: "setWeight", index: i, value })}
+                      onError={onError}
+                    />
+                  </Stepper>
+                </div>
+                <div className="rounded-md bg-surface-2 p-1">
+                  <Stepper
+                    size="lg"
+                    label={`set ${n} reps`}
+                    onDec={() => dispatch({ type: "reps", index: i, delta: -1 })}
+                    onInc={() => dispatch({ type: "reps", index: i, delta: 1 })}
+                    decDisabled={disabled || row.reps <= 1}
+                    incDisabled={disabled || row.reps >= GYM_MAX_REPS}
+                  >
+                    <NumberField
+                      big
+                      unit={repsUnit}
+                      value={row.reps}
+                      display={String(row.reps)}
+                      field="reps"
+                      label={`Set ${n} reps`}
+                      widthClass="min-w-0 flex-1"
+                      disabled={disabled}
+                      onCommit={(value) => dispatch({ type: "setReps", index: i, value })}
+                      onError={onError}
+                    />
+                  </Stepper>
+                </div>
+                {note ? <span className="text-center text-xs text-muted">{note}</span> : null}
+              </li>
+            );
+          }
           return (
             <li
               key={i}
-              className="relative flex items-start gap-1 py-1.5"
+              className={`flex min-h-14 items-center gap-1 rounded-lg pl-1 ${
+                row.completed ? "bg-success/10" : row.touched === false ? "border border-dashed border-line-strong" : "border border-line"
+              }`}
             >
-              {prSet === i ? (
-                <Star aria-hidden size={12} strokeWidth={1.75} className="fade-in absolute right-0 top-0.5 fill-accent-fill text-accent" />
-              ) : null}
-              <span className={`w-3 shrink-0 pt-3 text-center text-sm tabular-nums ${row.completed ? "font-semibold text-ink" : "text-muted"}`}>{n}</span>
-              <div className="flex flex-1 flex-col items-center">
-                <Stepper
-                  tight
-                  label={`set ${n} weight`}
-                  onDec={() => dispatch({ type: "weight", index: i, delta: -1 })}
-                  onInc={() => dispatch({ type: "weight", index: i, delta: 1 })}
-                  decDisabled={disabled || row.weightKg <= 0}
-                  incDisabled={disabled || row.weightKg >= GYM_MAX_WEIGHT}
-                >
-                  <NumberField
-                    value={row.weightKg}
-                    display={row.equipment ? String(row.weightKg) : formatWeight(row.weightKg)}
-                    field="weight"
-                    label={`Set ${n} weight in kg`}
-                    widthClass="w-11"
-                    disabled={disabled}
-                    onCommit={(value) => dispatch({ type: "setWeight", index: i, value })}
-                    onError={onError}
-                  />
-                </Stepper>
-                {note ? <span className="text-xs text-muted">{note}</span> : null}
-              </div>
-              <div className="flex flex-1 justify-center">
-                <Stepper
-                  tight
-                  label={`set ${n} reps`}
-                  onDec={() => dispatch({ type: "reps", index: i, delta: -1 })}
-                  onInc={() => dispatch({ type: "reps", index: i, delta: 1 })}
-                  decDisabled={disabled || row.reps <= 1}
-                  incDisabled={disabled || row.reps >= GYM_MAX_REPS}
-                >
-                  <NumberField
-                    value={row.reps}
-                    display={String(row.reps)}
-                    field="reps"
-                    label={`Set ${n} reps`}
-                    widthClass="w-8"
-                    disabled={disabled}
-                    onCommit={(value) => dispatch({ type: "setReps", index: i, value })}
-                    onError={onError}
-                  />
-                </Stepper>
-              </div>
               <button
                 type="button"
                 disabled={disabled}
-                onClick={() => dispatch({ type: "toggleDone", index: i })}
-                aria-pressed={row.completed}
-                aria-label={`Set ${n} done`}
-                className="grid min-h-11 min-w-11 touch-manipulation place-items-center rounded-md"
+                onClick={() => onFocus(i)}
+                aria-label={`Set ${n}: ${weight}${weight === "BW" ? "" : " kg"} × ${row.reps}. Tap to change`}
+                className="flex min-h-12 min-w-0 flex-1 touch-manipulation items-baseline gap-1.5 rounded-md px-2 text-left transition-colors duration-150 active:bg-press active:duration-0 disabled:active:bg-transparent"
               >
-                {/* An ink tick in a logbook box: empty until done, solid when done, readable at arm's length. */}
-                <span
-                  aria-hidden
-                  className={`grid size-7 place-items-center rounded-md border-[1.5px] transition-colors duration-150 ${
-                    row.completed ? "border-ink bg-ink text-paper" : "border-muted bg-surface"
-                  }`}
-                >
-                  {row.completed ? <Check size={18} strokeWidth={2.25} /> : null}
-                </span>
+                <span className={`w-4 shrink-0 text-sm tabular-nums ${row.completed ? "font-semibold text-success" : "text-muted"}`}>{n}</span>
+                <span className={`font-mono text-xl font-semibold tabular-nums ${row.completed ? "text-ink" : "text-ink-2"}`}>{weight}</span>
+                {weight === "BW" ? null : <span className="text-xs text-muted">kg</span>}
+                <span className="text-sm text-muted">×</span>
+                <span className={`font-mono text-xl font-semibold tabular-nums ${row.completed ? "text-ink" : "text-ink-2"}`}>{row.reps}</span>
+                <span className="truncate text-xs text-muted">{note || repsUnit}</span>
+                {prSet === i ? <Star aria-hidden size={14} strokeWidth={1.75} className="fade-in shrink-0 self-center fill-accent-fill text-accent" /> : null}
               </button>
+              {tickBox}
             </li>
           );
         })}
@@ -672,6 +745,29 @@ function StrengthBody({
         </div>
       ) : null}
     </>
+  );
+}
+
+/** A set's box: empty until done, solid green when done (feature 033), in a 44 px target. */
+function TickBox({ n, done, disabled, onToggle }: { n: number; done: boolean; disabled: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onToggle}
+      aria-pressed={done}
+      aria-label={`Set ${n} done`}
+      className="grid min-h-11 min-w-11 shrink-0 touch-manipulation place-items-center rounded-md"
+    >
+      <span
+        aria-hidden
+        className={`grid size-9 place-items-center rounded-md border-[1.5px] transition-colors duration-150 ${
+          done ? "border-success bg-success text-on-success" : "border-line-strong bg-surface"
+        }`}
+      >
+        {done ? <Check size={20} strokeWidth={2.25} /> : null}
+      </span>
+    </button>
   );
 }
 

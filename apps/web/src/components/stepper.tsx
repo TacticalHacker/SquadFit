@@ -16,6 +16,7 @@ export function Stepper({
   decDisabled,
   incDisabled,
   tight = false,
+  size = "md",
   children,
 }: {
   /** e.g. "set 2 weight": used in the buttons' accessible names. */
@@ -26,16 +27,21 @@ export function Stepper({
   incDisabled?: boolean;
   /** Set rows: 2 px between the buttons and the value so a row fits a 360 px phone. */
   tight?: boolean;
+  /** "lg": the set being logged (feature 033), full width with 52 px buttons, readable at arm's length. */
+  size?: "md" | "lg";
   children: ReactNode;
 }) {
+  const lg = size === "lg";
+  const button = lg ? `${stepButtonClass} min-h-13 min-w-13` : stepButtonClass;
+  const icon = lg ? 20 : 18;
   return (
-    <div className={`flex items-center ${tight ? "gap-0.5" : "gap-1"}`}>
-      <button type="button" className={stepButtonClass} onClick={onDec} disabled={decDisabled} aria-label={`Decrease ${label}`}>
-        <Minus aria-hidden size={18} strokeWidth={1.75} />
+    <div className={`flex items-center ${lg ? "w-full gap-2" : tight ? "gap-0.5" : "gap-1"}`}>
+      <button type="button" className={button} onClick={onDec} disabled={decDisabled} aria-label={`Decrease ${label}`}>
+        <Minus aria-hidden size={icon} strokeWidth={1.75} />
       </button>
       {children}
-      <button type="button" className={stepButtonClass} onClick={onInc} disabled={incDisabled} aria-label={`Increase ${label}`}>
-        <Plus aria-hidden size={18} strokeWidth={1.75} />
+      <button type="button" className={button} onClick={onInc} disabled={incDisabled} aria-label={`Increase ${label}`}>
+        <Plus aria-hidden size={icon} strokeWidth={1.75} />
       </button>
     </div>
   );
@@ -54,6 +60,8 @@ export function NumberField({
   disabled,
   widthClass = "w-12",
   unset = false,
+  big = false,
+  unit,
   onCommit,
   onError,
 }: {
@@ -65,6 +73,10 @@ export function NumberField({
   widthClass?: string;
   /** No value logged yet: `value` is only the suggested start, so confirming it still commits. */
   unset?: boolean;
+  /** The set being logged (feature 033): large digits that fill the stepper, with the unit beside them. */
+  big?: boolean;
+  /** Shown after the number in big mode ("kg", "reps"). */
+  unit?: string;
   onCommit: (value: number) => void;
   onError: (message: string | null) => void;
 }) {
@@ -108,7 +120,7 @@ export function NumberField({
             setEditing(false);
           }
         }}
-        className={`${widthClass} min-h-11 rounded-md border border-accent bg-surface px-1 text-center font-mono text-base font-medium shadow-[var(--focus-ring)] outline-none`}
+        className={`${widthClass} ${big ? "min-h-13 text-2xl font-semibold" : "min-h-11 text-base font-medium"} rounded-md border border-accent bg-surface px-1 text-center font-mono shadow-[var(--focus-ring)] outline-none`}
       />
     );
   }
@@ -121,9 +133,16 @@ export function NumberField({
         setEditing(true);
       }}
       aria-label={`${label}: ${display}. Tap to type`}
-      className={`${widthClass} min-h-11 touch-manipulation rounded-md text-center font-mono text-base font-medium transition-colors duration-150 hover:bg-surface-2 active:bg-press active:duration-0 disabled:hover:bg-transparent`}
+      className={`${widthClass} ${big ? "flex min-h-13 items-baseline justify-center gap-1" : "min-h-11 text-center text-base font-medium"} touch-manipulation rounded-md font-mono transition-colors duration-150 hover:bg-surface-2 active:bg-press active:duration-0 disabled:hover:bg-transparent`}
     >
-      {display}
+      {big ? (
+        <>
+          <span className="text-3xl leading-[3.25rem] font-semibold tracking-tight text-ink tabular-nums">{display}</span>
+          {unit ? <span className="font-sans text-sm font-medium text-muted">{unit}</span> : null}
+        </>
+      ) : (
+        display
+      )}
     </button>
   );
 }

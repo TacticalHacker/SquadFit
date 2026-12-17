@@ -90,6 +90,7 @@ const POINT_WORDS: Record<PointType, (n: number) => string> = {
 
 export const LEAGUE_COPY = {
   heading: "This week",
+  yourWeek: "Your week",
   notStarted: "Not started this week",
   pastWeeks: "Past weeks",
   lastWeek: "Last week's podium",
@@ -566,6 +567,11 @@ export const SYNC_COPY = {
   unsent: "Not sent yet, kept on this phone",
   notSent: "Not sent",
   done: "Done",
+} as const;
+
+/** Feature 033: the big button that ticks the set in focus. */
+export const TICK_COPY = {
+  button: (n: number) => `Tick set ${n}`,
 } as const;
 
 export const UNTICKED_COPY = {
