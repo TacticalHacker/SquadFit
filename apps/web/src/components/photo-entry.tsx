@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { CAPTION_MAX, MEALS, MEAL_LABEL, completeMacros, type FoodEntry, type Macros, type Meal, type PhotoStatus } from "@calci/shared";
+import { CAPTION_MAX, MEALS, MEAL_LABEL, completeMacros, type FoodEntry, type FoodItem, type Macros, type Meal, type PhotoStatus } from "@calci/shared";
 import { parseCaloriesInput, parseGramsInput } from "@/lib/food-input";
 import { Camera } from "lucide-react";
 import { buttonClass, dangerLinkClass, inputClass } from "./form-bits";
+import { MealCard, MealItemsSheet } from "./meal-card";
 
-export type PhotoPatch = { caption?: string; calories?: number; macros?: Macros | null; meal?: Meal };
+export type PhotoPatch = { caption?: string; calories?: number; macros?: Macros | null; meal?: Meal; items?: FoodItem[] | null };
 
 export const STATUS_LABEL: Record<PhotoStatus, string> = {
   pending: "Pending analysis",
@@ -14,7 +15,7 @@ export const STATUS_LABEL: Record<PhotoStatus, string> = {
   manual: "Entered by you",
   edited: "Edited",
 };
-const STATUS_TONE: Record<PhotoStatus, string> = {
+export const STATUS_TONE: Record<PhotoStatus, string> = {
   pending: "border-warning/50 text-ink",
   ai: "border-accent/30 bg-accent-soft text-accent",
   manual: "border-line text-muted",
@@ -51,6 +52,35 @@ export function PhotoEntryRow({
   const [p, setP] = useState(m ? String(m.protein) : "");
   const [c, setC] = useState(m ? String(m.carbs) : "");
   const [f, setF] = useState(m ? String(m.fat) : "");
+
+  // Feature 035: an analysed photo meal is a ring card; tapping it opens the per-food edit sheet.
+  if (!pending) {
+    const title = photo.caption || "Photo meal";
+    return (
+      <MealCard
+        entry={entry}
+        title={title}
+        photoUrl={photo.url}
+        editable={editable}
+        onOpen={onToggle}
+        badge={<span className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium backdrop-blur-sm ${STATUS_TONE[photo.status]}`}>{STATUS_LABEL[photo.status]}</span>}
+      >
+        {open && editable ? (
+          <MealItemsSheet
+            entry={entry}
+            title={title}
+            photoUrl={photo.url}
+            onSave={(patch) => {
+              onToggle();
+              onPatch(patch);
+            }}
+            onRemove={onRemove}
+            onClose={onToggle}
+          />
+        ) : null}
+      </MealCard>
+    );
+  }
 
   function saveValues() {
     const calories = parseCaloriesInput(cal);

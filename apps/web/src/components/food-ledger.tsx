@@ -40,9 +40,9 @@ export function FoodLedgerCard({ ledger }: { ledger: FoodLedger }) {
 
       <div>
         <dl className="grid grid-cols-3 gap-2 text-center text-sm">
-          <Macro label="Protein" grams={m.protein} />
-          <Macro label="Carbs" grams={m.carbs} />
-          <Macro label="Fat" grams={m.fat} />
+          <Macro label="Protein" grams={m.protein} dot="bg-protein" />
+          <Macro label="Carbs" grams={m.carbs} dot="bg-carbs" />
+          <Macro label="Fat" grams={m.fat} dot="bg-fat" />
         </dl>
         {ledger.proteinTarget ? <ProteinProgress grams={m.protein} target={ledger.proteinTarget} /> : null}
         {m.entriesWithoutMacros > 0 ? (
@@ -64,10 +64,13 @@ function Stat({ label, value }: { label: string; value: number }) {
   );
 }
 
-function Macro({ label, grams }: { label: string; grams: number }) {
+function Macro({ label, grams, dot }: { label: string; grams: number; dot: string }) {
   return (
     <div className="flex flex-col items-center gap-0.5">
-      <dt className="text-muted">{label}</dt>
+      <dt className="flex items-center gap-1.5 text-muted">
+        <span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />
+        {label}
+      </dt>
       <dd className="font-medium">{grams} g</dd>
     </div>
   );
@@ -81,7 +84,7 @@ function ProteinProgress({ grams, target }: { grams: number; target: number }) {
         Protein <span className="font-semibold text-ink">{grams}</span> / {target} g
       </p>
       <div role="img" aria-label={`${grams} of ${target} grams of protein`} className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2">
-        <div className="h-full rounded-full bg-muted" style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full bg-protein" style={{ width: `${pct}%` }} />
       </div>
     </div>
   );

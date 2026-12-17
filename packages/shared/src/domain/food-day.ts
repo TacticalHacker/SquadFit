@@ -2,6 +2,7 @@ import { isEditableDay } from "./day";
 import type { FastingView } from "./fasting";
 import { canTransition, type PhotoStatus } from "./photo-entry";
 import { MEALS, scaleCalories, scaleMacros, type Macros, type Meal } from "./nutrition";
+import { sumItems, type FoodItem } from "./food-items";
 
 export interface FoodEntry {
   entryId: string;
@@ -17,6 +18,8 @@ export interface FoodEntry {
   meal: Meal;
   /** Photo entries only (feature 005). `url` is a short-lived link added by the server. */
   photo?: { status: PhotoStatus; caption: string; url?: string };
+  /** Feature 035: the foods in a typed or photo meal. When present, calories and macros are their sum. */
+  items?: FoodItem[];
 }
 
 export interface MealGroup {
@@ -58,6 +61,8 @@ export type FoodPatch = {
   servings?: number;
   /** Pending photo entries only. */
   caption?: string;
+  /** Typed and photo entries (feature 035): the new items (totals follow), or null to drop them. */
+  items?: FoodItem[] | null;
 };
 
 export type FoodChange =
@@ -152,16 +157,8 @@ export function applyFoodChange(view: FoodDayView, change: FoodChange): FoodDayV
       const p = change.patch;
       if (e.source === "photo" && e.photo) return applyPhotoPatch(e, e.photo, p);
       if (e.source === "typed") {
-        const calories = p.calories ?? e.calories;
-        const macros = p.macros === undefined ? e.macros : p.macros;
-        return {
-          ...e,
-          name: p.name ?? e.name,
-          meal: p.meal ?? e.meal,
-          calories,
-          macros,
-          rate: { calories, macros },
-        };
+        const v = patchValues(e, p);
+        return withItems({ ...e, name: p.name ?? e.name, meal: p.meal ?? e.meal, ...v.totals }, v.items);
       }
       const servings = p.servings ?? e.servings;
       return {
@@ -180,20 +177,35 @@ export function applyFoodChange(view: FoodDayView, change: FoodChange): FoodDayV
 
 /** Photo entries: caption/meal while pending, calories/macros to fill by hand (manual) or correct (edited). */
 function applyPhotoPatch(e: FoodEntry, photo: NonNullable<FoodEntry["photo"]>, p: FoodPatch): FoodEntry {
-  const valuesChanged = p.calories !== undefined || p.macros !== undefined;
+  const valuesChanged = p.calories !== undefined || p.macros !== undefined || p.items != null;
   const next: PhotoStatus = valuesChanged ? (photo.status === "pending" ? "manual" : "edited") : photo.status;
   const status = canTransition(photo.status, next, "user") ? next : photo.status;
+  const v = patchValues(e, p);
+  const caption = photo.status === "pending" && p.caption !== undefined ? p.caption : photo.caption;
+  return withItems({ ...e, meal: p.meal ?? e.meal, ...v.totals, photo: { ...photo, status, caption } }, v.items);
+}
+
+/**
+ * New totals and items for a typed or photo entry (feature 035): new items set the totals; a new total
+ * without items, or items: null, drops the old items, since they would no longer add up.
+ */
+export function patchValues(
+  e: Pick<FoodEntry, "calories" | "macros" | "items">,
+  p: Pick<FoodPatch, "calories" | "macros" | "items">,
+): { totals: { calories: number; macros: Macros | null; rate: { calories: number; macros: Macros | null } }; items: FoodItem[] | undefined } {
+  if (p.items) {
+    const s = sumItems(p.items);
+    return { totals: { calories: s.calories, macros: s.macros, rate: { calories: s.calories, macros: s.macros } }, items: p.items };
+  }
   const calories = p.calories ?? e.calories;
   const macros = p.macros === undefined ? e.macros : p.macros;
-  const caption = photo.status === "pending" && p.caption !== undefined ? p.caption : photo.caption;
-  return {
-    ...e,
-    meal: p.meal ?? e.meal,
-    calories,
-    macros,
-    rate: { calories, macros },
-    photo: { ...photo, status, caption },
-  };
+  const dropped = p.items === null || p.calories !== undefined || p.macros !== undefined;
+  return { totals: { calories, macros, rate: { calories, macros } }, items: dropped ? undefined : e.items };
+}
+
+function withItems(e: FoodEntry, items: FoodItem[] | undefined): FoodEntry {
+  const { items: _old, ...rest } = e;
+  return items && items.length ? { ...rest, items } : rest;
 }
 
 /** Meal to preselect for today, from the user's local hour (clarification Q4). Display only. */

@@ -27,7 +27,7 @@ import { safeRefreshProtein } from "../protein-events";
 const getUserHistory: Tool = {
   name: "get_user_history",
   description:
-    "Returns the member's own food and workout entries for each day in a date window (at most 31 days, ending no later than today), with daily totals, their targets and body weight (75 kg default when unset). Every entry has a logId for the write tools. Gym exercises carry kind \"gym\", their muscle group and, for lifts, each set's reps, weightKg (as written on the equipment: per dumbbell, bar plus plates, stack pin, or added kg), equipment, oneArm (reps are per arm) and whether it was completed, plus volumeKg (dumbbells and one-arm cable count both sides). Prefer get_full_context for a daily review.",
+    "Returns the member's own food and workout entries for each day in a date window (at most 31 days, ending no later than today), with daily totals, their targets and body weight (75 kg default when unset). Every entry has a logId for the write tools; a food entry may carry items (each food in the meal with its amount, calories and macros). Gym exercises carry kind \"gym\", their muscle group and, for lifts, each set's reps, weightKg (as written on the equipment: per dumbbell, bar plus plates, stack pin, or added kg), equipment, oneArm (reps are per arm) and whether it was completed, plus volumeKg (dumbbells and one-arm cable count both sides). Prefer get_full_context for a daily review.",
   shape: HistoryShape,
   async run(args, ctx) {
     const parsed = HistoryInputSchema.safeParse(args);

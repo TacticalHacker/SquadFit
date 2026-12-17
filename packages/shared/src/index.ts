@@ -28,6 +28,7 @@ export * from "./contracts/admin-exercises";
 export * from "./domain/streak";
 export * from "./domain/nutrition";
 export * from "./domain/foods";
+export * from "./domain/food-items";
 export * from "./domain/food-day";
 export * from "./domain/recent-foods";
 export * from "./domain/photo-entry";

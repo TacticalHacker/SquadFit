@@ -7,7 +7,7 @@ import {
   QueryCommand,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
-import type { FoodEntry, Macros, PhotoStatus } from "@calci/shared";
+import type { FoodEntry, FoodItem, Macros, PhotoStatus } from "@calci/shared";
 
 /** Key layout: see specs/003-nutrition-tracker/data-model.md. */
 export interface FoodEntryItem extends FoodEntry {
@@ -32,6 +32,8 @@ export type EntryUpdate = Partial<Pick<FoodEntry, "name" | "meal" | "servings" |
   /** Photo entries: new caption and/or status (stored as `caption` / `photoStatus`). */
   caption?: string;
   photoStatus?: PhotoStatus;
+  /** Feature 035: the meal's foods; null removes them. */
+  items?: FoodItem[] | null;
 };
 
 export interface FoodRepo {
@@ -100,6 +102,7 @@ function toEntry(i: Record<string, unknown>): FoodEntryItem {
     ...(typeof i.photoStatus === "string"
       ? { photo: { status: i.photoStatus as PhotoStatus, caption: typeof i.caption === "string" ? i.caption : "" } }
       : {}),
+    ...(Array.isArray(i.items) && i.items.length ? { items: i.items as FoodItem[] } : {}),
   };
 }
 
@@ -210,9 +213,14 @@ export class DynamoFoodRepo implements FoodRepo {
     const names: Record<string, string> = {};
     const values: Record<string, unknown> = { ":now": nowIso };
     const sets = ["updatedAt = :now"];
+    const removes: string[] = [];
     for (const [key, value] of Object.entries(fields)) {
       if (value === undefined) continue;
       names[`#${key}`] = key;
+      if (value === null && key === "items") {
+        removes.push(`#${key}`);
+        continue;
+      }
       values[`:${key}`] = value;
       sets.push(`#${key} = :${key}`);
     }
@@ -228,7 +236,7 @@ export class DynamoFoodRepo implements FoodRepo {
           TableName: this.tableName,
           Key: { pk: pk(userId), sk: entrySk(date, entryId) },
           ConditionExpression: condition,
-          UpdateExpression: `SET ${sets.join(", ")}`,
+          UpdateExpression: `SET ${sets.join(", ")}${removes.length ? ` REMOVE ${removes.join(", ")}` : ""}`,
           ...(Object.keys(names).length ? { ExpressionAttributeNames: names } : {}),
           ExpressionAttributeValues: values,
         }),

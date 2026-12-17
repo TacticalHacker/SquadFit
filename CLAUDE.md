@@ -96,6 +96,12 @@ AWS runs only in **ap-south-1** (`AWS_REGION` in `infra/lib/config.ts`): CDK sta
 - MCP tools (feature 004 server): `list_pending_food_photos`, `get_food_photo` (image), `submit_food_estimate` (only while `pending`, only on editable days). Status changes use `FoodRepo.updateEntryIf` (conditional on `photoStatus`) so the member and the agent can never both win; a lost race is a 409 on the web.
 - Never log captions, photos or estimates.
 
+## Food macro rings (feature 035)
+
+- A typed or photo food entry may carry `items` (1–12 foods with `amount`, kcal and P/C/F grams; `packages/shared/src/domain/food-items.ts`). With items, calories and macros are **always** their sum (`sumItems`); go through `patchValues` (shared) / `entryValueFields` (API) so a new total without items, or `items: null`, drops them (DynamoDB `REMOVE #items`). List foods never take items.
+- MCP `submit_food_estimate` and `upsert_food_log` prefer `items` (totals sent with items are ignored) and reply with one `itemLine` per food. The web/API patch is strict: items or calories/macros, not both.
+- UI: `MealCard` (macro rings by share of calories, a tile per food) and `MealItemsSheet` in `components/meal-card.tsx`; pending photos keep the old row. Macro colours `--protein|carbs|fat` (`text-|bg-|stroke-protein` …) are for macro marks only.
+
 ## Gym logger (feature 006)
 
 - Route `/workouts/gym` is the default Workouts tab ("Gym | Activities" in `WorkoutsTabs`; `/` and the Workouts nav link land there; `?date=` kept; `?open=<exerciseId>` opens a drawer). API: `GET /workouts/gym`, `PUT|DELETE /workouts/gym/entries/{date}/{exerciseId}`, `POST|PUT|DELETE /workouts/gym/exercises[/{id}]`.

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DateSchema } from "../domain/day";
 import { FoodNameSchema, OwnFoodInputSchema, ServingLabelSchema } from "../domain/foods";
+import { FoodItemsSchema, itemsTotalProblem } from "../domain/food-items";
 import { CaptionSchema, PhotoContentTypeSchema, PhotoStatusSchema } from "../domain/photo-entry";
 import { FastingViewSchema } from "../domain/fasting";
 import { CaloriesSchema, MacrosSchema, MealSchema, ServingsSchema } from "../domain/nutrition";
@@ -17,6 +18,19 @@ export const FoodEntrySchema = z.object({
   rate: z.object({ calories: z.number(), macros: MacrosSchema.nullable() }),
   meal: MealSchema,
   photo: z.object({ status: PhotoStatusSchema, caption: z.string(), url: z.string().optional() }).optional(),
+  /** Feature 035: the foods in the meal (absent from APIs deployed before it). */
+  items: z
+    .array(
+      z.object({
+        name: z.string(),
+        amount: z.string().optional(),
+        calories: z.number(),
+        protein: z.number(),
+        carbs: z.number(),
+        fat: z.number(),
+      }),
+    )
+    .optional(),
 });
 
 export const FoodDayViewSchema = z.object({
@@ -59,20 +73,32 @@ export const EntryCreateSchema = z.discriminatedUnion("kind", [
     name: FoodNameSchema,
     calories: CaloriesSchema,
     macros: PartialMacrosSchema.optional(),
+    /** Feature 035: the meal's foods; when given, calories and macros are their sum. */
+    items: FoodItemsSchema.optional(),
   }),
   z.object({ kind: z.literal("standard"), meal: MealSchema, foodId: z.string(), servings: ServingsSchema }),
   z.object({ kind: z.literal("own"), meal: MealSchema, foodId: z.string(), servings: ServingsSchema }),
 ]);
 export type EntryCreate = z.infer<typeof EntryCreateSchema>;
 
-export const EntryPatchSchema = z.object({
-  caption: CaptionSchema.optional(),
-  name: FoodNameSchema.optional(),
-  calories: CaloriesSchema.optional(),
-  macros: PartialMacrosSchema.nullable().optional(),
-  meal: MealSchema.optional(),
-  servings: ServingsSchema.optional(),
-});
+const ITEMS_OR_TOTALS = "Give items or calories and macros, not both: the items set the totals";
+
+export const EntryPatchSchema = z
+  .object({
+    caption: CaptionSchema.optional(),
+    name: FoodNameSchema.optional(),
+    calories: CaloriesSchema.optional(),
+    macros: PartialMacrosSchema.nullable().optional(),
+    meal: MealSchema.optional(),
+    servings: ServingsSchema.optional(),
+    /** Feature 035: the meal's foods (typed and photo entries); totals follow. null drops them. */
+    items: FoodItemsSchema.nullable().optional(),
+  })
+  .refine((v) => !v.items || (v.calories === undefined && v.macros === undefined), { message: ITEMS_OR_TOTALS, path: ["items"] })
+  .superRefine((v, ctx) => {
+    const problem = v.items ? itemsTotalProblem(v.items) : null;
+    if (problem) ctx.addIssue({ code: "custom", message: problem, path: ["items"] });
+  });
 export type EntryPatch = z.infer<typeof EntryPatchSchema>;
 
 /** Photo meal: the picture is already reduced by the browser; the server re-checks type and size (feature 005). */

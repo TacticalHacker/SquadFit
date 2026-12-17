@@ -1,7 +1,11 @@
 import { randomBytes } from "node:crypto";
 import {
+  cleanItems,
   completeMacros,
   entryFromFood,
+  itemsTotalProblem,
+  patchValues,
+  sumItems,
   findStandardFood,
   scaleCalories,
   scaleMacros,
@@ -30,7 +34,13 @@ export async function createFoodEntry(
   const base = { date, meal: input.meal, createdAt: nowIso, updatedAt: nowIso };
   let draft: Omit<FoodEntryItem, "entryId">;
 
-  if (input.kind === "typed") {
+  if (input.kind === "typed" && input.items) {
+    const problem = itemsTotalProblem(input.items);
+    if (problem) return { ok: false, status: 400, code: "VALIDATION_FAILED", message: problem, fields: { items: problem } };
+    const items = cleanItems(input.items);
+    const { calories, macros } = sumItems(items);
+    draft = { ...base, source: "typed", name: input.name, servings: 1, calories, macros, rate: { calories, macros }, items };
+  } else if (input.kind === "typed") {
     const macros = completeMacros(input.macros);
     draft = { ...base, source: "typed", name: input.name, servings: 1, calories: input.calories, macros, rate: { calories: input.calories, macros } };
   } else {
@@ -78,14 +88,10 @@ export async function patchFoodEntry(
     if (patch.servings !== undefined) {
       return { ok: false, status: 400, code: "VALIDATION_FAILED", message: "Servings can't be changed here", fields: { servings: "Servings can't be changed for typed entries" } };
     }
-    const calories = patch.calories ?? existing.calories;
-    const macros = patch.macros === undefined ? existing.macros : completeMacros(patch.macros);
     if (patch.name !== undefined) fields.name = patch.name;
-    fields.calories = calories;
-    fields.macros = macros;
-    fields.rate = { calories, macros };
+    Object.assign(fields, entryValueFields(existing, patch));
   } else {
-    const bad = (["name", "calories", "macros"] as const).find((k) => patch[k] !== undefined);
+    const bad = (["name", "calories", "macros", "items"] as const).find((k) => patch[k] !== undefined);
     if (bad) return { ok: false, status: 400, code: "VALIDATION_FAILED", message: LIST_MESSAGE, fields: { [bad]: LIST_MESSAGE } };
     if (patch.servings !== undefined) {
       const calories = scaleCalories(existing.rate.calories, patch.servings);
@@ -102,4 +108,20 @@ export async function patchFoodEntry(
   if (!updated) return { ok: false, status: 404, code: "NOT_FOUND", message: "Entry not found" };
   await safeRefreshProtein(userId, deps);
   return { ok: true };
+}
+
+/**
+ * Calories, macros and items for a typed or photo entry edit (feature 035): new items set the totals; a new
+ * total without items, or items: null, removes the stored items so the two can never disagree.
+ */
+export function entryValueFields(existing: FoodEntryItem, patch: EntryPatch): EntryUpdate {
+  const v = patchValues(existing, {
+    ...(patch.calories !== undefined ? { calories: patch.calories } : {}),
+    ...(patch.macros !== undefined ? { macros: completeMacros(patch.macros) } : {}),
+    ...(patch.items !== undefined ? { items: patch.items && cleanItems(patch.items) } : {}),
+  });
+  const fields: EntryUpdate = { ...v.totals };
+  if (v.items) fields.items = v.items;
+  else if (existing.items) fields.items = null;
+  return fields;
 }
