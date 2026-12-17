@@ -44,7 +44,7 @@ Each member can also connect their own AI client (Claude, ChatGPT and others, ov
 ## Brand Commitments
 
 - Name: SquadFit (working title in the PRD).
-- **Phone, one-handed, first.** Desktop only has to work well.
+- **Phone, one-handed, first.** Almost every visit is from a phone at the gym, between sets. Design and check at 360 px wide (Galaxy S25) and 402 px (recent iPhones): big numbers, the main action within thumb reach, readable at arm's length. Desktop only has to work well.
 - **The "Training Log" look is binding.** Its rules are in the root `CLAUDE.md` ("Theme") and `src/app/globals.css`.
 - **Plain, no-shame wording.** Everyday words, numbers with units, no jargon such as "e1RM", and never "missed", "failed" or "broken" about a member's effort. Shared phrases live in `src/lib/plain.ts`.
 

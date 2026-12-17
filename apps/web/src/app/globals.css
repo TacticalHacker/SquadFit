@@ -38,7 +38,8 @@
   --on-accent-fill: #1a1813;
 
   /* status */
-  --success: #2f7a4f; /* saved, PR */
+  --success: #2f7a4f; /* saved, ticked sets, the Tick button (feature 033) */
+  --on-success: #ffffff; /* text and icons on a solid --success fill (5.4:1) */
   --warning: #b84718; /* "adjusted" calorie values: copper, kept apart from the accent */
   --danger: #b23a2e; /* errors, delete */
 
@@ -96,6 +97,7 @@
     --on-accent-fill: #15130e;
 
     --success: #74c391;
+    --on-success: #0f2417;
     --warning: #e86f3a;
     --danger: #e8877b;
 
@@ -132,6 +134,7 @@
   --color-accent-fill-hover: var(--accent-fill-hover);
   --color-on-accent-fill: var(--on-accent-fill);
   --color-success: var(--success);
+  --color-on-success: var(--on-success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-heat-0: var(--heat-0);

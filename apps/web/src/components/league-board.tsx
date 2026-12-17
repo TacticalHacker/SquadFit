@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Minus } from "lucide-react";
+import { ArrowDown, ArrowUp, Crown, Minus } from "lucide-react";
 import type { LeagueResponse, LeagueRow, SquadMember } from "@calci/shared";
 import { LEAGUE_COPY, TITLE_NAME, breakdownItem, endsInLabel, gapLine, leagueWeekLabel, movementLabel, pts } from "@/lib/plain";
 import { Avatar } from "./avatar";
@@ -25,6 +25,8 @@ export function LeagueBoard({ data, children }: { data: LeagueResponse; /** The 
   const top = Math.max(1, ...data.rows.map((r) => r.points));
   let other = 0;
   const barClass = (isYou: boolean) => (isYou ? "bg-accent-fill" : OTHER_BARS[other++ % OTHER_BARS.length]);
+  // Feature 033: your rank and points first, large, with the rival line right under them.
+  const hero = !data.viewer.hidden && data.rows.length > 0 ? you.rank : null;
   return (
     <section id="league" aria-labelledby="league-heading" className={`${cardClass} flex flex-col px-3 pt-1 pb-2`}>
       <header className="flex items-center gap-1">
@@ -40,6 +42,9 @@ export function LeagueBoard({ data, children }: { data: LeagueResponse; /** The 
       </header>
 
       {data.viewer.hidden ? <p className="pb-2 text-sm text-muted">{LEAGUE_COPY.hidden}</p> : null}
+
+      {hero ? <YourWeek rank={hero} points={you.points} gap={you.gap} /> : null}
+      {hero ? children : null}
 
       {data.rows.length === 0 && data.lastPodium ? (
         <div className="flex flex-col pb-1">
@@ -67,21 +72,22 @@ export function LeagueBoard({ data, children }: { data: LeagueResponse; /** The 
               >
                 <Rank rank={r.rank} />
                 <span className="flex min-w-0 flex-1 items-center gap-2">
-                  <Avatar displayName={r.member.displayName} avatarUrl={r.member.avatarUrl} userId={r.member.userId} size={32} />
+                  <Avatar displayName={r.member.displayName} avatarUrl={r.member.avatarUrl} userId={r.member.userId} size={36} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <span className={`min-w-0 truncate text-sm ${r.member.isYou ? "font-semibold" : "font-medium"} text-ink`}>
+                      <span className={`min-w-0 truncate text-base ${r.member.isYou ? "font-semibold" : "font-medium"} text-ink`}>
                         {r.member.isYou ? `${r.member.displayName} (you)` : r.member.displayName}
                       </span>
+                      {r.rank === 1 ? <Crown aria-label="Leading this week" size={16} strokeWidth={1.75} className="shrink-0 text-accent" /> : null}
                       <TitleChips titles={r.titles} />
                     </span>
                     <span aria-hidden className="mt-1 block h-2 overflow-hidden rounded-sm bg-surface-2">
                       <span className={`block h-full rounded-sm ${barClass(r.member.isYou)}`} style={{ width: `${Math.max(4, (r.points / top) * 100)}%` }} />
                     </span>
-                    {r.member.isYou && you.gap ? <span className="truncate pt-0.5 text-xs text-muted">{gapLine(you.gap)}</span> : null}
+                    {r.member.isYou && you.gap && !hero ? <span className="truncate pt-0.5 text-xs text-muted">{gapLine(you.gap)}</span> : null}
                   </span>
                 </span>
-                <span className="shrink-0 text-right text-base font-semibold tabular-nums text-ink">{pts(r.points)}</span>
+                <span className="shrink-0 text-right text-lg font-bold tabular-nums text-ink">{pts(r.points)}</span>
                 <Movement value={r.movement} />
               </button>
             </li>
@@ -91,7 +97,7 @@ export function LeagueBoard({ data, children }: { data: LeagueResponse; /** The 
         <p className="py-3 text-sm text-muted">{LEAGUE_COPY.noPoints}</p>
       )}
 
-      {children}
+      {hero ? null : children}
 
       {data.notStarted.length > 0 ? (
         <div className="flex flex-col gap-2 border-t border-line pt-2 pb-1">
@@ -143,8 +149,36 @@ export function LeagueBoard({ data, children }: { data: LeagueResponse; /** The 
   );
 }
 
+/**
+ * Feature 033: "#3 · 45 pts" in large type, and how close the member above is: the bar fills with your share of
+ * their points, so a full bar means you've caught them.
+ */
+function YourWeek({ rank, points, gap }: { rank: number; points: number; gap: LeagueResponse["you"]["gap"] }) {
+  const behind = gap?.direction === "behind" ? gap : null;
+  const fill = behind ? Math.round((points / Math.max(1, points + behind.points)) * 100) : 100;
+  return (
+    <div className="mb-2 flex flex-col gap-2 rounded-lg bg-surface-2 px-3 py-3">
+      <p className="eyebrow text-accent">{LEAGUE_COPY.yourWeek}</p>
+      <p className="flex items-baseline gap-2">
+        <span className="text-4xl leading-none font-bold tracking-tight tabular-nums text-ink">#{rank}</span>
+        <span className="text-lg font-semibold tabular-nums text-ink">{pts(points)}</span>
+      </p>
+      {gap ? (
+        <>
+          {behind ? (
+            <span aria-hidden className="block h-2 overflow-hidden rounded-sm bg-surface">
+              <span className="block h-full rounded-sm bg-accent-fill" style={{ width: `${Math.max(4, fill)}%` }} />
+            </span>
+          ) : null}
+          <p className="text-sm text-ink-2">{gapLine(gap)}</p>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 function Rank({ rank }: { rank: number }) {
-  return <span className={`w-6 shrink-0 text-center text-sm font-semibold tabular-nums ${rank === 1 ? "text-accent" : "text-muted"}`}>{rank}</span>;
+  return <span className={`w-6 shrink-0 text-center text-lg font-bold tabular-nums ${rank === 1 ? "text-accent" : "text-muted"}`}>{rank}</span>;
 }
 
 function Name({ member }: { member: SquadMember }) {
