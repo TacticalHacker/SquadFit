@@ -27,12 +27,12 @@ export function Stepper({
   incDisabled?: boolean;
   /** Set rows: 2 px between the buttons and the value so a row fits a 360 px phone. */
   tight?: boolean;
-  /** "lg": the set being logged (feature 033), full width with 52 px buttons, readable at arm's length. */
+  /** "lg": the set being logged (feature 033), full width with 48 px buttons, readable at arm's length. */
   size?: "md" | "lg";
   children: ReactNode;
 }) {
   const lg = size === "lg";
-  const button = lg ? `${stepButtonClass} min-h-13 min-w-13` : stepButtonClass;
+  const button = lg ? `${stepButtonClass} min-h-12 min-w-12` : stepButtonClass;
   const icon = lg ? 20 : 18;
   return (
     <div className={`flex items-center ${lg ? "w-full gap-2" : tight ? "gap-0.5" : "gap-1"}`}>
@@ -120,7 +120,7 @@ export function NumberField({
             setEditing(false);
           }
         }}
-        className={`${widthClass} ${big ? "min-h-13 text-2xl font-semibold" : "min-h-11 text-base font-medium"} rounded-md border border-accent bg-surface px-1 text-center font-mono shadow-[var(--focus-ring)] outline-none`}
+        className={`${widthClass} ${big ? "min-h-12 text-2xl font-semibold" : "min-h-11 text-base font-medium"} rounded-md border border-accent bg-surface px-1 text-center font-mono shadow-[var(--focus-ring)] outline-none`}
       />
     );
   }
@@ -133,11 +133,11 @@ export function NumberField({
         setEditing(true);
       }}
       aria-label={`${label}: ${display}. Tap to type`}
-      className={`${widthClass} ${big ? "flex min-h-13 items-baseline justify-center gap-1" : "min-h-11 text-center text-base font-medium"} touch-manipulation rounded-md font-mono transition-colors duration-150 hover:bg-surface-2 active:bg-press active:duration-0 disabled:hover:bg-transparent`}
+      className={`${widthClass} ${big ? "flex min-h-12 items-baseline justify-center gap-1" : "min-h-11 text-center text-base font-medium"} touch-manipulation rounded-md font-mono transition-colors duration-150 hover:bg-surface-2 active:bg-press active:duration-0 disabled:hover:bg-transparent`}
     >
       {big ? (
         <>
-          <span className="text-3xl leading-[3.25rem] font-semibold tracking-tight text-ink tabular-nums">{display}</span>
+          <span className="text-3xl leading-12 font-semibold tracking-tight text-ink tabular-nums">{display}</span>
           {unit ? <span className="font-sans text-sm font-medium text-muted">{unit}</span> : null}
         </>
       ) : (

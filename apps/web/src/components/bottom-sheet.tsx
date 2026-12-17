@@ -17,8 +17,18 @@ import { iconButtonClass } from "./form-bits";
 const SheetDismiss = createContext<() => void>(() => {});
 
 /** Close button for a sheet header: slides the sheet down the way it came, then calls the sheet's onClose. */
-export function SheetClose({ label = "Close" }: { label?: string }) {
+export function SheetClose({ label = "Close", text }: { label?: string; /** A word instead of the ✕, e.g. "Done" (feature 034). */ text?: string }) {
   const dismiss = useContext(SheetDismiss);
+  if (text)
+    return (
+      <button
+        type="button"
+        onClick={() => dismiss()}
+        className="inline-flex min-h-11 shrink-0 touch-manipulation items-center rounded-md bg-surface-2 px-4 text-base font-semibold text-ink transition-colors duration-150 hover:bg-line active:bg-line-strong active:duration-0"
+      >
+        {text}
+      </button>
+    );
   return (
     <button type="button" onClick={() => dismiss()} aria-label={label} className={iconButtonClass}>
       <X aria-hidden size={18} strokeWidth={1.75} />
@@ -44,6 +54,7 @@ export function BottomSheet({
   label,
   header,
   footer,
+  tall = false,
   children,
 }: {
   open: boolean;
@@ -58,6 +69,8 @@ export function BottomSheet({
   label: string;
   header: ReactNode;
   footer?: ReactNode;
+  /** Up to 92% of the visible viewport instead of 85%: the gym set logger, which must fit without scrolling (feature 034). */
+  tall?: boolean;
   children: ReactNode;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -212,7 +225,7 @@ export function BottomSheet({
         }}
         className="fixed inset-x-0 top-auto bottom-0 m-0 h-auto max-h-none w-full max-w-none overflow-hidden bg-transparent p-0 text-ink sm:mx-auto sm:max-w-lg"
       >
-        <div ref={panelRef} className="flex max-h-[85dvh] flex-col rounded-t-lg border border-b-0 border-line bg-surface">
+        <div ref={panelRef} className={`flex ${tall ? "max-h-[92dvh]" : "max-h-[85dvh]"} flex-col rounded-t-lg border border-b-0 border-line bg-surface`}>
           <div
             className="shrink-0 cursor-grab touch-none select-none px-4 pt-2 pb-3 active:cursor-grabbing"
             onPointerDown={onPointerDown}

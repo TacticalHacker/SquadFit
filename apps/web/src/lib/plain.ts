@@ -744,6 +744,15 @@ export const EQUIPMENT_COPY = {
 } as const;
 
 
+/** Feature 034: the short unit beside the weight of the set in focus; the chip's info tip has the full sentence. */
+export const EQUIPMENT_UNIT = {
+  dumbbell: "kg each",
+  barbell: "kg total",
+  cable: "kg stack",
+  machine: "kg",
+  bodyweight: "kg added",
+} as const;
+
 export const PAST_COPY = {
   title: (name: string) => `Your past ${name}:`,
   ask: "Was that…",

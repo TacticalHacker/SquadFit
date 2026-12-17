@@ -40,7 +40,7 @@ import {
   type UntickedChoice,
 } from "@calci/shared";
 import { prHaptic } from "@/lib/haptics";
-import { EQUIPMENT_COPY, OFFLINE_COPY, PAST_COPY, SYNC_COPY, TICK_COPY, UNTICKED_COPY, kg, prAnnounce, untickedTitle } from "@/lib/plain";
+import { EQUIPMENT_COPY, EQUIPMENT_UNIT, OFFLINE_COPY, PAST_COPY, SYNC_COPY, TICK_COPY, UNTICKED_COPY, kg, prAnnounce, untickedTitle } from "@/lib/plain";
 import { useGymSync } from "@/lib/gym-sync";
 import { send } from "@/lib/send";
 import { browserStorage, clearDraft, loadDraft, saveDraft } from "@/lib/gym-draft";
@@ -344,7 +344,7 @@ export function GymDrawer({
   const header = (
     <div className="flex items-start gap-3">
       <div className="min-w-0 flex-1">
-        <h2 className="truncate text-2xl leading-8 font-bold tracking-tight">{exercise.name}</h2>
+        <h2 className="truncate text-xl leading-7 font-bold tracking-tight">{exercise.name}</h2>
         <p className="text-xs text-muted">
           {MUSCLE_GROUP_LABELS[exercise.group]}
           {lastTop ? <span className="ml-2">{formatLast(lastTop)}</span> : null}
@@ -359,7 +359,7 @@ export function GymDrawer({
         </p>
         {state.mode === "strength" && state.rows.length > 1 ? (
           // Feature 033: how far through the exercise you are, at a glance (ticked green, in focus turmeric).
-          <div aria-hidden className="mt-2 flex gap-1">
+          <div aria-hidden className="mt-1.5 flex gap-1">
             {state.rows.map((r, i) => (
               <span
                 key={i}
@@ -369,71 +369,85 @@ export function GymDrawer({
           </div>
         ) : null}
       </div>
-      <SheetClose />
+      {/* Feature 034: strength's Done lives here, so the footer holds only the Tick button. Same path as Done was. */}
+      {strength && !locked ? <SheetClose text={SYNC_COPY.done} /> : <SheetClose />}
     </div>
   );
 
-  const footer = (
-    <div className="flex flex-col gap-2">
-      <PrSummaryLine preview={pr} baseline={baseline} volumeKg={totals.volumeKg}>
-        {totals.volumeKg !== null ? (
-          <>
-            <span className="font-semibold text-accent">{nf.format(totals.volumeKg)} kg</span> volume ·{" "}
-          </>
-        ) : null}
-        ~{totals.minutes} min · ~{totals.calories} kcal
-      </PrSummaryLine>
-      <p className="sr-only" aria-live="polite">
-        {/* A polite region reads only changes, so a PR is announced once and a restored draft isn't. */}
-        {pr ? prAnnounce(pr) : ""}
-      </p>
-      {locked ? (
-        <p className={`text-center ${noticeWarnClass}`}>This day can no longer be edited</p>
-      ) : (
+  const totalsLine = (
+    <>
+      {totals.volumeKg !== null ? (
         <>
-          {strength ? (
-            // Feature 031: the quiet save status, at a fixed height so Done never moves.
-            <p aria-live="polite" className={`min-h-4 text-center text-xs leading-4 ${unsent ? "text-warning" : "text-muted"}`}>
-              {sync.status === "saving" ? SYNC_COPY.saving : sync.status === "saved" ? SYNC_COPY.saved : unsent ? SYNC_COPY.unsent : ""}
-            </p>
-          ) : null}
-          {focusedRow && !focusedRow.completed ? (
-            // Feature 033: the set in focus is ticked here, where the thumb rests. Done steps back to second place.
-            <button
-              type="button"
-              onClick={() => tick(focused)}
-              className="flex min-h-16 w-full touch-manipulation items-center justify-center gap-2 rounded-lg bg-success px-4 text-lg font-bold text-on-success transition-opacity duration-150 active:opacity-85 active:duration-0"
-            >
-              <Check aria-hidden size={22} strokeWidth={2.25} />
-              {TICK_COPY.button(focused + 1)}
-            </button>
-          ) : null}
+          <span className="font-semibold text-accent">{nf.format(totals.volumeKg)} kg</span> volume ·{" "}
+        </>
+      ) : null}
+      ~{totals.minutes} min · ~{totals.calories} kcal
+    </>
+  );
+  const announce = (
+    <p className="sr-only" aria-live="polite">
+      {/* A polite region reads only changes, so a PR is announced once and a restored draft isn't. */}
+      {pr ? prAnnounce(pr) : ""}
+    </p>
+  );
+  const removeButton = exercise.entry ? (
+    <button type="button" onClick={remove} disabled={pending} className={`touch-manipulation ${dangerLinkClass}`}>
+      {confirmRemove ? "Tap again to remove from this day" : "Remove from this day"}
+    </button>
+  ) : null;
+
+  // Feature 034: strength's footer is one slim line (totals or the PR, and the save status) over the Tick button, so
+  // the set in focus fits on screen with Safari's toolbar showing. Done is in the header; Remove is under the sets.
+  const footer =
+    strength && !locked ? (
+      <div className="flex flex-col gap-2">
+        <div className="flex min-h-5 items-center gap-2">
+          <PrSummaryLine compact preview={pr} baseline={baseline} volumeKg={totals.volumeKg}>
+            {totalsLine}
+          </PrSummaryLine>
+          <span aria-live="polite" className={`shrink-0 text-xs ${unsent ? "font-medium text-warning" : "text-muted"}`}>
+            {sync.status === "saving" ? SYNC_COPY.saving : sync.status === "saved" ? SYNC_COPY.saved : unsent ? SYNC_COPY.notSent : ""}
+          </span>
+        </div>
+        {announce}
+        {focusedRow && !focusedRow.completed ? (
+          // Feature 033: the set in focus is ticked here, where the thumb rests.
           <button
             type="button"
-            onClick={save}
-            disabled={pending}
-            className={`min-h-12 w-full touch-manipulation text-base ${focusedRow && !focusedRow.completed ? secondaryButtonClass : buttonClass}`}
+            onClick={() => tick(focused)}
+            className="flex min-h-14 w-full touch-manipulation items-center justify-center gap-2 rounded-lg bg-success px-4 text-lg font-bold text-on-success transition-opacity duration-150 active:opacity-85 active:duration-0"
           >
-            {strength ? SYNC_COPY.done : pending ? "Saving…" : exercise.entry ? "Save changes" : "Save"}
+            <Check aria-hidden size={22} strokeWidth={2.25} />
+            {TICK_COPY.button(focused + 1)}
           </button>
-          {exercise.entry ? (
-            <button
-              type="button"
-              onClick={remove}
-              disabled={pending}
-              className={`touch-manipulation ${dangerLinkClass}`}
-            >
-              {confirmRemove ? "Tap again to remove from this day" : "Remove from this day"}
+        ) : (
+          <button type="button" onClick={save} disabled={pending} className={`min-h-12 w-full touch-manipulation text-base ${buttonClass}`}>
+            {SYNC_COPY.done}
+          </button>
+        )}
+      </div>
+    ) : (
+      <div className="flex flex-col gap-2">
+        <PrSummaryLine preview={pr} baseline={baseline} volumeKg={totals.volumeKg}>
+          {totalsLine}
+        </PrSummaryLine>
+        {announce}
+        {locked ? (
+          <p className={`text-center ${noticeWarnClass}`}>This day can no longer be edited</p>
+        ) : (
+          <>
+            <button type="button" onClick={save} disabled={pending} className={`min-h-12 w-full touch-manipulation text-base ${buttonClass}`}>
+              {pending ? "Saving…" : exercise.entry ? "Save changes" : "Save"}
             </button>
-          ) : null}
-        </>
-      )}
-    </div>
-  );
+            {removeButton}
+          </>
+        )}
+      </div>
+    );
 
   return (
     <>
-    <BottomSheet open onClose={close} onBeforeClose={beforeClose} label={`${exercise.name} sets`} header={header} footer={footer}>
+    <BottomSheet tall={strength} open onClose={close} onBeforeClose={beforeClose} label={`${exercise.name} sets`} header={header} footer={footer}>
       <div className="flex flex-col gap-3">
         {hasDraft && !locked ? (
           <div className="flex items-center gap-2 rounded-md border border-line bg-surface-2 px-3 py-1 text-sm text-ink">
@@ -484,6 +498,7 @@ export function GymDrawer({
             onTick={tick}
           />
         )}
+        {strength && !locked && removeButton ? <div className="flex justify-center">{removeButton}</div> : null}
       </div>
     </BottomSheet>
     <BottomSheet
@@ -586,6 +601,13 @@ function StrengthBody({
   const chip = state.equipment;
   const copy = chip ? EQUIPMENT_COPY[chip] : null;
   const canRemove = state.rows.length > 1 && !state.rows[state.rows.length - 1]!.completed;
+  // Feature 034: after a tick the next set comes into focus; with five or more sets on a small phone it may sit
+  // below the fold, so bring it into view (only as far as needed).
+  const focusedRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    focusedRef.current?.scrollIntoView?.({ block: "nearest", behavior: still ? "auto" : "smooth" });
+  }, [focused]);
   return (
     <>
       {chip ? (
@@ -602,14 +624,9 @@ function StrengthBody({
               {state.oneArm ? EQUIPMENT_COPY.oneArm : EQUIPMENT_COPY.bothArms}
             </button>
           ) : null}
+          {/* Feature 034: what the kg means sits behind this tip; the set in focus shows the short unit ("kg total"). */}
+          {copy ? <span className="-my-1 -mr-2"><InfoTip title={copy.header} text={copy.tip} /></span> : null}
         </div>
-      ) : null}
-
-      {copy ? (
-        <p className="-my-2 flex items-center text-sm text-ink-2">
-          <span className="min-w-0">{copy.header}</span>
-          <InfoTip title={copy.header} text={copy.tip} />
-        </p>
       ) : null}
       {/*
         Feature 033: one set is in focus (the next one to do, or one tapped to edit) with big steppers; the others are
@@ -627,8 +644,8 @@ function StrengthBody({
           const tickBox = <TickBox n={n} done={row.completed} disabled={disabled} onToggle={() => onTick(i)} />;
           if (i === focused) {
             return (
-              <li key={i} className="flex flex-col gap-2 rounded-lg border-2 border-accent-fill bg-surface p-3">
-                <div className="flex items-center gap-2">
+              <li key={i} ref={focusedRef} className="flex flex-col gap-1.5 rounded-lg border-2 border-accent-fill bg-surface px-2.5 pt-1 pb-2.5">
+                <div className="-mr-1.5 flex items-center gap-2">
                   <p className="eyebrow min-w-0 flex-1 text-accent">
                     Set {n}
                     {row.completed ? " · done" : i === nextOpen ? " · up next" : ""}
@@ -652,7 +669,7 @@ function StrengthBody({
                   >
                     <NumberField
                       big
-                      unit={weight === "BW" ? undefined : "kg"}
+                      unit={weight === "BW" ? undefined : chip ? EQUIPMENT_UNIT[chip] : "kg"}
                       value={row.weightKg}
                       display={weight}
                       field="weight"
@@ -694,7 +711,7 @@ function StrengthBody({
           return (
             <li
               key={i}
-              className={`flex min-h-14 items-center gap-1 rounded-lg pl-1 ${
+              className={`flex min-h-12 items-center gap-1 rounded-lg pl-1 ${
                 row.completed ? "bg-success/10" : row.touched === false ? "border border-dashed border-line-strong" : "border border-line"
               }`}
             >
