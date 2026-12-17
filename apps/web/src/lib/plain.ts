@@ -571,8 +571,33 @@ export const SYNC_COPY = {
 
 /** Feature 033: the big button that ticks the set in focus. */
 export const TICK_COPY = {
-  button: (n: number) => `Tick set ${n}`,
+  /** Feature 036: one big button logs the set in focus (the card's own box is gone until the set is done). */
+  button: (n: number) => `Log set ${n}`,
 } as const;
+
+/** Feature 036: the rest timer that starts after a set is logged (on this phone only). */
+export const REST_COPY = {
+  label: "Rest",
+  add: "+30s",
+  addLabel: "Add 30 seconds of rest",
+  skip: "Skip",
+  skipLabel: "Skip rest",
+  setting: "Rest timer",
+  off: "Off",
+  over: "Rest over",
+} as const;
+
+/** Feature 036: the set logger's ••• menu. */
+export const LOGGER_MENU_COPY = {
+  open: "More options",
+  title: "Options",
+  removeSet: (n: number) => `Remove set ${n}`,
+  removeDay: "Remove from this day",
+  confirmDay: "Tap again to remove from this day",
+} as const;
+
+/** Feature 036: m:ss for the rest timer. */
+export const restClock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 export const UNTICKED_COPY = {
   body: "Only ticked sets count.",

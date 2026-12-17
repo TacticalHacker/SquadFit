@@ -16,7 +16,7 @@ import { BrandLoader } from "@/components/brand";
 export const metadata = { title: "Workouts · SquadFit" };
 
 async function WorkoutsContent({ searchParams }: { searchParams: PageProps<"/workouts">["searchParams"] }) {
-  const { username, profile } = await requireProfile();
+  const { profile } = await requireProfile();
   const params = await searchParams;
   const raw = Array.isArray(params.date) ? params.date[0] : params.date;
   if (raw !== undefined && !DateSchema.safeParse(raw).success) redirect("/workouts");

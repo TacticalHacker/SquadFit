@@ -40,20 +40,23 @@ import {
   type UntickedChoice,
 } from "@calci/shared";
 import { prHaptic } from "@/lib/haptics";
-import { EQUIPMENT_COPY, EQUIPMENT_UNIT, OFFLINE_COPY, PAST_COPY, SYNC_COPY, TICK_COPY, UNTICKED_COPY, kg, prAnnounce, untickedTitle } from "@/lib/plain";
+import { EQUIPMENT_COPY, EQUIPMENT_UNIT, LOGGER_MENU_COPY, OFFLINE_COPY, PAST_COPY, REST_COPY, SYNC_COPY, TICK_COPY, UNTICKED_COPY, kg, prAnnounce, restClock, untickedTitle } from "@/lib/plain";
+import { REST_CHOICES, loadRest, restLeft, saveRest, type RestSeconds } from "@/lib/rest-timer";
 import { useGymSync } from "@/lib/gym-sync";
 import { send } from "@/lib/send";
 import { browserStorage, clearDraft, loadDraft, saveDraft } from "@/lib/gym-draft";
 import { answerPastLogs, removeGymEntry, saveGymEntry } from "@/server/actions/gym";
 import { confirmJump } from "@/server/actions/squad";
-import { AlertTriangle, Check, Minus, Plus, Star } from "lucide-react";
+import { AlertTriangle, Check, Ellipsis, Minus, Plus, Star, Timer } from "lucide-react";
 import { BottomSheet, SheetClose } from "./bottom-sheet";
-import { buttonClass, chipClass, dangerLinkClass, noticeErrorClass, noticeWarnClass, secondaryButtonClass } from "./form-bits";
+import { buttonClass, chipClass, dangerLinkClass, iconButtonClass, noticeErrorClass, noticeWarnClass, secondaryButtonClass } from "./form-bits";
 import { InfoTip } from "./info-tip";
 import { PrSummaryLine } from "./pr-badge";
 import { NumberField, Stepper } from "./stepper";
 
 const DRAFT_DEBOUNCE_MS = 300;
+/** Feature 036: the weight chips under the set in focus. */
+const WEIGHT_STEPS = [-2.5, 2.5, 5, 10] as const;
 const nf = new Intl.NumberFormat("en");
 const km = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
 
@@ -168,10 +171,23 @@ export function GymDrawer({
   const nextOpen = rows.findIndex((r) => !r.completed);
   const focused = picked !== null && picked < rows.length ? picked : nextOpen;
   const focusedRow = focused >= 0 ? rows[focused] : undefined;
+  // Feature 036: logging a set starts the rest timer when another set is still to do; unticking stops it.
+  const [restFor, setRestFor] = useState<RestSeconds>(() => loadRest(browserStorage()));
+  const [restEnd, setRestEnd] = useState<number | null>(null);
   const tick = (index: number) => {
+    const logging = rows[index] !== undefined && !rows[index]!.completed;
+    const othersOpen = rows.some((r, i) => i !== index && !r.completed);
     dispatch({ type: "toggleDone", index });
     if (index === focused) setPicked(null);
+    setRestEnd(logging && othersOpen && restFor > 0 ? Date.now() + restFor * 1000 : null);
   };
+  const chooseRest = (seconds: RestSeconds) => {
+    setRestFor(seconds);
+    saveRest(browserStorage(), seconds);
+    if (seconds === 0) setRestEnd(null);
+  };
+  // Feature 036: removes and the rest setting live behind ••• in the header.
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // Persist unsaved changes on the device, debounced (FR-023); a draft an automatic save couldn't send stays "unsent".
   // The "Unsaved draft" notice is only for a draft the drawer opened with, so it doesn't flicker between ticks.
@@ -334,6 +350,7 @@ export function GymDrawer({
     removeEntry();
   };
 
+  const canRemoveSet = state.mode === "strength" && state.rows.length > 1 && !state.rows[state.rows.length - 1]!.completed;
   const totals = drawerTotals(state, { ...exercise, bodyWeightKg });
   const savedElsewhere =
     hasDraft && exercise.entry !== null && initialDraft !== null && initialDraft.baseUpdatedAt !== exercise.entry.updatedAt;
@@ -369,8 +386,17 @@ export function GymDrawer({
           </div>
         ) : null}
       </div>
-      {/* Feature 034: strength's Done lives here, so the footer holds only the Tick button. Same path as Done was. */}
-      {strength && !locked ? <SheetClose text={SYNC_COPY.done} /> : <SheetClose />}
+      {/* Feature 036: ••• holds the removes and the rest timer; ✕ closes the same way Done did (ticks are saved). */}
+      {strength && !locked ? (
+        <span className="-mr-1.5 flex shrink-0 items-center">
+          <button type="button" aria-label={LOGGER_MENU_COPY.open} aria-haspopup="dialog" onClick={() => setMenuOpen(true)} className={iconButtonClass}>
+            <Ellipsis aria-hidden size={20} strokeWidth={1.75} />
+          </button>
+          <SheetClose label={SYNC_COPY.done} />
+        </span>
+      ) : (
+        <SheetClose />
+      )}
     </div>
   );
 
@@ -410,8 +436,16 @@ export function GymDrawer({
           </span>
         </div>
         {announce}
+        {restEnd !== null ? (
+          <RestPill
+            key={restEnd}
+            endsAt={restEnd}
+            onAdd={() => setRestEnd((e) => (e === null ? null : Math.max(e, Date.now()) + 30_000))}
+            onSkip={() => setRestEnd(null)}
+          />
+        ) : null}
         {focusedRow && !focusedRow.completed ? (
-          // Feature 033: the set in focus is ticked here, where the thumb rests.
+          // Feature 033: the set in focus is logged here, where the thumb rests.
           <button
             type="button"
             onClick={() => tick(focused)}
@@ -496,9 +530,9 @@ export function GymDrawer({
             nextOpen={nextOpen}
             onFocus={setPicked}
             onTick={tick}
+            lastSets={exercise.last?.sets ?? null}
           />
         )}
-        {strength && !locked && removeButton ? <div className="flex justify-center">{removeButton}</div> : null}
       </div>
     </BottomSheet>
     <BottomSheet
@@ -527,6 +561,58 @@ export function GymDrawer({
     >
       <p className="text-sm text-muted">{UNTICKED_COPY.body}</p>
     </BottomSheet>
+    {strength && !locked ? (
+      <BottomSheet
+        open={menuOpen}
+        onClose={() => {
+          setMenuOpen(false);
+          setConfirmRemove(false);
+        }}
+        label={`${exercise.name} ${LOGGER_MENU_COPY.title}`}
+        header={
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="min-w-0 truncate text-base font-semibold">{exercise.name}</h2>
+            <SheetClose />
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-4 pb-2">
+          <section aria-label={REST_COPY.setting} className="flex flex-col gap-2">
+            <p className="text-sm font-medium text-ink">{REST_COPY.setting}</p>
+            <div role="group" aria-label={REST_COPY.setting} className="flex flex-wrap gap-2">
+              {REST_CHOICES.map((sec) => (
+                <button key={sec} type="button" aria-pressed={sec === restFor} onClick={() => chooseRest(sec)} className={chipClass(sec === restFor, true)}>
+                  {sec === 0 ? REST_COPY.off : restClock(sec)}
+                </button>
+              ))}
+            </div>
+          </section>
+          {canRemoveSet || exercise.entry ? (
+            <div className="flex flex-col items-start gap-1 border-t border-line pt-3">
+              {canRemoveSet ? (
+                // Only an unticked last set: a done set is never dropped by accident.
+                <button
+                  type="button"
+                  onClick={() => {
+                    dispatch({ type: "removeSet" });
+                    setMenuOpen(false);
+                  }}
+                  className="flex min-h-11 touch-manipulation items-center gap-2 rounded-md text-base text-ink transition-colors duration-150 active:bg-press active:duration-0"
+                >
+                  <Minus aria-hidden size={18} strokeWidth={1.75} />
+                  {LOGGER_MENU_COPY.removeSet(state.rows.length)}
+                </button>
+              ) : null}
+              {exercise.entry ? (
+                <button type="button" onClick={remove} disabled={pending} className={`touch-manipulation ${dangerLinkClass}`}>
+                  {confirmRemove ? LOGGER_MENU_COPY.confirmDay : LOGGER_MENU_COPY.removeDay}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </BottomSheet>
+    ) : null}
     </>
   );
 }
@@ -582,6 +668,7 @@ function StrengthBody({
   nextOpen,
   onFocus,
   onTick,
+  lastSets,
 }: {
   state: DrawerState;
   /** Feature 029: the chips this exercise offers. */
@@ -597,10 +684,11 @@ function StrengthBody({
   nextOpen: number;
   onFocus: (index: number) => void;
   onTick: (index: number) => void;
+  /** Feature 036: last session's sets, shown as "Last: 80 kg × 10" on the set in focus. */
+  lastSets: NonNullable<GymExerciseView["last"]>["sets"];
 }) {
   const chip = state.equipment;
   const copy = chip ? EQUIPMENT_COPY[chip] : null;
-  const canRemove = state.rows.length > 1 && !state.rows[state.rows.length - 1]!.completed;
   // Feature 034: after a tick the next set comes into focus; with five or more sets on a small phone it may sit
   // below the fold, so bring it into view (only as far as needed).
   const focusedRef = useRef<HTMLLIElement>(null);
@@ -656,7 +744,9 @@ function StrengthBody({
                       New best
                     </span>
                   ) : null}
-                  {tickBox}
+                  {lastSets?.[i] && !row.completed ? <span className="shrink-0 text-xs text-muted tabular-nums">{formatLast(lastSets[i]!)}</span> : null}
+                  {/* Feature 036: the footer's Log button logs this set; the box only comes back to untick a done set. */}
+                  {row.completed ? tickBox : null}
                 </div>
                 <div className="rounded-md bg-surface-2 p-1">
                   <Stepper
@@ -680,6 +770,24 @@ function StrengthBody({
                       onError={onError}
                     />
                   </Stepper>
+                  {/* Feature 036: one tap for the usual plate jumps (2.5 / 5 / 10, in this set's unit). */}
+                  <div role="group" aria-label={`Set ${n} weight steps`} className="mt-1 grid grid-cols-4 gap-1">
+                    {WEIGHT_STEPS.map((d) => {
+                      const next = Math.round((row.weightKg + d) * 100) / 100;
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          disabled={disabled || next < 0 || next > GYM_MAX_WEIGHT}
+                          aria-label={`${d < 0 ? "Take" : "Add"} ${Math.abs(d)} kg ${d < 0 ? "from" : "to"} set ${n}`}
+                          onClick={() => dispatch({ type: "setWeight", index: i, value: next })}
+                          className="min-h-11 touch-manipulation rounded-md bg-surface font-mono text-sm font-semibold text-ink-2 tabular-nums transition-colors duration-150 active:bg-press active:duration-0 disabled:opacity-40"
+                        >
+                          {d < 0 ? `−${Math.abs(d)}` : `+${d}`}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
                 <div className="rounded-md bg-surface-2 p-1">
                   <Stepper
@@ -746,17 +854,6 @@ function StrengthBody({
             >
               <Plus aria-hidden size={16} strokeWidth={1.75} />
               Add set
-            </button>
-          ) : null}
-          {canRemove ? (
-            // Only an unticked last set: a done set is never dropped by accident.
-            <button
-              type="button"
-              onClick={() => dispatch({ type: "removeSet" })}
-              className="flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-md px-3 text-sm text-muted transition-colors duration-150 hover:bg-press hover:text-ink active:bg-press active:duration-0"
-            >
-              <Minus aria-hidden size={16} strokeWidth={1.75} />
-              Remove set {state.rows.length}
             </button>
           ) : null}
         </div>
@@ -949,6 +1046,39 @@ function TreadmillFields({
           )}
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Feature 036: the rest countdown after a set is logged. It counts from a fixed end time, so it stays right after
+ * the phone was locked; at zero it buzzes once (where the phone allows) and folds away.
+ */
+function RestPill({ endsAt, onAdd, onSkip }: { endsAt: number; onAdd: () => void; onSkip: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  const left = restLeft(endsAt, now);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    if (left > 0) return;
+    navigator.vibrate?.(200);
+    onSkip();
+  }, [left, onSkip]);
+  return (
+    <div role="timer" aria-label={`${REST_COPY.label} ${restClock(left)}`} className="flex min-h-12 items-center gap-2 rounded-lg bg-accent-soft pl-3">
+      <Timer aria-hidden size={18} strokeWidth={1.75} className="shrink-0 text-accent" />
+      <span className="text-sm font-medium text-ink-2">{REST_COPY.label}</span>
+      <span className="font-mono text-xl font-semibold text-accent tabular-nums">{restClock(left)}</span>
+      <span className="ml-auto flex">
+        <button type="button" aria-label={REST_COPY.addLabel} onClick={onAdd} className="min-h-11 touch-manipulation rounded-md px-3 text-sm font-semibold text-ink transition-colors duration-150 active:bg-press active:duration-0">
+          {REST_COPY.add}
+        </button>
+        <button type="button" aria-label={REST_COPY.skipLabel} onClick={onSkip} className="min-h-11 touch-manipulation rounded-md px-3 text-sm font-semibold text-ink transition-colors duration-150 active:bg-press active:duration-0">
+          {REST_COPY.skip}
+        </button>
+      </span>
     </div>
   );
 }
