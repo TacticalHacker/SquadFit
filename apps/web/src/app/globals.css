@@ -272,47 +272,12 @@ dialog::backdrop {
   animation: sf-ring 1.6s ease-in-out infinite;
 }
 
-/* Feature 032: header string lights (opacity only; still with reduced motion via the global rule). */
-@keyframes sf-twinkle {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.3;
-  }
-}
-.twinkle {
-  animation: sf-twinkle 2.4s ease-in-out infinite;
-}
-
-/* Feature 032: continuous snowfall behind the page. Each flake falls past the screen, swaying once on the way. */
-@keyframes sf-snow {
-  from {
-    transform: translate(0, 0);
-  }
-  50% {
-    transform: translate(var(--flake-dx, 12px), 52vh);
-  }
-  to {
-    transform: translate(0, 104vh);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition-duration: 0s !important;
     animation-duration: 0s !important;
-  }
-}
-
-/* Must follow the rule above: with reduced motion the flakes show still, spread over the screen (feature 032). */
-@media (prefers-reduced-motion: reduce) {
-  .snow-flake {
-    top: var(--flake-y, 0) !important;
-    animation: none !important;
   }
 }
 

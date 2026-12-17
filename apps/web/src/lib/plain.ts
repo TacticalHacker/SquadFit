@@ -1,5 +1,5 @@
 import { formatSetShort, isOneArm, variantOf, type SetVariant } from "@calci/shared";
-import type { Club, NotificationView, PointType, ReactionType, Season, ShareRowDto, SquadFeedItem, TitleId } from "@calci/shared";
+import type { Club, NotificationView, PointType, ReactionType, ShareRowDto, SquadFeedItem, TitleId } from "@calci/shared";
 
 /**
  * Feature 013: every squad-area phrase in one place, written for someone who has never been to a gym. Always with
@@ -571,8 +571,33 @@ export const SYNC_COPY = {
 
 /** Feature 033: the big button that ticks the set in focus. */
 export const TICK_COPY = {
-  button: (n: number) => `Tick set ${n}`,
+  /** Feature 036: one big button logs the set in focus (the card's own box is gone until the set is done). */
+  button: (n: number) => `Log set ${n}`,
 } as const;
+
+/** Feature 036: the rest timer that starts after a set is logged (on this phone only). */
+export const REST_COPY = {
+  label: "Rest",
+  add: "+30s",
+  addLabel: "Add 30 seconds of rest",
+  skip: "Skip",
+  skipLabel: "Skip rest",
+  setting: "Rest timer",
+  off: "Off",
+  over: "Rest over",
+} as const;
+
+/** Feature 036: the set logger's ••• menu. */
+export const LOGGER_MENU_COPY = {
+  open: "More options",
+  title: "Options",
+  removeSet: (n: number) => `Remove set ${n}`,
+  removeDay: "Remove from this day",
+  confirmDay: "Tap again to remove from this day",
+} as const;
+
+/** Feature 036: m:ss for the rest timer. */
+export const restClock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 export const UNTICKED_COPY = {
   body: "Only ticked sets count.",
@@ -808,21 +833,3 @@ export const proteinTipLine = (lo: number, hi: number) => `Window's open. Aim fo
 export const fastingRecapLine = (hit: number) => `Last week: fasting window hit ${hit}/7 days.`;
 /** Sheet line. */
 export const fastingLast7Line = (hit: number) => `Window hit ${hit} of the last 7 days.`;
-
-/** Feature 032: the December / New Year greeting. Emoji are allowed here for the season only. */
-export const SEASON_COPY = { hide: "Hide greeting", snow: "Snowfall" } as const;
-
-export function seasonGreetingText({ phase, greeting }: Season, displayName: string): string {
-  switch (greeting?.kind) {
-    case "countdown":
-      return `${phase === "new_year" ? "✨" : "🎄"} December · ${greeting.daysLeft} ${greeting.daysLeft === 1 ? "day" : "days"} left in ${greeting.year}`;
-    case "christmas":
-      return `🎄 Merry Christmas, ${displayName}`;
-    case "year_end":
-      return `✨ Last session of ${greeting.year}?`;
-    case "new_year":
-      return `🎆 Happy New Year, ${displayName}. First session of ${greeting.year}.`;
-    default:
-      return "";
-  }
-}

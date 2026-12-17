@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { MUSCLE_GROUPS, MUSCLE_GROUP_LABELS, type MuscleGroup } from "@calci/shared";
 
 /** Sticky, sideways-scrolling muscle-group tab bar with underlines (FR-003). Only this bar scrolls sideways, never the page. */
@@ -12,20 +12,23 @@ export function MusclePills({
   onChange,
   dimmed,
   showToday,
+  lead,
 }: {
   value: GymTab;
   onChange: (g: GymTab) => void;
   dimmed: boolean;
   /** Offer the "Today" tab (only once something is logged or drafted on this day). */
   showToday: boolean;
+  /** Feature 036: a button kept at the start of the bar, outside the sideways scroll (the search button). */
+  lead?: ReactNode;
 }) {
   const tabs: readonly GymTab[] = showToday ? ["today", ...MUSCLE_GROUPS] : MUSCLE_GROUPS;
   const selected = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     selected.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [value]);
-  return (
-    <div role="group" aria-label="Muscle group" className="no-scrollbar fade-right -mx-4 flex snap-x overflow-x-auto px-2">
+  const bar = (
+    <div role="group" aria-label="Muscle group" className={`no-scrollbar fade-right flex snap-x overflow-x-auto px-2 ${lead ? "min-w-0 flex-1 pl-0" : "-mx-4"}`}>
       {tabs.map((g) => {
         const active = g === value && !dimmed;
         return (
@@ -43,6 +46,13 @@ export function MusclePills({
           </button>
         );
       })}
+    </div>
+  );
+  if (!lead) return bar;
+  return (
+    <div className="-mx-4 flex items-center pl-2">
+      {lead}
+      {bar}
     </div>
   );
 }
