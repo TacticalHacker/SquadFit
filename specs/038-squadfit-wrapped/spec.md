@@ -72,6 +72,10 @@ Owner defaults, chosen so the feature fits the date. The owner may change any of
 - Q: Besides the `/squad` card, is Wrapped announced on the Workouts screen? → A: **Yes, one line in the Workouts
   squad strip** ("Your 2026 Wrapped is here") that opens `/wrapped`, shown until the member opens Wrapped on that
   phone (same flag). No notification and no server work.
+- Plan-time change (`/speckit-plan`, for the owner to confirm): **Skip** and **Turn off roasts** save "off", and the
+  opt-in card shows whenever the choice isn't "on" (FR-024). As drafted, only an unset choice showed the opt-in, so a
+  member who skipped or turned roasts off could never get them back. "Turn it off any time" still holds within a
+  visit; the next visit just asks again.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -216,7 +220,8 @@ Workouts squad strip also carries a "Your 2026 Wrapped is here" line, because mo
   a full card ("Your 2026 Wrapped is here"); afterwards it is a one-line "Replay your 2026 Wrapped" row in the same
   place. The "opened" flag is kept on the phone only, per member; nothing is stored on the server.
 - **FR-005**: While open and until the member has opened Wrapped on this phone, the Workouts squad strip (both tabs,
-  today only, folded or open) shows a "Your 2026 Wrapped is here" line that opens `/wrapped`. The strip shows for this
+  today only, folded or open) shows a "Your 2026 Wrapped is here" line that opens `/wrapped`, in place of the folded
+  summary text so the strip never changes height under the gym list. The strip shows for this
   line even when it has nothing else to show. If the strip itself can't load, nothing replaces it; the `/squad` card
   remains the way in.
 

@@ -61,3 +61,14 @@ Handler (`squad-wrapped-get.test.ts`, in-memory fakes):
 7. **Fit and motion**: every card fits 360 × 780 with Safari's toolbar showing (SC-003); with Reduce Motion on, the race
    steps through still frames. First card shows in under 2 s on a throttled 4G profile (SC-004).
 8. **Logs**: CloudWatch `/calci/dev/api`, `filter @logStream like /squad-raids/`: no names, days or roast text.
+
+## Go-live check (entry points)
+
+`pulse.wrappedOpen` ignores preview, so the `/squad` card and the strip line (US4, P1) can't show on a deployed stage
+before 30 Dec. **Owner to choose one** before `/speckit-tasks`:
+
+- **(a) Dev-only open-date override**: an optional env var (e.g. `WRAPPED_OPENS_ON`) set only on the dev stage's
+  `squad-raids` function and read by `isWrappedOpen`'s callers, so the 28 Dec device test can see the card and strip line.
+  Absent in prod; costs one CDK line and a guarded read.
+- **(b) Live check at opening**: on 30 Dec just after 00:00 squad time, open `/squad` and Workouts on a phone and run
+  step 1 against prod.

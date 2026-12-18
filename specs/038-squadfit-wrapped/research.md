@@ -121,6 +121,9 @@ another member's data. Roasts read only the caller's own partition.
 - `error.tsx` gives the "Try again" screen (the `(app)` boundary doesn't cover this segment), styled dark, with ✕ back to
   `/squad`.
 - The proxy already gates every path outside `PUBLIC_PATHS`, so `/wrapped` is members-only with no proxy change.
+- `LeagueBadgesProvider` lives only in `(app)/layout.tsx`; outside it the context default is `NO_LEAGUE_BADGES` (no
+  throw). Wrapped avatars are rendered **without** `userId`, so no league crown or title shows. The only crown on the
+  race is the race leader's (FR-013/FR-031), drawn by the race card itself.
 
 **Rationale**: FR-032 (no app header or bottom tab bar): `(app)/layout.tsx` always renders both.
 
@@ -143,7 +146,10 @@ hex in Wrapped components (breaks the "colours only as CSS variables" rule).
 
 **Decision**: A Wrapped-only `IBM_Plex_Sans({ weight: "700", subsets: ["latin"], variable: "--font-plex-sans-display" })`
 declared in `app/wrapped/fonts.ts` and applied on the Wrapped root. Big numbers use `font-[family-name:var(--font-plex-sans-display)] font-bold`.
-`loadShareFonts` gains an optional display family, loaded at 700 before `drawWrapped` runs.
+`loadShareFonts` gains an optional `root` element argument. It reads `--font-plex-sans-display` with
+`getComputedStyle(root)` (the variable is set on the Wrapped root, **not** on `body`, so reading `body` would return
+empty), and runs `document.fonts.load("700 40px <that hashed family>")` before `drawWrapped`. The share card passes its
+Wrapped root element; existing callers pass nothing and keep their behaviour.
 
 **Rationale**: Plex Sans stops at 700, and only 400/500/600 are loaded today. Adding 700 to the root declaration would
 add a font file to every page's preload. A segment-local declaration loads only on `/wrapped` (SC-004 stays about
@@ -161,10 +167,16 @@ differs between canvas and DOM).
   card shows unless the value is `on`, so "off" is never a dead end (spec FR-024).
 
 `WrappedCard` on `/squad` is a client component. Its **server snapshot is the one-line "Replay" row**, so after
-hydration only an unseen member's card grows into the full card (a single shift at the top of the page, before they
-interact). Members who have watched see no shift on later visits, which covers most of the 33 days. The strip line's
-server snapshot is "hidden", so it only appears after hydration, in a row the strip already reserves (no shift within the
-list). `username` is passed from the server pages (`requireProfile()` already returns it).
+hydration only an unseen member's card grows into the full card. That is a single shift at the top of the page, before
+they interact, and it is accepted. Members who have watched see no shift on later visits, which covers most of the
+33 days.
+
+The strip must not move the gym list on the gym floor. While Wrapped is open and unseen, the Wrapped line **replaces
+the folded strip's 44 px summary text** (same row, same height), and the faces and chevron stay. The strip's server
+snapshot is "unseen", so for a member who has watched, hydration only swaps that row's text back to the normal summary:
+no height change. The one remaining shift is rare and accepted. If the strip would otherwise render nothing (no other
+members, raid, program or prompt), it is server-rendered for the Wrapped line and disappears after hydration for a
+member who has watched. `username` is passed from the server pages (`requireProfile()` already returns it).
 
 **Rationale**: The spec and the owner's draft keep both choices on the phone and nothing on the server. This is
 the same mechanism the app already uses.

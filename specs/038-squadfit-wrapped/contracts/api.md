@@ -78,7 +78,7 @@ SquadPulse = {
 | `/wrapped` | Story player. `notFound()` on 404 `NOT_OPEN`. Full screen, forced dark, own `error.tsx`. ✕ → `/squad`. |
 | `/wrapped?preview=1` | Same, passing `preview=1` to the API (works only for admins). |
 | `/squad` | `WrappedCard` first while `pulse.wrappedOpen`: full card until `sf:wrapped:seen:v1:<username>` is set, then a one-line "Replay your 2026 Wrapped" row. |
-| `/workouts/gym`, `/workouts` | `SquadStrip` shows "Your 2026 Wrapped is here" while `wrappedOpen` and the seen flag is unset; the strip renders for it even when it has nothing else to show. |
+| `/workouts/gym`, `/workouts` | `SquadStrip` shows "Your 2026 Wrapped is here" in place of its folded summary text (same row, same height) while `wrappedOpen` and the seen flag is unset; the strip renders for it even when it has nothing else to show. |
 
 ## Share image (browser only)
 
@@ -92,7 +92,8 @@ WrappedShareInput = {
   dots: { x: number /* 0–1, by final place only */, isYou: boolean }[] | null,
   roast: { big: string, unit: string, line: string } | null,
   show: { place: boolean, days: boolean, roast: boolean },
-  fonts: ShareFonts & { display: string },  // Plex Sans 700 loaded before drawing
+  fonts: ShareFonts & { display: string },  // hashed family read from the Wrapped root's --font-plex-sans-display
+                                            // (not body); "700" loaded via document.fonts.load before drawing
 }
 ```
 
