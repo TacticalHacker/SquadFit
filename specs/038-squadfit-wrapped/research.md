@@ -177,7 +177,8 @@ differs between canvas and DOM).
 
 **Decision**: Both live in `localStorage`, keyed per member, read with `useSyncExternalStore` (the app's pattern for
 `sf:squadstrip:v1`, `sf:musclemap:v1`, raid stamps):
-- `sf:wrapped:seen:v1:<username>` = `1`, written when the story player mounts;
+- `sf:wrapped:seen:v1:<username>` = `1`, written when the story player mounts, except in an admin preview
+  (`preview: true`), so an admin who previewed before 30 Dec still sees the full card on launch day;
 - `sf:wrapped:roast:v1:<username>` = `on` | `off`. Roast me saves `on`; Skip and Turn off roasts save `off`. The opt-in
   card shows only while the key is unset, so "off" sticks and is never asked again (owner decision). The way back is
   the **Turn roasts on** link on the share card (spec FR-024, R12).

@@ -91,7 +91,7 @@ counted set with primary in {quads, hamstrings, glutes, calves}; chest/back day 
 
 | Key | Values | Written | Read |
 |---|---|---|---|
-| `sf:wrapped:seen:v1:<username>` | `1` | when the story player mounts | `/squad` `WrappedCard` (full card vs. replay row), Workouts `SquadStrip` (line shown until set) |
+| `sf:wrapped:seen:v1:<username>` | `1` | when the story player mounts (not in an admin preview) | `/squad` `WrappedCard` (full card vs. replay row), Workouts `SquadStrip` (line shown until set) |
 | `sf:wrapped:roast:v1:<username>` | `on` \| `off` | Roast me, Turn roasts on (on) / Skip, Turn off roasts (off) | story player: opt-in only while unset ("off" sticks); roast cards only while `on`; "Turn roasts on" link on Share while not `on` |
 
 ## State: the open window (derived, no stored state)
