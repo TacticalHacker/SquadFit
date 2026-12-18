@@ -66,6 +66,12 @@ Owner defaults, chosen so the feature fits the date. The owner may change any of
 - Q: Where do other runners' dots go on the share image? → A: **Spaced evenly by finishing place**, never at their
   totals, so no other member's workout count leaves the app and constitution VI needs no amendment (owner, after
   `/speckit-specify`).
+- Q: Once a member has watched Wrapped, what does the `/squad` card do for the rest of the window? → A: It **folds to
+  a one-line "Replay your 2026 Wrapped" row**, still first on `/squad`, after the member has opened Wrapped once. The
+  "opened" flag is kept on the phone, so a member on a new device sees the full card once more.
+- Q: Besides the `/squad` card, is Wrapped announced on the Workouts screen? → A: **Yes, one line in the Workouts
+  squad strip** ("Your 2026 Wrapped is here") that opens `/wrapped`, shown until the member opens Wrapped on that
+  phone (same flag). No notification and no server work.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -150,7 +156,9 @@ days, an anonymous race line and, if roasts are on, one roast.
 
 ### User Story 4 - Find it (Priority: P1)
 
-From 30 Dec to 31 Jan, a "Your 2026 Wrapped is here" card sits first on `/squad` and opens `/wrapped`.
+From 30 Dec to 31 Jan, a "Your 2026 Wrapped is here" card sits first on `/squad` and opens `/wrapped`. Once the member
+has opened it, it folds to a one-line "Replay your 2026 Wrapped" row so the league is back near the top. Until then, the
+Workouts squad strip also carries a "Your 2026 Wrapped is here" line, because most members land on the Gym tab.
 
 **Why this priority**: Without a way in, nobody sees the rest; it also gates the whole feature to its dates.
 
@@ -163,6 +171,11 @@ From 30 Dec to 31 Jan, a "Your 2026 Wrapped is here" card sits first on `/squad`
    admins can open `/wrapped?preview=1`.
 2. **Given** it's after 31 Jan, **Then** the card is gone and `/wrapped` returns 404 (admin preview still works).
 3. **Given** the member closes Wrapped (✕), **Then** they return to `/squad`.
+4. **Given** the member has opened Wrapped once on this phone, **When** they open `/squad` again, **Then** the card is
+   a one-line "Replay your 2026 Wrapped" row, still first, and tapping it opens `/wrapped`.
+5. **Given** Wrapped is open and the member hasn't opened it on this phone, **When** they open Workouts (either tab,
+   today), **Then** the squad strip shows "Your 2026 Wrapped is here", which opens `/wrapped`; after they've opened
+   Wrapped the line is gone.
 
 ### Edge Cases
 
@@ -199,6 +212,13 @@ From 30 Dec to 31 Jan, a "Your 2026 Wrapped is here" card sits first on `/squad`
 - **FR-002**: Wrapped is open from 2026-12-30 00:00 to 2027-01-31 23:59 in the squad timezone. The dates are one
   constant, so it opens and closes by itself without a deploy.
 - **FR-003**: Admins may open it at any time with `?preview=1`; preview is refused for everyone else.
+- **FR-004**: While open, `/squad` shows the Wrapped card first. Until the member has opened Wrapped on this phone it is
+  a full card ("Your 2026 Wrapped is here"); afterwards it is a one-line "Replay your 2026 Wrapped" row in the same
+  place. The "opened" flag is kept on the phone only, per member; nothing is stored on the server.
+- **FR-005**: While open and until the member has opened Wrapped on this phone, the Workouts squad strip (both tabs,
+  today only, folded or open) shows a "Your 2026 Wrapped is here" line that opens `/wrapped`. The strip shows for this
+  line even when it has nothing else to show. If the strip itself can't load, nothing replaces it; the `/squad` card
+  remains the way in.
 
 **Ghost race**
 
@@ -251,8 +271,9 @@ From 30 Dec to 31 Jan, a "Your 2026 Wrapped is here" card sits first on `/squad`
   says it uses sets with a saved time.
 - **FR-023**: Roast text MUST NOT reference body, weight, appearance, food, calories, steps, health or other members.
   New roasts are added only as a new id + rule + wording; no free text, no AI.
-- **FR-024**: The choice is kept on the phone per member (on | off); unset shows the opt-in card. **Turn off roasts**
-  is on every roast card.
+- **FR-024**: The choice is kept on the phone per member (on | off). **Roast me** saves on; **Skip** and **Turn off
+  roasts** save off. The opt-in card shows whenever the choice isn't on (unset or off), so a member who skipped can
+  still change their mind next time; on skips it. **Turn off roasts** is on every roast card.
 
 **Story player**
 
@@ -353,7 +374,9 @@ for other years, push notifications, the "Squad names" share chip.
 
 ## Planning input (owner decisions, for `/speckit-plan`)
 
-Kept from the owner's draft so the plan can use them; these are implementation choices, not requirements.
+Kept from the owner's draft so the plan can use them; these are implementation choices, not requirements. Where
+`/speckit-plan` changed one, the bullet says so; [plan.md](plan.md) and [research.md](research.md) are the
+current design.
 
 **Data available** (checked against `main` at 3fe09a2 on 2026-12-18)
 
@@ -379,7 +402,8 @@ Kept from the owner's draft so the plan can use them; these are implementation c
   `{ year, period: { start, end, weeks: [{ start, end }] }, race: { runners: [{ userId, displayName, avatarUrl, isYou, weekly: number[], place, total }], leadChanges } | null, you: { inRace, hidden, total, place | null }, roasts: [{ id, stat, figures }] }`.
   Running totals, leaders, captions and "Your race" are derived in the browser from `weekly` with the shared pure
   functions, so server and client never disagree (the server's `place`/`total`/`leadChanges` are the authority; a test
-  checks the shared function's final week equals them).
+  checks the shared function's final week equals them). *Plan: roasts are a strict union on `id` with typed figures
+  instead of `{ stat, figures }`, plus a `preview` flag (research R6, [contracts/api.md](contracts/api.md)).*
 - Runners come from the `SQUADSTATS` reads the league already does (one item per member). Roasts read the caller's own
   entries for the period (one query on `USER#<sub>` `ENTRY#` between the dates).
 - Roast choice key: `localStorage` `sf:wrapped:roast:v1:<username>` = `on` | `off`.
@@ -393,10 +417,15 @@ Kept from the owner's draft so the plan can use them; these are implementation c
 - `services/api/src/handlers/squad-wrapped-get.ts` (new), dispatched from `squad-raids.ts`; route in
   `infra/lib/api-stack.ts` with `.also(...)` on the squad-raids route.
 - `apps/web/src/app/(app)/wrapped/page.tsx` + `components/wrapped/*` (story player, race, your race, roast, share).
+  *Plan: `app/wrapped/` as its own segment, outside `(app)`, so it is full screen (research R7).*
 - `apps/web/src/lib/plain.ts`: `WRAPPED_COPY` (all text). `lib/share-render.ts`: `drawWrapped` (load Plex Sans 700
   before drawing, like the existing share card).
 - Fonts: add weight 700 to the Plex Sans `next/font` declaration in `app/layout.tsx` (or a Wrapped-only declaration).
-- `/squad` page: `WrappedCard` first while open.
+- `/squad` page: `WrappedCard` first while open (full card, or the one-line replay row once the phone has the
+  opened flag, e.g. `localStorage` `sf:wrapped:seen:v1:<username>`).
+- `components/squad-strip.tsx`: the "Your 2026 Wrapped is here" line while open and unseen (same flag); the strip's
+  "nothing to show" early return must let it through. *Plan: the web never gets the squad timezone, so the strip and
+  `/squad` read a new `wrappedOpen` flag on `GET /squad/pulse` (research R4).*
 - CLAUDE.md: add a "SquadFit Wrapped (feature 038)" section.
 
 **Delivery plan (target 30 Dec)**
