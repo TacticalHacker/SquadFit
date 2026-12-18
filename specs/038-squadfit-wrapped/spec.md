@@ -225,7 +225,8 @@ Workouts squad strip also carries a "Your 2026 Wrapped is here" line, because mo
 - **FR-003**: Admins may open it at any time with `?preview=1`; preview is refused for everyone else.
 - **FR-004**: While open, `/squad` shows the Wrapped card first. Until the member has opened Wrapped on this phone it is
   a full card ("Your 2026 Wrapped is here"); afterwards it is a one-line "Replay your 2026 Wrapped" row in the same
-  place. The "opened" flag is kept on the phone only, per member; nothing is stored on the server.
+  place. The "opened" flag is kept on the phone only, per member; nothing is stored on the server. An admin's
+  preview outside the window (`?preview=1`) doesn't count as opening it.
 - **FR-005**: While open and until the member has opened Wrapped on this phone, the Workouts squad strip (both tabs,
   today only, folded or open) shows a "Your 2026 Wrapped is here" line that opens `/wrapped`, in place of the folded
   summary text so the strip never changes height under the gym list. The strip shows for this
