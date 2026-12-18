@@ -22,7 +22,10 @@ data that already exists.
   The share image is drawn by a new `drawWrapped` (other runners as unnamed dots spaced by place) and shared through
   the program-finale flow.
 - **Phone-only state**: `sf:wrapped:seen:v1:<username>` (card → replay row, strip line off) and
-  `sf:wrapped:roast:v1:<username>`.
+  `sf:wrapped:roast:v1:<username>` (opt-in only while unset; "off" sticks; a "Turn roasts on" link on the share card).
+- **Testing the way in before launch**: a dev-stage-only `WRAPPED_OPENS_ON` env var on `squad-raids` moves the opening
+  date, so the 28 Dec device test sees the `/squad` card and strip line on dev. Prod can't be overridden (stack test).
+  Plus a live check on prod just after 00:00 on 30 Dec.
 
 See [research.md](research.md) (R1–R15), [data-model.md](data-model.md), [contracts/api.md](contracts/api.md),
 [quickstart.md](quickstart.md).
@@ -40,8 +43,12 @@ See [research.md](research.md) (R1–R15), [data-model.md](data-model.md), [cont
 **Testing**: Vitest, lean-test rule (constitution III):
 - `packages/shared/src/domain/wrapped.test.ts`: period and clamp, window edges, race/ties/lead changes, caption
   priority, gap, comeback, lanes, share dots, every roast's fire/no-fire boundary.
-- `services/api/test/squad-wrapped-get.test.ts`: window and admin preview, hidden caller/member privacy, roasts own-only.
-- Stack test unchanged (≤ 500). No UI, copy or styling tests.
+- `services/api/test/squad-wrapped-get.test.ts`: window and admin preview, hidden caller/member privacy, roasts own-only,
+  the dev open-date override.
+- `services/api/test/squad-pulse.test.ts`: one case for `wrappedOpen` (window edges, override).
+- `infra/test/stacks.test.ts`: one case: only dev's `squad-raids` has `WRAPPED_OPENS_ON`; prod config has none. Budget
+  check unchanged (≤ 500).
+- No UI, copy or styling tests.
 
 **Target Platform**: AWS Lambda (arm64) + Amplify-hosted Next.js; phones first (iPhone Safari 402 × 874, Galaxy S25
 Chrome 360 × 780).
@@ -61,6 +68,7 @@ Chrome 360 × 780).
   anything about body, weight, food, calories or steps.
 - Never log names, workout days, roasts or entries.
 - Fixed dates: build by 27 Dec, deploy 28 Dec, opens itself 30 Dec 00:00 squad time.
+- The opening date can be moved on the dev stage only (`WRAPPED_OPENS_ON`); production always uses the constant.
 
 **Scale/Scope**: under 20 members, about 6 period weeks, ≤ 3 roasts, 6 roast rules, 1 share template.
 
@@ -70,10 +78,10 @@ Chrome 360 × 780).
 
 | Principle | Status |
 |---|---|
-| I. Spec-driven | ✅ spec 038 with the owner's 6 defaults + 3 clarifications (share dots, card after one view, strip line); nothing outside it |
+| I. Spec-driven | ✅ spec 038 with the owner's 6 defaults + 5 clarifications (share dots, card after one view, strip line, "off" sticks with a "Turn roasts on" link, dev open-date override + live check); nothing outside it |
 | II. Type safety | ✅ new strict `WrappedResponseSchema` (roasts a discriminated union, no free text); `SquadPulseSchema.wrappedOpen` with a default; `NOT_OPEN` added to `ApiErrorCodeSchema` |
 | III. Test-first domain | ✅ `domain/wrapped.ts` gets failing tests first (race, captions, roasts, window, period); lean rule: one handler test file for access rules only |
-| IV. IaC / serverless | ✅ one route via `.also` on `squad-raids`; no new function, table, bucket or permission (the function already reads the table and avatars) |
+| IV. IaC / serverless | ✅ one route via `.also` on `squad-raids`; no new function, table, bucket or permission (the function already reads the table and avatars). The dev-only `WRAPPED_OPENS_ON` comes from `StageConfig` in CDK (no console change), and a stack test keeps it off prod |
 | V. Server-authoritative, fair scoring | ✅ places, totals and lead changes are computed on the server with the shared function and shown as sent; the browser derives only replay frames from the same function and the server's numbers. Weeks are member-local dates. No scoring, so nothing rewards overeating. |
 | VI. Visibility | ✅ no amendment: other members appear only to signed-in members, only while visible on the leaderboard, with name, avatar and weekly workout-day counts (already public in-app via profiles, streaks, league). A hidden caller is not in their own race. Roasts are the caller's own. The share image carries only the viewer's own figures; others are unnamed dots spaced by place (Q1). |
 | VII. Simplicity | ✅ computed on read, no store, no scheduler; reuses the stats reads, `rankRows`, `musclesFor`, the share renderer and the finale's share flow; one flag on an existing response instead of a new route |
@@ -114,9 +122,13 @@ services/api/src/handlers/
 ├── squad-wrapped-get.ts            # new: window/preview, runners, period, roasts
 ├── squad-raids.ts                  # + case "GET /squad/wrapped"
 └── squad-pulse-get.ts              # + wrappedOpen
+services/api/src/lib/deps.ts        # + optional wrappedOpensOn (from WRAPPED_OPENS_ON, validated)
 services/api/test/squad-wrapped-get.test.ts   # new
+services/api/test/squad-pulse.test.ts         # + one wrappedOpen case
 
-infra/lib/api-stack.ts              # squadRaids.also(HttpMethod.GET, "/squad/wrapped")
+infra/lib/config.ts                 # StageConfig.wrappedOpensOn (dev only)
+infra/lib/api-stack.ts              # squadRaids.also(GET "/squad/wrapped"); dev: squadRaids.fn.addEnvironment("WRAPPED_OPENS_ON", …)
+infra/test/stacks.test.ts           # + only dev's squad-raids has WRAPPED_OPENS_ON; prod config has none
 
 apps/web/src/
 ├── app/wrapped/page.tsx            # new segment (outside (app)): session in <Suspense>, API call, notFound(), viewport
@@ -133,7 +145,7 @@ apps/web/src/
 │   ├── race-card.tsx               # lanes, rings, crown, week chip, caption (aria-live), pause/scrubber/replay
 │   ├── your-race-card.tsx          # place, gap, place-per-week chart (SVG), leaders, comeback; hidden / 0-day variants
 │   ├── roast-cards.tsx             # opt-in, roast card, "nothing to roast"
-│   ├── wrapped-share.tsx           # canvas preview, chips, Share to Stories / download
+│   ├── wrapped-share.tsx           # canvas preview, chips, Share to Stories / download, "Turn roasts on" link
 │   └── wrapped-card.tsx            # /squad entry: full card or replay row
 ├── lib/wrapped-flags.ts            # seen + roast choice (useSyncExternalStore stores)
 ├── lib/share-render.ts             # + drawWrapped, exportWrapped; loadShareFonts loads the display face
@@ -151,12 +163,15 @@ under `components/wrapped/`.
 
 1. **Dec 19–20, domain first**: `wrapped.test.ts` → `domain/wrapped.ts`; `contracts/wrapped.ts`, `NOT_OPEN`,
    `pulse.wrappedOpen`.
-2. **Dec 21–22, API**: handler + test, dispatch, route, pulse flag; `pnpm check`, `pnpm synth`.
+2. **Dec 21–22, API**: handler + test, dispatch, route, pulse flag, the dev-only open-date override (config, env,
+   deps, stack test); `pnpm check`, `pnpm synth`.
 3. **Dec 23–26, web**: `.theme-dark`, `app/wrapped/*`, story player, race, your race, roasts, share (`drawWrapped`),
    copy in `plain.ts`.
 4. **Dec 27**: `/squad` `WrappedCard`, strip line, CLAUDE.md, admin preview run-through ([quickstart.md](quickstart.md)).
-5. **Dec 28–29**: deploy (web and API together; the pulse field defaults to false either way), check on iPhone and S25
-   with real data, copy against real numbers.
+5. **Dec 28–29**: deploy dev and prod (web and API together; the pulse field defaults to false either way). On iPhone
+   and S25: the entry points on dev (open-date override), and the race, roasts and share with real data on prod via
+   `?preview=1`; check copy against real numbers ([quickstart.md](quickstart.md), "Go-live check" (a)).
+6. **Dec 30, just after 00:00 squad time**: the live check on prod as a member ("Go-live check" (b)).
 
 ## Complexity Tracking
 

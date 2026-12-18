@@ -12,6 +12,8 @@ are served by `squad-raids` (dispatch on `routeKey`).
 
 - 404 `NOT_OPEN` when the squad-timezone date is outside 2026-12-30 … 2027-01-31, unless `preview=1` **and** the caller
   is an admin (`Caller.isAdmin`). A member sending `preview=1` gets the same 404.
+- Dev stage only: `WRAPPED_OPENS_ON` (a `YYYY-MM-DD` env var on this function) replaces the opening date for both this
+  route and `GET /squad/pulse`. Prod has none.
 - 409 `PROFILE_REQUIRED` when the caller has no profile (same as pulse).
 - Never logs names, workout days, roasts or entries (FR-052).
 
@@ -66,6 +68,7 @@ WrappedResponse = {
 SquadPulse = {
   ...existing,
   wrappedOpen: boolean,         // default false (an older API parses as closed); true inside the window, squad timezone
+                                // (dev: from WRAPPED_OPENS_ON)
 }
 ```
 
@@ -75,7 +78,7 @@ SquadPulse = {
 
 | Route | Behaviour |
 |---|---|
-| `/wrapped` | Story player. `notFound()` on 404 `NOT_OPEN`. Full screen, forced dark, own `error.tsx`. ✕ → `/squad`. |
+| `/wrapped` | Story player. `notFound()` on 404 `NOT_OPEN`. Full screen, forced dark, own `error.tsx`. ✕ → `/squad`. Roast choice: opt-in only while unset, "off" sticks, "Turn roasts on" link on the share card. |
 | `/wrapped?preview=1` | Same, passing `preview=1` to the API (works only for admins). |
 | `/squad` | `WrappedCard` first while `pulse.wrappedOpen`: full card until `sf:wrapped:seen:v1:<username>` is set, then a one-line "Replay your 2026 Wrapped" row. |
 | `/workouts/gym`, `/workouts` | `SquadStrip` shows "Your 2026 Wrapped is here" in place of its folded summary text (same row, same height) while `wrappedOpen` and the seen flag is unset; the strip renders for it even when it has nothing else to show. |

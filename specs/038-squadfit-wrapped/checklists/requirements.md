@@ -42,3 +42,6 @@
 - Defaults added (in Assumptions/FRs): chest/back day definition, empty-weekday pick order, night-owl day starting at
   04:00, tie-break for comeback, a caption for a shared lead, "You" verb forms, no share card for 0-day members, no
   card auto-advances, Wrapped full screen.
+- Resolved after `/speckit-plan` (owner, 2026-12-18): "off" sticks for roasts, with a "Turn roasts on" link on the
+  share card (FR-024, US2 AS6); entry points checked with a dev-stage-only open-date override plus a live check after
+  00:00 on 30 Dec (FR-002). Re-validated: all items still pass.

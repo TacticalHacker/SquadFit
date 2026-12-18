@@ -37,11 +37,26 @@ a fixed 16 Nov start (wrong if the operator logged earlier; the spec says "from 
 `preview=1` **and** `caller.isAdmin`. A non-admin sending `preview=1` gets the same 404 (no hint that preview exists).
 `NOT_OPEN` is added to `ApiErrorCodeSchema`.
 
+**Dev-only open-date override** (owner decision, after plan):
+- The signature is `isWrappedOpen(squadToday, opensOn = WRAPPED_2026.opensOn)`. The close date is never overridden.
+- `StageConfig` (`infra/lib/config.ts`) gains `wrappedOpensOn?: string`, set for **dev only** (e.g. `"2026-12-18"`).
+  `api-stack.ts` adds it to the `squad-raids` function as `WRAPPED_OPENS_ON` with `fn.addEnvironment` (the
+  `USER_POOL_ID` pattern), which adds no resource.
+- `getDeps()` reads it once into an optional `Deps.wrappedOpensOn`. Anything that isn't a real `YYYY-MM-DD`
+  (`DateSchema`) is ignored. Test fakes leave it unset.
+- Both `squad-wrapped-get` and `squad-pulse-get` pass `deps.wrappedOpensOn` to `isWrappedOpen`, so on dev the
+  `/wrapped` page, the `/squad` card and the strip line all open together.
+- Prod config has no value, and a stack test asserts it, so production opens only on 30 Dec.
+
 **Rationale**: Whole days in the squad timezone, so a plain date comparison is exact (00:00 on the 30th to 23:59 on
-the 31st) and opens by itself (SC-001). Same admin claim as feature 015 (`Caller.isAdmin`).
+the 31st) and opens by itself (SC-001). Same admin claim as feature 015 (`Caller.isAdmin`). The override exists because
+`pulse.wrappedOpen` ignores preview: without it, the P1 entry points could first be seen working at midnight on
+30 Dec, too late to fix them calmly. The owner also keeps a live check on prod just after midnight.
 
 **Alternatives considered**: instants via `zonedInstant` (needless for whole days); `requireAdmin`'s 403 for a
-non-admin preview (would reveal the preview flag).
+non-admin preview (would reveal the preview flag); the live check alone (finds a broken entry point too late); letting
+admin preview turn on `wrappedOpen` in prod (admins would see member-facing UI early, and preview would leak into a flag
+every member reads); a clock override on dev (Lambda has none, and it would skew every date rule).
 
 ## R4. How the web knows Wrapped is open (the `/squad` card and the strip line)
 
@@ -164,7 +179,8 @@ differs between canvas and DOM).
 `sf:squadstrip:v1`, `sf:musclemap:v1`, raid stamps):
 - `sf:wrapped:seen:v1:<username>` = `1`, written when the story player mounts;
 - `sf:wrapped:roast:v1:<username>` = `on` | `off`. Roast me saves `on`; Skip and Turn off roasts save `off`. The opt-in
-  card shows unless the value is `on`, so "off" is never a dead end (spec FR-024).
+  card shows only while the key is unset, so "off" sticks and is never asked again (owner decision). The way back is
+  the **Turn roasts on** link on the share card (spec FR-024, R12).
 
 `WrappedCard` on `/squad` is a client component. Its **server snapshot is the one-line "Replay" row**, so after
 hydration only an unseen member's card grows into the full card. That is a single shift at the top of the page, before
@@ -203,14 +219,26 @@ frame).
 
 ## R12. Story player
 
-**Decision**: One client component `WrappedStory` with a card list built from the response + roast choice
-(Cover → Race (≥ 2 runners) → Your race | Hidden | Starts-with-first-workout → Opt-in | Roasts → Share (not for 0-day
-members)). Tap zones are two transparent buttons (left 1/3 back, right 2/3 next) **under** each card's own controls.
-Card controls stop propagation, so FR-030 holds. ←/→ and Escape. ✕ is a `<Link href="/squad">`. Progress segments
-show done/current. No auto-advance.
+**Decision**: One client component `WrappedStory` with a card list built from the response + roast choice:
+- Cover → Race (≥ 2 runners) → Your race | Hidden | Starts-with-first-workout.
+- Then the opt-in (only while the choice is unset), or the roasts (only while it is on).
+- Then Share (not for 0-day members).
 
-**Rationale**: FR-030, FR-033. Keeps all sequencing in one place, so "Share this roast" can jump to the share card with a
-roast preselected.
+The list is re-derived when the choice changes:
+- **Roast me** → roasts are inserted and the player moves to Roast 1.
+- **Skip** / **Turn off roasts** → the roast cards drop out and the player moves to Share.
+- **Turn roasts on** (a small text link on Share, shown while the choice isn't on and the member has trained) → the
+  choice becomes on, the roast cards (or "nothing to roast") are inserted before Share, and the player moves to the
+  first of them.
+
+Navigation:
+- Tap zones are two transparent buttons (left 1/3 back, right 2/3 next) **under** each card's own controls. Card
+  controls stop propagation, so FR-030 holds.
+- ←/→ and Escape. ✕ is a `<Link href="/squad">`.
+- Progress segments show done/current. No auto-advance.
+
+**Rationale**: FR-024, FR-030, FR-033. All sequencing lives in one place, so "Share this roast" can jump to the share
+card with a roast preselected, and turning roasts on or off never leaves the progress segments out of step.
 
 ## R13. Share image (`drawWrapped`)
 
@@ -226,18 +254,26 @@ Hidden or fewer-than-2-runner viewers: no place and no race line (only days and 
 
 **Decision**: `squadRaids.also(HttpMethod.GET, "/squad/wrapped")` in `infra/lib/api-stack.ts`. That's +1 resource (the
 route); the integration and the function's table/avatar permissions are already there (`write: true, avatars: "read"`).
+On dev only, the same function also gets the `WRAPPED_OPENS_ON` environment variable (R3). An environment change adds
+no resource.
 
 **Rationale**: CLAUDE.md budget (398 of 500); the existing stack test (`≤ 500`) covers it.
 
 ## R15. Tests (constitution III, lean rule)
 
 **Decision**:
-- `packages/shared/src/domain/wrapped.test.ts`: period start and clamp; `isWrappedOpen` at both edges; race totals,
+- `packages/shared/src/domain/wrapped.test.ts`: period start and clamp; `isWrappedOpen` at both edges and with an
+  earlier `opensOn` (close date unchanged); race totals,
   ties/crowns, lead changes (week 1 never); caption priority (one case per rule incl. "never gives it back" and the
   shared lead); gap line; comeback (≥ 2 and tie-break); lanes top 8 / top 7 + you; share dots by place (totals don't move
   them); each roast's fire and no-fire boundary (leg-day ⅓, weekday pick order, unticked edit-window edge, one-love 60%/8,
   night-owl 22:29/22:30/03:59/04:00, ghost-week); "nothing to roast".
 - `services/api/test/squad-wrapped-get.test.ts`: 404 `NOT_OPEN` outside the window; `preview=1` works for an admin and is
   refused for a member; a hidden caller gets `you.hidden: true` and is not among `race.runners`, and a hidden member's
-  earlier first date doesn't move `period.start`; roasts are the caller's own.
-- Stack test: unchanged (≤ 500). No UI or copy tests.
+  earlier first date doesn't move `period.start`; roasts are the caller's own; with `deps.wrappedOpensOn` set and the
+  clock on 18 Dec, a member gets 200.
+- `services/api/test/squad-pulse.test.ts` (existing file, one case): `wrappedOpen` is false on 29 Dec, true on 30 Dec,
+  and true on 18 Dec with `deps.wrappedOpensOn`.
+- `infra/test/stacks.test.ts` (one case): prod's `StageConfig` has no `wrappedOpensOn`, and in the dev template only the
+  `squad-raids` function has `WRAPPED_OPENS_ON`. Budget check unchanged (≤ 500).
+- No UI or copy tests.

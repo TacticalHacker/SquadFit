@@ -26,6 +26,9 @@ LANES_MAX = 8
 ROASTS_MAX = 3
 ```
 
+Dev stage only: `WRAPPED_OPENS_ON` (env on the `squad-raids` function, from `StageConfig.wrappedOpensOn`) replaces
+`opensOn` in `isWrappedOpen(squadToday, opensOn)`; `closesOn` is never overridden. Prod has no value (stack test).
+
 ## Derived shapes
 
 ### WrappedPeriod
@@ -89,7 +92,7 @@ counted set with primary in {quads, hamstrings, glutes, calves}; chest/back day 
 | Key | Values | Written | Read |
 |---|---|---|---|
 | `sf:wrapped:seen:v1:<username>` | `1` | when the story player mounts | `/squad` `WrappedCard` (full card vs. replay row), Workouts `SquadStrip` (line shown until set) |
-| `sf:wrapped:roast:v1:<username>` | `on` \| `off` | Roast me (on) / Skip, Turn off roasts (off) | story player (opt-in shown unless `on`) |
+| `sf:wrapped:roast:v1:<username>` | `on` \| `off` | Roast me, Turn roasts on (on) / Skip, Turn off roasts (off) | story player: opt-in only while unset ("off" sticks); roast cards only while `on`; "Turn roasts on" link on Share while not `on` |
 
 ## State: the open window (derived, no stored state)
 
@@ -97,4 +100,14 @@ counted set with primary in {quads, hamstrings, glutes, calves}; chest/back day 
 before 2026-12-30 (squad tz) ── closed: 404 NOT_OPEN, no card, no strip line (admin: ?preview=1 works)
 2026-12-30 … 2027-01-31      ── open: card (full → replay row once seen), strip line until seen
 after 2027-01-31             ── closed again (admin preview still works)
+
+dev stage: "opensOn" = WRAPPED_OPENS_ON (e.g. 2026-12-18), so dev is open from then until 2027-01-31
+```
+
+## State: roast choice (per member, on the phone)
+
+```text
+unset ──Roast me──▶ on ──Turn off roasts──▶ off
+unset ──Skip──────▶ off ──Turn roasts on (share card)──▶ on
+opt-in card: only in "unset"  ·  roast cards: only in "on"  ·  "Turn roasts on" link: on the share card unless "on"
 ```

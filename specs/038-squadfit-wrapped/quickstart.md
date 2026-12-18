@@ -2,12 +2,14 @@
 
 ## Prerequisites
 
-- `pnpm install`, then `pnpm check`. This must pass, including `packages/shared/src/domain/wrapped.test.ts` and
-  `services/api/test/squad-wrapped-get.test.ts`.
-- `pnpm synth`. The stack test asserts the Api stack is ≤ 500 resources (expected about 399: one route on `squad-raids`).
+- `pnpm install`, then `pnpm check`. This must pass, including `packages/shared/src/domain/wrapped.test.ts`,
+  `services/api/test/squad-wrapped-get.test.ts` and the new cases in `squad-pulse.test.ts` and `infra/test/stacks.test.ts`.
+- `pnpm synth`. The stack test asserts the Api stack is ≤ 500 resources (expected about 399: one route on `squad-raids`)
+  and that only dev carries `WRAPPED_OPENS_ON`.
 - For a deployed check: `pnpm deploy:dev`, one admin (`pnpm admin admins add <you>`, then sign in again) and at least 3
   other members with workouts since mid-November, one of them hidden from the leaderboard (Settings → Squad).
-- Before 30 Dec everything manual goes through `/wrapped?preview=1` as the admin.
+- Before 30 Dec, on prod everything manual goes through `/wrapped?preview=1` as the admin; the entry points are
+  checked on dev with the open-date override (see "Go-live check").
 
 ## Automated checks
 
@@ -39,20 +41,23 @@ Handler (`squad-wrapped-get.test.ts`, in-memory fakes):
 | Hidden caller with workouts | `you.hidden: true`, `you.place: null`, not in `race.runners`, `you.total` = their days |
 | Hidden member with the earliest first workout | `period.start` unchanged |
 | Response for another runner | only `userId, displayName, avatarUrl, isYou, weekly, place, total` |
+| Clock on 18 Dec, `deps.wrappedOpensOn = "2026-12-18"`, member | `/squad/wrapped` 200 (`preview: false`); pulse `wrappedOpen: true` |
+| Pulse on 29 Dec / 30 Dec, no override | `wrappedOpen` false / true |
+| Stack: prod config, dev template | prod has no `wrappedOpensOn`; only dev's `squad-raids` function has `WRAPPED_OPENS_ON` |
 
 ## Manual end-to-end (dev, admin preview)
 
-1. **Way in** (only from 30 Dec: the card and strip line follow `pulse.wrappedOpen`, which ignores preview; before then
-   rely on the pulse test): `/squad` shows "Your 2026 Wrapped is here" first, and Workouts' squad strip shows the same
+1. **Way in** (the card and strip line follow `pulse.wrappedOpen`, which ignores preview: on prod only from 30 Dec,
+   on dev with the open-date override, see "Go-live check"): `/squad` shows "Your 2026 Wrapped is here" first, and Workouts' squad strip shows the same
    line. Open it, close with ✕ → back on `/squad`, where the card is now one line ("Replay your 2026 Wrapped") and the
    strip line is gone (SC-001, US4).
 2. **Race**: the cover shows the real week count and dates. The race plays week by week (about 2.5 s a week), with dashed
    rings, week chip and caption; pause and drag the scrubber; the final week reads "Ghost race · Final" with the replay
    button. Totals match three members' profiles for the same weeks (SC-002).
 3. **Your race**: place of N, total, gap line, place-per-week chart, leader per week, comeback when it applies.
-4. **Roasts**: tap **Roast me** → up to 3 cards with "Based on: …". **Turn off roasts** → straight to Share; reopen
-   Wrapped → the opt-in card is back (off still offers it), no roast cards until **Roast me**. With roasts on,
-   reopening skips the opt-in and shows the roasts.
+4. **Roasts**: tap **Roast me** → up to 3 cards with "Based on: …". **Turn off roasts** → straight to Share. Reopen
+   Wrapped → no opt-in card and no roast cards ("off" sticks); the share card has a small **Turn roasts on** link.
+   Tap it → the roast cards show, then Share again with the "A roast" chip. Reopen → no opt-in, the roasts show.
 5. **Share**: on iPhone Safari and the Galaxy S25 (Chrome), **Share to Stories** opens the share sheet with
    `squadfit-wrapped-2026.jpg` (1080 × 1920). Toggle the chips; the preview and image follow. Other runners are grey dots
    spaced evenly, with no names or numbers (SC-005). On desktop Firefox, it downloads.
@@ -64,11 +69,24 @@ Handler (`squad-wrapped-get.test.ts`, in-memory fakes):
 
 ## Go-live check (entry points)
 
-`pulse.wrappedOpen` ignores preview, so the `/squad` card and the strip line (US4, P1) can't show on a deployed stage
-before 30 Dec. **Owner to choose one** before `/speckit-tasks`:
+`pulse.wrappedOpen` ignores preview, so on production the `/squad` card and the strip line (US4, P1) appear only at
+00:00 on 30 Dec. The owner chose **both** checks:
 
-- **(a) Dev-only open-date override**: an optional env var (e.g. `WRAPPED_OPENS_ON`) set only on the dev stage's
-  `squad-raids` function and read by `isWrappedOpen`'s callers, so the 28 Dec device test can see the card and strip line.
-  Absent in prod; costs one CDK line and a guarded read.
-- **(b) Live check at opening**: on 30 Dec just after 00:00 squad time, open `/squad` and Workouts on a phone and run
-  step 1 against prod.
+**(a) 28 Dec, dev stage with the open-date override**
+1. `pnpm deploy:dev`. Dev's `StageConfig.wrappedOpensOn` puts `WRAPPED_OPENS_ON` on the dev `squad-raids` function, so
+   dev is open now. Prod is untouched.
+2. Run the web against dev: a `.env.local` with the dev stage's `API_URL` and `COGNITO_CLIENT_ID` (dev has its own user
+   pool, `calci-dev`), then `pnpm dev`. To reach it from the phones on the same Wi-Fi, start the dev server with the
+   Mac's LAN address as its hostname (`next dev -H <LAN IP>`). Next 16 blocks other hostnames unless they are in
+   `allowedDevOrigins`; keep that change local. Session cookies aren't `secure` in dev, so plain http works.
+   An Amplify branch build with the dev env vars works too.
+3. On the iPhone and the S25, as a dev member: `/squad` shows the full Wrapped card first, and Workouts' folded strip
+   shows "Your 2026 Wrapped is here" in place of its summary, with the gym list not moving. Open Wrapped, close with ✕:
+   the card is now the one-line replay row and the strip line is gone. Run step 1 above end to end.
+4. The race, roasts and share **with real data** are checked on prod the same day through `/wrapped?preview=1` as the
+   admin (steps 2–7).
+
+**(b) 30 Dec, just after 00:00 squad time, production**
+- On a phone signed in as a member (not only the admin): `/squad` shows the Wrapped card first, the Workouts strip shows
+  the line, and `/wrapped` opens without `?preview=1`. If anything is off, the fix is a normal deploy; the window is
+  already open.

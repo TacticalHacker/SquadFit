@@ -72,10 +72,12 @@ Owner defaults, chosen so the feature fits the date. The owner may change any of
 - Q: Besides the `/squad` card, is Wrapped announced on the Workouts screen? → A: **Yes, one line in the Workouts
   squad strip** ("Your 2026 Wrapped is here") that opens `/wrapped`, shown until the member opens Wrapped on that
   phone (same flag). No notification and no server work.
-- Plan-time change (`/speckit-plan`, for the owner to confirm): **Skip** and **Turn off roasts** save "off", and the
-  opt-in card shows whenever the choice isn't "on" (FR-024). As drafted, only an unset choice showed the opt-in, so a
-  member who skipped or turned roasts off could never get them back. "Turn it off any time" still holds within a
-  visit; the next visit just asks again.
+- Q: What happens after a member skips or turns roasts off? → A: **"Off" sticks**: Skip and Turn off roasts save
+  "off" and the opt-in card never comes back (asking again would read as nagging). A small **Turn roasts on** link at
+  the end of Wrapped (the share card) lets anyone opt back in at any time (owner, after `/speckit-plan`).
+- Q: How are the entry points (the `/squad` card and the strip line) checked before they go live? → A: **Both**: a
+  **dev-stage-only override of the opening date**, so the 28 Dec device test can see them while there is still time to
+  fix them, **and** a quick live check on production just after 00:00 on 30 Dec (owner, after `/speckit-plan`).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -119,8 +121,8 @@ share card.
 **Why this priority**: It's the funniest, most shareable part, but Wrapped works without it.
 
 **Independent Test**: Seed a member with 4 leg days and 19 chest/back days, no Sunday workouts and 17 unticked sets.
-Tap **Roast me**: three cards show those numbers. Turn roasts off: no roast cards show, and the share card has no
-roast.
+Tap **Roast me**: three cards show those numbers. Turn roasts off: no roast cards show, the share card has no
+roast, and reopening Wrapped doesn't ask again. **Turn roasts on** on the share card brings the three cards back.
 
 **Acceptance Scenarios**:
 
@@ -134,6 +136,10 @@ roast.
    consistent." It has no **Share this roast** button.
 5. **Given** any roast, **Then** its text never mentions body, weight, appearance, food, calories, steps, health or
    another member.
+6. **Given** a member who skipped or turned roasts off, **When** they open Wrapped again, **Then** the opt-in card
+   doesn't show, no roast cards show, and the share card has a small **Turn roasts on** link. **When** they tap it,
+   **Then** the choice is saved as on and their roast cards show ("Roast 1 of N"), then the share card again, now with
+   the "A roast" chip.
 
 ---
 
@@ -214,7 +220,8 @@ Workouts squad strip also carries a "Your 2026 Wrapped is here" line, because mo
   ("Week 4 · Dec 7–13"). A hidden member's dates never move the start. If no visible member has trained, the period
   starts at the caller's own first workout week.
 - **FR-002**: Wrapped is open from 2026-12-30 00:00 to 2027-01-31 23:59 in the squad timezone. The dates are one
-  constant, so it opens and closes by itself without a deploy.
+  constant, so it opens and closes by itself without a deploy. For testing, the **dev stage only** may move the opening
+  date earlier; production always uses the constant and can't be overridden.
 - **FR-003**: Admins may open it at any time with `?preview=1`; preview is refused for everyone else.
 - **FR-004**: While open, `/squad` shows the Wrapped card first. Until the member has opened Wrapped on this phone it is
   a full card ("Your 2026 Wrapped is here"); afterwards it is a one-line "Replay your 2026 Wrapped" row in the same
@@ -277,13 +284,15 @@ Workouts squad strip also carries a "Your 2026 Wrapped is here" line, because mo
 - **FR-023**: Roast text MUST NOT reference body, weight, appearance, food, calories, steps, health or other members.
   New roasts are added only as a new id + rule + wording; no free text, no AI.
 - **FR-024**: The choice is kept on the phone per member (on | off). **Roast me** saves on; **Skip** and **Turn off
-  roasts** save off. The opt-in card shows whenever the choice isn't on (unset or off), so a member who skipped can
-  still change their mind next time; on skips it. **Turn off roasts** is on every roast card.
+  roasts** save off. The opt-in card shows only while no choice is saved; "off" sticks and is never asked again.
+  **Turn off roasts** is on every roast card. While roasts aren't on, the share card (the end of Wrapped) shows a small
+  **Turn roasts on** link: it saves on and shows the roast cards ("Roast 1 of N", or "nothing to roast"), which lead
+  back to the share card.
 
 **Story player**
 
-- **FR-030**: Cards in order: Cover → Ghost race → Your race → Roast opt-in (or roasts, if already on) → Roast 1..N →
-  Share. Progress segments at the top, one per card; tap the right 2/3 for next, the left 1/3 for back; ✕ closes.
+- **FR-030**: Cards in order: Cover → Ghost race → Your race → Roast opt-in (only while no choice is saved) →
+  Roast 1..N (only while roasts are on) → Share. Progress segments at the top, one per card; tap the right 2/3 for next, the left 1/3 for back; ✕ closes.
   Taps on a card's own controls (pause, scrubber, chips, buttons) never change cards. Arrow keys move between cards
   and Escape closes. No card advances by itself; on the race card the member taps on after it finishes.
 - **FR-031**: The cover reads "Your squad's 2026, replayed.", "N weeks of SquadFit, <first Monday> to Dec 27." and
@@ -373,6 +382,7 @@ for other years, push notifications, the "Squad names" share chip.
 - Roast 2's "Saturday: 9" is sample data: with 6–7 weeks no weekday can pass 7.
 - Captions follow FR-015, not the mockup wording (e.g. week 3's "back-to-back 5-day weeks").
 - The share card mockup shows a "Squad names" chip: **don't build it** (FR-041).
+- The share card gains a small **Turn roasts on** link while roasts aren't on (FR-024); the mockup doesn't show it.
 - The share card mockup places other runners' dots by their totals; space them evenly by finishing place instead
   (FR-041).
 - Lanes in the mockups show 5 runners; follow FR-014 for more.
@@ -402,7 +412,8 @@ current design.
 
 - `GET /squad/wrapped` (Cognito), served by the existing `squad-raids` function (dispatch on `routeKey`, `.also(...)`,
   +1 CloudFormation resource; Api stack budget 398 of 500). 404 `NOT_OPEN` outside the window unless an admin sends
-  `preview=1`.
+  `preview=1`. *Plan: a dev-stage-only `WRAPPED_OPENS_ON` env var on `squad-raids` moves the opening date for testing;
+  prod never has it (research R3).*
 - Response `WrappedSchema` (strict, `contracts/wrapped.ts`):
   `{ year, period: { start, end, weeks: [{ start, end }] }, race: { runners: [{ userId, displayName, avatarUrl, isYou, weekly: number[], place, total }], leadChanges } | null, you: { inRace, hidden, total, place | null }, roasts: [{ id, stat, figures }] }`.
   Running totals, leaders, captions and "Your race" are derived in the browser from `weekly` with the shared pure
@@ -441,6 +452,6 @@ current design.
 | Dec 20–22 | `domain/wrapped.ts` + tests, contract, handler, route |
 | Dec 23–26 | `/wrapped` story player, race, your race, roasts, share image |
 | Dec 27 | `/squad` card, preview with `?preview=1`, CLAUDE.md |
-| Dec 28 | Deploy; admin test on iPhone and S25 with real data |
+| Dec 28 | Deploy; admin test on iPhone and S25 with real data (prod, `?preview=1`); entry points on dev (open-date override) |
 | Dec 29 | Fixes; check copy against real numbers |
-| Dec 30 | Opens by itself at 00:00 squad time (date gate, no deploy needed) |
+| Dec 30 | Opens by itself at 00:00 squad time (date gate, no deploy needed); quick live check on a phone just after midnight |
