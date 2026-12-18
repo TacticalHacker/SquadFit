@@ -1,5 +1,5 @@
 import { formatSetShort, isOneArm, variantOf, type SetVariant } from "@calci/shared";
-import type { Club, NotificationView, PointType, ReactionType, ShareRowDto, SquadFeedItem, TitleId } from "@calci/shared";
+import type { Club, NotificationView, PointType, RaceCaption, RaceGap, ReactionType, ShareRowDto, SquadFeedItem, TitleId, WrappedWeek } from "@calci/shared";
 
 /**
  * Feature 013: every squad-area phrase in one place, written for someone who has never been to a gym. Always with
@@ -871,3 +871,119 @@ export const wrappedProgress = (card: number, total: number) => `Card ${card} of
 /** Cover: "6 weeks of SquadFit, Nov 16 to Dec 27." */
 export const wrappedWeeksLine = (weeks: number, start: string, end: string) =>
   `${plural(weeks, "week")} of SquadFit, ${monthDay(start)} to ${monthDay(end)}.`;
+
+// Ghost race. Names are display names, and "You" (with matching verbs) for the viewer (FR-015, FR-016).
+
+export const RACE_COPY = {
+  title: "Ghost race",
+  finalTitle: "Ghost race · Final",
+  subtitle: "Workout days, week by week",
+  ringLegend: "Dashed ring = where they were last week",
+  you: "You",
+  pause: "Pause the race",
+  play: "Play the race",
+  replay: "Replay the race",
+  scrubber: "Week",
+  standings: "Final standings",
+  yourRace: "Your race",
+  tied: "Tied",
+  placeChart: "Your place each week",
+  whoLed: "Who led each week",
+  comeback: "Comeback of the race",
+  noRuns: "Your Wrapped starts with your first workout",
+  roastHint: "Tap for Roast mode",
+} as const;
+
+/** "1st", "2nd", "3rd", "11th", "22nd". */
+export function ordinal(n: number): string {
+  const tens = n % 100;
+  const suffix = tens >= 11 && tens <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${n}${suffix}`;
+}
+
+/** "Dec 7–13", or "Nov 30–Dec 6" across months. */
+function weekSpan(week: WrappedWeek): string {
+  const end = week.start.slice(0, 7) === week.end.slice(0, 7) ? String(Number(week.end.slice(8))) : monthDay(week.end);
+  return `${monthDay(week.start)}–${end}`;
+}
+
+export const weekChipLine = (index: number, week: WrappedWeek) => `Week ${index + 1} · ${weekSpan(week)}`;
+
+/** "2nd of 5", or "tied 3rd" when the place is shared. */
+export const placeLine = (place: number, of: number, tied: boolean) => (tied ? `tied ${ordinal(place)}` : `${ordinal(place)} of ${of}`);
+
+export const workoutDays = (n: number) => plural(n, "workout day");
+
+type NameOf = (userId: string) => string;
+
+/** "You", "Swathi". */
+const person = (id: string, name: NameOf, viewerId: string, lower = false) => (id === viewerId ? (lower ? "you" : "You") : name(id));
+
+/** The viewer first, so a list reads "You and Swathi". */
+const viewerFirst = (ids: readonly string[], viewerId: string) => [...ids].sort((a, b) => Number(b === viewerId) - Number(a === viewerId));
+
+/** "You and Swathi", "A, B and 3 others". */
+function leadList(ids: readonly string[], name: NameOf, viewerId: string): string {
+  const [first, second, ...rest] = viewerFirst(ids, viewerId).map((id) => person(id, name, viewerId));
+  if (first === undefined) return "";
+  if (second === undefined) return first;
+  return rest.length === 0 ? `${first} and ${second}` : `${first}, ${second} and ${plural(rest.length, "other")}`;
+}
+
+/** "you, Nikhil and Meera". */
+function nameList(ids: readonly string[], name: NameOf, viewerId: string): string {
+  const names = viewerFirst(ids, viewerId).map((id) => person(id, name, viewerId, true));
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
+}
+
+/** One caption per race week. `youTied` says whether the viewer's final place is shared. */
+export function raceCaptionLine(caption: RaceCaption, name: NameOf, viewerId: string, youTied = false): string {
+  const sole = "who" in caption ? caption.who[0] : undefined;
+  const mine = sole === viewerId;
+  const who = sole === undefined ? "" : person(sole, name, viewerId);
+  switch (caption.kind) {
+    case "start":
+      return `${who} ${mine ? "fly" : "flies"} off the line with ${plural(caption.days, "day")}.`;
+    case "startTie":
+      return `${leadList(caption.who, name, viewerId)} share the lead after week 1.`;
+    case "final": {
+      const winner = `${who} wins with ${plural(caption.days, "day")}.`;
+      if (!caption.you) return winner;
+      return `${winner} You finish ${youTied ? "tied " : ""}${ordinal(caption.you.place)}, ${caption.you.behind} behind.`;
+    }
+    case "finalYou":
+      return `You win with ${plural(caption.days, "day")}, ${caption.ahead} ahead of ${person(caption.second, name, viewerId)}.`;
+    case "finalTie":
+      return `${leadList(caption.who, name, viewerId)} share the win with ${plural(caption.days, "day")}.`;
+    case "leadChange":
+      return `${who} ${mine ? "take" : "takes"} the lead in week ${caption.week}${
+        caption.neverBack ? ` and never ${mine ? "give" : "gives"} it back` : ""
+      }.`;
+    case "holds": {
+      const behind = caption.pack ? "the pack" : caption.tiedBehind.length > 0 ? nameList(caption.tiedBehind, name, viewerId) : null;
+      return `${who} ${mine ? "hold" : "holds"} on${behind ? `, with ${behind} tied right behind` : ""}.`;
+    }
+    case "bestWeek":
+      return `${mine ? "Your" : `${who}'s`} best week yet: ${plural(caption.days, "day")}.`;
+    case "shared":
+      return `${leadList(caption.who, name, viewerId)} share the lead.`;
+  }
+}
+
+/** "3 days behind Swathi", "You won by 2 days", "Tied for the win". */
+export function raceGapLine(gap: RaceGap, name: NameOf): string {
+  if (gap.kind === "tiedWin") return "Tied for the win";
+  if (gap.kind === "wonBy") return `You won by ${plural(gap.days, "day")}`;
+  const behind = gap.others > 0 ? `${gap.ids.length + gap.others} others` : gap.ids.map(name).join(" and ");
+  return `${plural(gap.days, "day")} behind ${behind}`;
+}
+
+/** "Meera: last in week 1, tied 3rd at the end". */
+export const comebackLine = (who: string, from: number, runners: number, to: number, tied: boolean) =>
+  `${who}: ${from === runners ? "last" : ordinal(from)} in week 1, ${tied ? "tied " : ""}${ordinal(to)} at the end`;
+
+export const hiddenRaceLine = (days: number) =>
+  `You're hidden from the squad board, so you're not in the race. You trained ${plural(days, "day")}.`;
+
+/** Fewer than two runners: your own totals. */
+export const soloRaceLine = (weeks: number) => `in ${plural(weeks, "week")}`;

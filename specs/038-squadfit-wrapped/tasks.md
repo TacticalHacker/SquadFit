@@ -132,7 +132,7 @@
 **Goal**: the race plays week by week with crowns and captions. Then "Your race" shows the place, gap, place per week, leaders and the comeback.
 **Independent test**: the race rows in quickstart "Automated checks", and manual steps 2–3 (`?preview=1` as an admin on dev).
 
-- [ ] T017 [US1] Add failing tests to packages/shared/src/domain/wrapped.test.ts:
+- [X] T017 [US1] Add failing tests to packages/shared/src/domain/wrapped.test.ts:
   - `buildRace`, with weekly `[3,4,5,3,2,4]` vs `[4,4,4,4,4,4]`:
     - running totals for each week;
     - competition places (1, 1, 3), with ties sharing a place;
@@ -164,21 +164,21 @@
     - a viewer in the top 8: the top 8;
     - the viewer's lane comes first (FR-014);
     - `scaleMax` = the true largest final total.
-- [ ] T018 [US1] Implement `buildRace`, `raceCaptions`, `yourRace` and `raceLanes` in packages/shared/src/domain/wrapped.ts, with the shapes in data-model.md ("RaceWeek", "Caption", "YourRace", "Lanes"):
+- [X] T018 [US1] Implement `buildRace`, `raceCaptions`, `yourRace` and `raceLanes` in packages/shared/src/domain/wrapped.ts, with the shapes in data-model.md ("RaceWeek", "Caption", "YourRace", "Lanes"):
   - Use `rankRows` (domain/squad.ts) for competition rank, or the same 1, 1, 3 rule if its shape doesn't fit.
   - Captions carry ids, never names; the wording lives in plain.ts.
-- [ ] T019 [US1] Fill in the race in services/api/src/handlers/squad-wrapped-get.ts (FR-010, FR-011):
+- [X] T019 [US1] Fill in the race in services/api/src/handlers/squad-wrapped-get.ts (FR-010, FR-011):
   - For each visible member with stats: `weekly = period.weeks.map((w) => stats.weeks[w.start]?.days ?? 0)`. A member is a runner when their total is ≥ 1.
   - `buildRace(runners, caller.userId)` gives each runner's `place`/`total` and the `leadChanges`.
   - `race = runners.length >= 2 ? { runners: <ordered by place, then name>, leadChanges } : null`.
   - A runner is `{ userId, displayName, avatarUrl, isYou, weekly, place, total }` and nothing else. `avatarUrl` comes from the avatar helper the squad handlers use (`avatarUrl(profile, deps.avatars)`).
   - `you.inRace` and `you.place` come from the caller's own runner row. A hidden caller never has one.
-- [ ] T020 [US1] Add cases to services/api/test/squad-wrapped-get.test.ts, seeding `SQUADSTATS` the way squad-pulse.test.ts does:
+- [X] T020 [US1] Add cases to services/api/test/squad-wrapped-get.test.ts, seeding `SQUADSTATS` the way squad-pulse.test.ts does:
   - a hidden caller with workouts: `you.hidden: true`, `you.place: null`, not in `race.runners`, and `you.total` = their days;
   - a hidden member with the earliest first workout doesn't move `period.start` and isn't a runner;
   - another runner's object has exactly `userId, displayName, avatarUrl, isYou, weekly, place, total`;
   - a single visible runner gives `race: null`.
-- [ ] T021 [P] [US1] Add the race wording to apps/web/src/lib/plain.ts:
+- [X] T021 [P] [US1] Add the race wording to apps/web/src/lib/plain.ts:
   - `ordinal(n)`: "1st", "2nd", "3rd", "4th", "11th"–"13th", "21st", "22nd", "23rd". There is no such helper yet.
   - `raceCaptionLine(caption, nameOf, viewerId)` for every caption kind in FR-015. The viewer is "You", with matching verb forms: "You take the lead in week 4.", "You hold on.", "You win with 24 days, 3 ahead of Swathi."
   - `weekChipLine(index, week)` → "Week 4 · Dec 7–13", and the titles "Ghost race" / "Ghost race · Final".

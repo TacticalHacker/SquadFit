@@ -1,8 +1,9 @@
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyHandlerV2WithJWTAuthorizer } from "aws-lambda";
-import { SQUAD_ID, WRAPPED_2026, WrappedResponseSchema, isWrappedOpen, localDate, wrappedPeriod, type WrappedResponse } from "@calci/shared";
+import { SQUAD_ID, WRAPPED_2026, WrappedResponseSchema, buildRace, isWrappedOpen, localDate, wrappedPeriod, type WrappedResponse } from "@calci/shared";
 import { getCaller } from "../lib/auth";
 import { getDeps, type Deps } from "../lib/deps";
 import { apiError, ok } from "../lib/http";
+import { avatarUrl } from "../lib/views";
 
 /**
  * GET /squad/wrapped (feature 038): the year-end story, computed on read from squad stats and the caller's own
@@ -30,17 +31,42 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
     stats.get(me.userId)?.firstWorkoutDate ?? null,
   );
   const weeklyOf = (userId: string) => period.weeks.map((w) => stats.get(userId)?.weeks[w.start]?.days ?? 0);
+  const sum = (days: number[]) => days.reduce((total, n) => total + n, 0);
+
+  // Runners: visible members with a workout day in the period. Their places and totals are the server's (V).
+  const byId = new Map(visible.map((p) => [p.userId, p]));
+  const race = buildRace(
+    visible
+      .map((p) => ({ userId: p.userId, name: p.displayName, weekly: weeklyOf(p.userId) }))
+      .filter((r) => sum(r.weekly) > 0),
+  );
+  const mine = race.runners.find((r) => r.userId === me.userId);
+  // Only what FR-051 allows for other members: never timezone, username, calories, body weight, kg or volume.
+  const runners = await Promise.all(
+    race.runners.map(async (r) => {
+      const p = byId.get(r.userId)!;
+      return {
+        userId: p.userId,
+        displayName: p.displayName,
+        avatarUrl: await avatarUrl(p, deps.avatars),
+        isYou: p.userId === me.userId,
+        weekly: [...r.weekly],
+        place: r.place,
+        total: r.total,
+      };
+    }),
+  );
 
   const body: WrappedResponse = {
     year: WRAPPED_2026.year,
     preview: !open,
     period,
-    race: null,
+    race: runners.length >= 2 ? { runners, leadChanges: race.leadChanges } : null,
     you: {
-      inRace: false,
+      inRace: mine !== undefined,
       hidden: me.leaderboardVisible === false,
-      total: weeklyOf(me.userId).reduce((sum, days) => sum + days, 0),
-      place: null,
+      total: sum(weeklyOf(me.userId)),
+      place: mine?.place ?? null,
     },
     roasts: [],
   };
