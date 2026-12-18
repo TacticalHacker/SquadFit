@@ -78,9 +78,6 @@ Owner defaults, chosen so the feature fits the date. The owner may change any of
 - Q: How are the entry points (the `/squad` card and the strip line) checked before they go live? → A: **Both**: a
   **dev-stage-only override of the opening date**, so the 28 Dec device test can see them while there is still time to
   fix them, **and** a quick live check on production just after 00:00 on 30 Dec (owner, after `/speckit-plan`).
-- Q: Does Wrapped open by itself? → A: **Yes, once.** From 30 December, the first time a member arrives on the
-  Workouts screen on a phone, `/wrapped` opens without a tap, and ✕ returns them to Workouts. The card and the strip
-  line stay, and one constant switches this off (owner, after `/speckit-implement`).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -235,12 +232,6 @@ Workouts squad strip also carries a "Your 2026 Wrapped is here" line, because mo
   summary text so the strip never changes height under the gym list. The strip shows for this
   line even when it has nothing else to show. If the strip itself can't load, nothing replaces it; the `/squad` card
   remains the way in.
-- **FR-006**: While open, arriving on a Workouts screen (either tab, today) opens `/wrapped` by itself, once per phone
-  and member, unless they already opened it there. Only what the screen was loaded with counts: never the refresh after a
-  save, the strip's polling, or a link to one exercise (`?open=`). The phone remembers it before moving, so a story that
-  fails to load can't send them away again, and it never happens where the phone can't remember it. ✕ and Escape return
-  to the Workouts tab. A story that opened this way counts as opened only once the member moves past its cover. One
-  constant (`autoOpen`) switches it off.
 
 **Ghost race**
 

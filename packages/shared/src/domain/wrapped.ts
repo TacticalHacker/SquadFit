@@ -18,8 +18,6 @@ export const WRAPPED_2026 = {
   earliestStart: "2025-12-29",
   opensOn: "2026-12-30",
   closesOn: "2027-01-31",
-  /** Wrapped opens by itself once per phone while it is open. `false` leaves only the /squad card and strip line. */
-  autoOpen: true as boolean,
 } as const;
 
 export const LANES_MAX = 8;

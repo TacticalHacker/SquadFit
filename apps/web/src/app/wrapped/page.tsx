@@ -14,18 +14,15 @@ export const viewport: Viewport = { themeColor: "#141310" };
 
 async function WrappedContent({ searchParams }: { searchParams: PageProps<"/wrapped">["searchParams"] }) {
   const { username } = await requireProfile();
-  const params = await searchParams;
   // Admins only: the API ignores the flag for everyone else.
-  const preview = params.preview === "1";
-  // When it opened by itself from a Workouts tab, closing goes back to the logger. Only these paths, never one from the URL.
-  const closeHref = params.from === "gym" ? "/workouts/gym" : params.from === "activities" ? "/workouts" : "/squad";
+  const preview = (await searchParams).preview === "1";
   const data = await apiFetch(preview ? "/squad/wrapped?preview=1" : "/squad/wrapped", { schema: WrappedResponseSchema }).catch(
     (err: unknown) => {
       if (err instanceof ApiRequestError && err.status === 404 && err.code === "NOT_OPEN") notFound();
       throw err;
     },
   );
-  return <WrappedStory data={data} username={username} closeHref={closeHref} />;
+  return <WrappedStory data={data} username={username} />;
 }
 
 /** Feature 038: the year-end story. Its own segment, so there is no app header or tab bar; dark whatever the OS says. */

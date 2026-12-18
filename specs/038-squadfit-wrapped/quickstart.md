@@ -80,8 +80,7 @@ Handler (`squad-wrapped-get.test.ts`, in-memory fakes):
    Mac's LAN address as its hostname (`next dev -H <LAN IP>`). Next 16 blocks other hostnames unless they are in
    `allowedDevOrigins`; keep that change local. Session cookies aren't `secure` in dev, so plain http works.
    An Amplify branch build with the dev env vars works too.
-3. On the iPhone and the S25, as a dev member who hasn't opened Wrapped: opening the app on Workouts opens Wrapped by
-   itself, once. Close with ✕ on the cover: you are back on Workouts, and it doesn't open again on reload. Then `/squad` shows the full Wrapped card first, and Workouts' folded strip
+3. On the iPhone and the S25, as a dev member: `/squad` shows the full Wrapped card first, and Workouts' folded strip
    shows "Your 2026 Wrapped is here" in place of its summary, with the gym list not moving. Open Wrapped, close with ✕:
    the card is now the one-line replay row and the strip line is gone. Run step 1 above end to end.
 4. The race, roasts and share **with real data** are checked on prod the same day through `/wrapped?preview=1` as the
