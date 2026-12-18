@@ -571,7 +571,7 @@ export const SYNC_COPY = {
 
 /** Feature 033: the big button that ticks the set in focus. */
 export const TICK_COPY = {
-  /** Feature 036: one big button logs the set in focus (the card's own box is gone until the set is done). */
+  /** Feature 036: one big button logs the set in focus (its card keeps its own box as well). */
   button: (n: number) => `Log set ${n}`,
 } as const;
 

@@ -718,7 +718,7 @@ function StrengthBody({
       ) : null}
       {/*
         Feature 033: one set is in focus (the next one to do, or one tapped to edit) with big steppers; the others are
-        one line each. The focused set is ticked with the big button in the footer, every set with its own box here.
+        one line each. The focused set is ticked with the big button in the footer or its own box, every other set with its box here.
       */}
       <ol aria-label="Sets" className="flex flex-col gap-2">
         {state.rows.map((row, i) => {
@@ -745,8 +745,9 @@ function StrengthBody({
                     </span>
                   ) : null}
                   {lastSets?.[i] && !row.completed ? <span className="shrink-0 text-xs text-muted tabular-nums">{formatLast(lastSets[i]!)}</span> : null}
-                  {/* Feature 036: the footer's Log button logs this set; the box only comes back to untick a done set. */}
-                  {row.completed ? tickBox : null}
+                  {/* The set in focus keeps its own box too (the footer's Log button does the same), so any set, the
+                      last one included, can be ticked where it is. */}
+                  {tickBox}
                 </div>
                 <div className="rounded-md bg-surface-2 p-1">
                   <Stepper
