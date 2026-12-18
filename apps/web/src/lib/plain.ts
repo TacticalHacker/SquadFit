@@ -1,5 +1,5 @@
 import { formatSetShort, isOneArm, variantOf, type SetVariant } from "@calci/shared";
-import type { Club, NotificationView, PointType, RaceCaption, RaceGap, ReactionType, ShareRowDto, SquadFeedItem, TitleId, WrappedWeek } from "@calci/shared";
+import type { Club, NotificationView, PointType, RaceCaption, RaceGap, ReactionType, ShareRowDto, SquadFeedItem, TitleId, WrappedRoast, WrappedWeek } from "@calci/shared";
 
 /**
  * Feature 013: every squad-area phrase in one place, written for someone who has never been to a gym. Always with
@@ -859,6 +859,11 @@ export const WRAPPED_COPY = {
   coverInsideLabel: "Inside",
   coverInside: "Ghost race · Roast mode (if you dare)",
   coverHint: "Tap to start",
+  /** The /squad card title and the Workouts strip line. */
+  ready: "Your 2026 Wrapped is here",
+  readySub: "Your squad's year as a ghost race. Open until Jan 31.",
+  open: "Open",
+  replay: "Replay your 2026 Wrapped",
 } as const;
 
 /** "Dec 7". */
@@ -913,6 +918,12 @@ export const weekChipLine = (index: number, week: WrappedWeek) => `Week ${index 
 export const placeLine = (place: number, of: number, tied: boolean) => (tied ? `tied ${ordinal(place)}` : `${ordinal(place)} of ${of}`);
 
 export const workoutDays = (n: number) => plural(n, "workout day");
+
+/** The unit under a big number: "workout day(s)". */
+export const workoutDaysUnit = (n: number) => (n === 1 ? "workout day" : "workout days");
+
+/** Beside a big place: "of 5", or "of 5, tied". */
+export const outOfLine = (of: number, tied: boolean) => `of ${of}${tied ? ", tied" : ""}`;
 
 type NameOf = (userId: string) => string;
 
@@ -987,3 +998,119 @@ export const hiddenRaceLine = (days: number) =>
 
 /** Fewer than two runners: your own totals. */
 export const soloRaceLine = (weeks: number) => `in ${plural(weeks, "week")}`;
+
+// Roasts: about the viewer's own habits only. Nothing about body, weight, appearance, food, calories, steps, health or
+// other members (FR-023). New roasts are a new id, rule and wording: no free text.
+
+export const ROAST_COPY = {
+  optInTitle: "Want your year roasted?",
+  optInBody: "Roast mode pokes fun at your habits: skipped days, lonely leg days, sets you never ticked.",
+  promises: ["Never about your body, weight or food", "Only you see it, unless you share a card", "Turn it off any time"],
+  roastMe: "Roast me",
+  skip: "Skip to my share card",
+  share: "Share this roast",
+  next: "Next roast",
+  wrapUp: "Wrap it up",
+  turnOff: "Turn off roasts",
+  turnOn: "Turn roasts on",
+  nothing: "We looked hard. Nothing to roast. Annoyingly consistent.",
+} as const;
+
+export const roastProgress = (n: number, total: number) => `Roast ${n} of ${total}`;
+
+const WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/** "23:48" → "11:48 PM". */
+export function roastTime(time: string): string {
+  const [hours, minutes] = time.split(":").map(Number);
+  return `${hours! % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours! < 12 ? "AM" : "PM"}`;
+}
+
+/** An exercise name inside a sentence: "Bench Press" → "bench press", while "RDL" keeps its capitals. */
+const inSentence = (name: string) =>
+  name
+    .split(" ")
+    .map((word) => (word.length > 1 && word === word.toUpperCase() ? word : word.toLowerCase()))
+    .join(" ");
+const capitalised = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+export interface RoastText {
+  big: string;
+  unit: string;
+  sub: string | null;
+  line: string;
+  basedOn: string;
+  /** The share image's wording: the big number's unit and a line in the member's own voice. */
+  share: { unit: string; line: string };
+}
+
+export function roastText(roast: WrappedRoast, period: { start: string; end: string }): RoastText {
+  const span = `${monthDay(period.start)} to ${monthDay(period.end)}`;
+  const basedOn = (what: string) => `Based on: ${what}, ${span}.`;
+  switch (roast.id) {
+    case "leg-day": {
+      const unit = roast.legDays === 1 ? "leg day" : "leg days";
+      return {
+        big: String(roast.legDays),
+        unit: `${unit} in ${plural(roast.weeks, "week")}`,
+        sub: `vs ${roast.chestBackDays} chest and back days`,
+        line: "Your legs have filed a missing person report.",
+        basedOn: basedOn("days with a ticked leg set, and days with a ticked chest or back set"),
+        share: { unit, line: "My legs have filed a missing person report." },
+      };
+    }
+    case "missing-weekday": {
+      const day = WEEKDAY_NAMES[roast.weekday]!;
+      return {
+        big: "0",
+        unit: `${day} workouts`,
+        sub: roast.top.map((t) => `${WEEKDAY_NAMES[t.weekday]}: ${t.days}`).join(" · "),
+        line: `${day} is a myth you have only heard about.`,
+        basedOn: basedOn("your workout days by weekday"),
+        share: { unit: `${day} workouts`, line: `${day} is a myth I have only heard about.` },
+      };
+    }
+    case "unticked": {
+      const unit = roast.sets === 1 ? "set left unticked" : "sets left unticked";
+      return {
+        big: String(roast.sets),
+        unit,
+        sub: `across ${plural(roast.days, "workout")}`,
+        line: "They're still at the gym, waiting for you to come back.",
+        basedOn: basedOn("saved sets you never ticked, on days you can no longer edit"),
+        share: { unit, line: "They're still at the gym, waiting for me to come back." },
+      };
+    }
+    case "one-love": {
+      const name = inSentence(roast.name);
+      return {
+        big: `${roast.days} of ${roast.gymDays}`,
+        unit: `gym days had ${name}`,
+        sub: roast.next ? `next: ${inSentence(roast.next.name)}, ${roast.next.days}` : null,
+        line: `${capitalised(name)} would like some space.`,
+        basedOn: basedOn("gym days with a ticked set"),
+        share: { unit: `gym days had ${name}`, line: `${capitalised(name)} would like some space.` },
+      };
+    }
+    case "night-owl":
+      return {
+        big: roastTime(roast.time),
+        unit: "your latest set",
+        sub: null,
+        line: "The gym lights were off. You were not.",
+        basedOn: basedOn("ticked sets with a saved time"),
+        share: { unit: "my latest set", line: "The gym lights were off. I was not." },
+      };
+    case "ghost-week": {
+      const unit = `workouts, week of ${monthDay(roast.weekStart)}`;
+      return {
+        big: "0",
+        unit,
+        sub: null,
+        line: "Witness protection, or just December?",
+        basedOn: basedOn("your workout days, week by week"),
+        share: { unit, line: "Witness protection, or just December?" },
+      };
+    }
+  }
+}

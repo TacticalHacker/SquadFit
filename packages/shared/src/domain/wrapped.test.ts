@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildRace, isWrappedOpen, raceCaptions, raceLanes, wrappedPeriod, yourRace } from "./wrapped";
+import { addDays } from "./day";
+import type { MuscleGroup } from "./gym";
+import { buildRace, isWrappedOpen, pickRoasts, raceCaptions, raceLanes, roastFacts, wrappedPeriod, yourRace, type RoastEntry } from "./wrapped";
 
 describe("isWrappedOpen", () => {
   it("opens on 30 Dec and closes after 31 Jan (squad dates)", () => {
@@ -147,5 +149,145 @@ describe("raceLanes", () => {
 
   it("shows the top seven plus you when you are further down", () => {
     expect(raceLanes(ten, "r8")).toEqual({ ids: ["r8", "r0", "r1", "r2", "r3", "r4", "r5", "r6"], viewerPlace: 9, scaleMax: 10 });
+  });
+});
+
+// ---------------------------------------------------------------- Roasts
+
+const set = (completed = true, reps = 8, doneAt?: string) => ({ reps, weightKg: 50, completed, ...(doneAt ? { doneAt } : {}) });
+const gym = (date: string, muscleGroup: MuscleGroup, sets = [set()], workoutId = `gc-${muscleGroup}`, name = workoutId): RoastEntry => ({
+  date,
+  workoutId,
+  name,
+  kind: "gym",
+  exerciseKind: "strength",
+  muscleGroup,
+  sets,
+});
+const activity = (date: string): RoastEntry => ({ date, workoutId: "w-run", name: "Run" });
+
+const monday = "2026-10-05"; // 12 weeks to 27 Dec
+const weeks = wrappedPeriod([monday], null).weeks;
+const run = (n: number, from = monday) => Array.from({ length: n }, (_, i) => addDays(from, i));
+/** `weekday` 0 = Monday, in each of the given weeks. */
+const on = (weekday: number, indexes: number[]) => indexes.map((i) => activity(addDays(monday, i * 7 + weekday)));
+const facts = (entries: RoastEntry[], timezone = "Asia/Kolkata", today = "2026-12-30") => roastFacts({ entries, timezone, today, weeks });
+const roasts = (entries: RoastEntry[], timezone?: string, today?: string) => pickRoasts(facts(entries, timezone, today));
+const roast = (id: string, entries: RoastEntry[], timezone?: string, today?: string) =>
+  roasts(entries, timezone, today).find((r) => r.id === id) ?? null;
+
+describe("roasts: leg-day", () => {
+  const split = (legs: number, chestBack: number) => [
+    ...run(chestBack).map((d, i) => gym(d, i % 2 ? "back" : "chest")),
+    ...run(legs, addDays(monday, 42)).map((d) => gym(d, "legs")),
+  ];
+
+  it("fires when leg days are at most a third of 6 or more chest and back days", () => {
+    expect(roast("leg-day", split(4, 19))).toEqual({ id: "leg-day", legDays: 4, chestBackDays: 19, weeks: 12 });
+    expect(roast("leg-day", split(6, 18))).not.toBeNull();
+    expect(roast("leg-day", split(7, 19))).toBeNull();
+    expect(roast("leg-day", split(1, 5))).toBeNull();
+  });
+
+  it("counts a day on both sides, from counted sets and primary muscles only", () => {
+    const entries: RoastEntry[] = [
+      ...run(6).map((d) => gym(d, "chest")),
+      gym(monday, "legs"),
+      gym(addDays(monday, 1), "legs", [set(false)]),
+      gym(addDays(monday, 2), "legs", [set(true, 0)]),
+      gym(addDays(monday, 3), "core", [set()], "gx-back-extension"),
+      // No stored muscle group and not in the table: not guessed.
+      { date: addDays(monday, 4), workoutId: "gc-old", name: "Old", kind: "gym", exerciseKind: "strength", sets: [set()] },
+      // The built-in table wins over the stored group.
+      gym(addDays(monday, 5), "chest", [set()], "gx-barbell-squat"),
+    ];
+    expect(facts(entries)).toMatchObject({ legDays: 2, chestBackDays: 6 });
+  });
+});
+
+describe("roasts: missing-weekday", () => {
+  const six = [0, 1, 2, 3, 4, 5];
+
+  it("names an empty weekday and the two busiest ones", () => {
+    expect(roast("missing-weekday", [...on(5, six), ...on(0, [0, 1, 2, 3, 4])])).toEqual({
+      id: "missing-weekday",
+      weekday: 6,
+      top: [{ weekday: 5, days: 6 }, { weekday: 0, days: 5 }],
+    });
+  });
+
+  it("needs 4 trained weeks and two other weekdays with 3 or more", () => {
+    expect(roast("missing-weekday", [...on(5, [0, 1, 2]), ...on(0, [0, 1, 2])])).toBeNull();
+    expect(roast("missing-weekday", [...on(5, six), ...on(0, [0, 1])])).toBeNull();
+  });
+
+  it("picks Sunday, then Saturday, then Monday to Friday", () => {
+    const busy = [...on(1, six), ...on(3, six)];
+    expect(roast("missing-weekday", [...busy, ...on(6, six)])).toMatchObject({ weekday: 5 });
+    expect(roast("missing-weekday", [...busy, ...on(6, six), ...on(5, six)])).toMatchObject({ weekday: 0 });
+  });
+});
+
+describe("roasts: unticked", () => {
+  const left = (date: string, n: number) => gym(date, "chest", Array.from({ length: n }, () => set(false)));
+
+  it("counts sets left unticked on days that can no longer be edited, 5 or more", () => {
+    const entries = [left("2026-12-01", 9), left("2026-12-07", 4), left("2026-12-08", 4)];
+    expect(roast("unticked", entries, "Asia/Kolkata", "2026-12-10")).toEqual({ id: "unticked", sets: 13, days: 2 });
+    expect(roast("unticked", [left("2026-12-01", 4)])).toBeNull();
+  });
+});
+
+describe("roasts: one-love", () => {
+  const bench = (date: string, name = "Bench Press") => gym(date, "chest", [set()], "gx-bench-press", name);
+  const pulldown = (date: string) => gym(date, "back", [set()], "gx-lat-pulldown", "Lat Pulldown");
+
+  it("fires for one exercise on 8 or more days and at least 60% of gym days", () => {
+    const entries = [
+      ...run(14).map((d, i) => bench(d, i === 13 ? "Flat Bench" : "Bench Press")),
+      ...run(5).map(pulldown),
+      ...run(4, addDays(monday, 20)).map((d) => gym(d, "legs")),
+    ].reverse();
+    expect(roast("one-love", entries)).toEqual({
+      id: "one-love",
+      name: "Flat Bench",
+      days: 14,
+      gymDays: 18,
+      next: { name: "Lat Pulldown", days: 5 },
+    });
+    expect(roast("one-love", run(8).map((d) => bench(d)))).toMatchObject({ days: 8, next: null });
+    expect(roast("one-love", run(7).map((d) => bench(d)))).toBeNull();
+    expect(roast("one-love", [...run(8).map((d) => bench(d)), ...run(6, addDays(monday, 20)).map(pulldown)])).toBeNull();
+  });
+});
+
+describe("roasts: night-owl", () => {
+  const late = (...doneAt: string[]) => [gym("2026-12-01", "chest", doneAt.map((at) => set(true, 8, at)))];
+
+  it("fires from 22:30 to 03:59 in the member's timezone", () => {
+    expect(roast("night-owl", late("2026-12-01T16:59:00.000Z"))).toBeNull(); // 22:29 IST
+    expect(roast("night-owl", late("2026-12-01T17:00:00.000Z"))).toEqual({ id: "night-owl", time: "22:30" });
+    expect(roast("night-owl", late("2026-12-01T22:29:00.000Z"))).toEqual({ id: "night-owl", time: "03:59" });
+    expect(roast("night-owl", late("2026-12-01T22:30:00.000Z"))).toBeNull(); // 04:00 IST
+    expect(roast("night-owl", late("2026-12-02T04:00:00.000Z"), "America/New_York")).toEqual({ id: "night-owl", time: "23:00" });
+  });
+
+  it("treats 00:15 as later than 23:50, and skips sets without a saved time", () => {
+    expect(roast("night-owl", late("2026-12-01T18:45:00.000Z", "2026-12-01T18:20:00.000Z"))).toEqual({ id: "night-owl", time: "00:15" });
+    expect(roast("night-owl", [gym("2026-12-01", "chest")])).toBeNull();
+  });
+});
+
+describe("roasts: ghost-week and the pick", () => {
+  it("takes the first week off between two training weeks", () => {
+    expect(roast("ghost-week", on(0, [0, 1, 4, 6]))).toEqual({ id: "ghost-week", weekStart: addDays(monday, 14) });
+    expect(roast("ghost-week", on(0, [3, 4]))).toBeNull();
+  });
+
+  it("keeps at most three, in priority order, or none", () => {
+    const trained = [0, 1, 2, 3, 5, 6];
+    const entries = trained.flatMap((i) => [0, 5].map((d) => gym(addDays(monday, i * 7 + d), "chest", [set()], "gx-bench-press")));
+    expect(roasts(entries).map((r) => r.id)).toEqual(["leg-day", "missing-weekday", "one-love"]);
+    expect(roasts([])).toEqual([]);
   });
 });

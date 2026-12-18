@@ -1,5 +1,5 @@
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyHandlerV2WithJWTAuthorizer } from "aws-lambda";
-import { SQUAD_ID, SquadPulseSchema, localDate, memberPulse, orderPulse, raidSplit, raidPace, raidStatus, raidTotal, type SquadPulse } from "@calci/shared";
+import { SQUAD_ID, SquadPulseSchema, isWrappedOpen, localDate, memberPulse, orderPulse, raidSplit, raidPace, raidStatus, raidTotal, type SquadPulse } from "@calci/shared";
 import { getCaller } from "../lib/auth";
 import { getDeps, type Deps } from "../lib/deps";
 import { apiError, ok } from "../lib/http";
@@ -94,7 +94,8 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
     raid,
     league: await pulseLeague(me, profiles, deps),
     program: await loadPulseProgram(me, deps),
-    wrappedOpen: false,
+    // Ignores the admin preview: the entry points open for everyone at once.
+    wrappedOpen: isWrappedOpen(localDate(now, settings.timezone), deps.wrappedOpensOn),
   };
   return ok(SquadPulseSchema.parse(body));
 }

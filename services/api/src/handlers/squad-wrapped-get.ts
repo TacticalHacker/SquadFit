@@ -1,5 +1,5 @@
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyHandlerV2WithJWTAuthorizer } from "aws-lambda";
-import { SQUAD_ID, WRAPPED_2026, WrappedResponseSchema, buildRace, isWrappedOpen, localDate, wrappedPeriod, type WrappedResponse } from "@calci/shared";
+import { SQUAD_ID, WRAPPED_2026, WrappedResponseSchema, buildRace, isWrappedOpen, localDate, pickRoasts, roastFacts, wrappedPeriod, type WrappedResponse } from "@calci/shared";
 import { getCaller } from "../lib/auth";
 import { getDeps, type Deps } from "../lib/deps";
 import { apiError, ok } from "../lib/http";
@@ -17,7 +17,7 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
   const me = profiles.find((p) => p.userId === caller.userId);
   if (!me) return apiError(409, "PROFILE_REQUIRED", "Complete your profile first");
 
-  const open = isWrappedOpen(localDate(now, settings.timezone));
+  const open = isWrappedOpen(localDate(now, settings.timezone), deps.wrappedOpensOn);
   // Admins may look outside the window. For anyone else the flag does nothing, so it isn't revealed.
   if (!open && !(caller.isAdmin && event.queryStringParameters?.preview === "1")) {
     return apiError(404, "NOT_OPEN", "Wrapped isn't open");
@@ -57,6 +57,14 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
     }),
   );
 
+  const total = sum(weeklyOf(me.userId));
+  // Roasts are about the caller only, from their own partition.
+  let roasts: WrappedResponse["roasts"] = [];
+  if (total >= 1 && period.weeks.length > 0) {
+    const entries = await deps.workouts.listEntriesInRange(me.userId, period.start, period.end);
+    roasts = pickRoasts(roastFacts({ entries, timezone: me.timezone, today: localDate(now, me.timezone), weeks: period.weeks }));
+  }
+
   const body: WrappedResponse = {
     year: WRAPPED_2026.year,
     preview: !open,
@@ -65,10 +73,10 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
     you: {
       inRace: mine !== undefined,
       hidden: me.leaderboardVisible === false,
-      total: sum(weeklyOf(me.userId)),
+      total,
       place: mine?.place ?? null,
     },
-    roasts: [],
+    roasts,
   };
   return ok(WrappedResponseSchema.parse(body));
 }

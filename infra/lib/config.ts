@@ -7,12 +7,15 @@ export interface StageConfig {
   stage: Stage;
   /** Keep data on stack deletion. Always true outside dev. */
   retainData: boolean;
+  /** Dev only: opens Wrapped early for device tests (feature 038). Never set for prod. */
+  wrappedOpensOn?: string;
 }
 
 const configs: Record<Stage, StageConfig> = {
   dev: {
     stage: "dev",
     retainData: false,
+    wrappedOpensOn: "2026-12-18",
   },
   prod: {
     stage: "prod",

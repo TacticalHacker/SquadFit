@@ -221,6 +221,7 @@ export class ApiStack extends Stack {
     squadRaids.also(HttpMethod.PUT, "/me/program");
     // Feature 038: the year-end story, computed on read.
     squadRaids.also(HttpMethod.GET, "/squad/wrapped");
+    if (config.wrappedOpensOn) squadRaids.fn.addEnvironment("WRAPPED_OPENS_ON", config.wrappedOpensOn);
     // Admins (each handler checks the group): create/edit recount members through the stats rebuild when a raid starts now.
     const adminRaids = route("admin-raids", HttpMethod.GET, "/admin/raids", { write: true, timeoutSeconds: 60, sharePhotos: "delete" });
     for (const [method, routePath] of [

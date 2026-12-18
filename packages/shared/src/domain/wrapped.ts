@@ -1,5 +1,8 @@
-import { addDays } from "./day";
-import { rankRows } from "./squad";
+import type { WrappedRoast } from "../contracts/wrapped";
+import { EDIT_WINDOW_DAYS, addDays } from "./day";
+import type { MuscleGroup } from "./gym";
+import { musclesFor, type MuscleRegion } from "./muscle-map";
+import { isWorkoutEntry, rankRows, type SquadEntry } from "./squad";
 import { weekStart } from "./week";
 
 /**
@@ -264,4 +267,142 @@ export function raceLanes(race: Race, viewerId: string, max: number = LANES_MAX)
     viewerPlace: me && !inTop ? me.place : null,
     scaleMax: Math.max(0, ...race.runners.map((r) => r.total)),
   };
+}
+
+// ---------------------------------------------------------------- Roasts
+
+/** A log entry with the muscle group a gym entry stores (catalog and own exercises light up by it). */
+export type RoastEntry = SquadEntry & { muscleGroup?: MuscleGroup };
+
+export interface RoastInput {
+  /** The member's own entries for the period. */
+  entries: readonly RoastEntry[];
+  /** Their timezone (for saved set times) and local today (for the edit window). */
+  timezone: string;
+  today: string;
+  weeks: readonly { start: string; end: string }[];
+}
+
+export interface RoastFacts {
+  weeks: number;
+  legDays: number;
+  chestBackDays: number;
+  /** Workout days per weekday, Monday first. */
+  weekdayDays: number[];
+  trainedWeeks: number;
+  unticked: { sets: number; days: number };
+  /** Strength exercises by the gym days they were done on, most first. */
+  exercises: { name: string; days: number }[];
+  gymDays: number;
+  /** The latest ticked set, counted on a day that starts at 04:00. */
+  latestSet: { time: string; minutesFromFour: number } | null;
+  /** The Monday of the first week without workouts between two weeks with them. */
+  ghostWeek: string | null;
+}
+
+const LEG_REGIONS: readonly MuscleRegion[] = ["quads", "hamstrings", "glutes", "calves"];
+const CHEST_BACK_REGIONS: readonly MuscleRegion[] = ["chest", "lats", "upper-back"];
+
+const weekdayOf = (date: string) => (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+
+/**
+ * What the roast rules look at, from the member's own logs: counted sets are ticked with reps of 1 or more (as the
+ * muscle map counts them), and a workout day is the streak's.
+ */
+export function roastFacts({ entries, timezone, today, weeks }: RoastInput): RoastFacts {
+  const clock = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const lockedBefore = addDays(today, -EDIT_WINDOW_DAYS);
+  const workoutDates = new Set<string>();
+  const gymDates = new Set<string>();
+  const legDates = new Set<string>();
+  const chestBackDates = new Set<string>();
+  const untickedDates = new Set<string>();
+  const exercises = new Map<string, { name: string; latest: string; dates: Set<string> }>();
+  let untickedSets = 0;
+  let latestSet: RoastFacts["latestSet"] = null;
+
+  for (const e of entries) {
+    if (isWorkoutEntry(e)) workoutDates.add(e.date);
+    if (e.kind !== "gym" || e.exerciseKind === "cardio") continue;
+
+    const sets = e.sets ?? [];
+    const left = sets.filter((s) => !s.completed).length;
+    if (left > 0 && e.date < lockedBefore) {
+      untickedSets += left;
+      untickedDates.add(e.date);
+    }
+
+    const counted = sets.filter((s) => s.completed && s.reps >= 1);
+    if (counted.length === 0) continue;
+    gymDates.add(e.date);
+    // With no stored group, only the built-in table counts: nothing is guessed.
+    const { primary } = musclesFor(e.workoutId, e.muscleGroup ?? "cardio");
+    if (primary.some((r) => LEG_REGIONS.includes(r))) legDates.add(e.date);
+    if (primary.some((r) => CHEST_BACK_REGIONS.includes(r))) chestBackDates.add(e.date);
+
+    const exercise = exercises.get(e.workoutId) ?? { name: e.name, latest: e.date, dates: new Set<string>() };
+    if (e.date >= exercise.latest) Object.assign(exercise, { name: e.name, latest: e.date });
+    exercise.dates.add(e.date);
+    exercises.set(e.workoutId, exercise);
+
+    for (const s of counted) {
+      if (!s.doneAt) continue;
+      const time = clock.format(new Date(s.doneAt));
+      const [hours, minutes] = time.split(":").map(Number);
+      const minutesFromFour = (hours! * 60 + minutes! - 240 + 1440) % 1440;
+      if (!latestSet || minutesFromFour > latestSet.minutesFromFour) latestSet = { time, minutesFromFour };
+    }
+  }
+
+  const weekdayDays = [0, 0, 0, 0, 0, 0, 0];
+  for (const date of workoutDates) weekdayDays[weekdayOf(date)]! += 1;
+  const trained = weeks.map((w) => [...workoutDates].some((d) => d >= w.start && d <= w.end));
+  const gap = trained.findIndex((t, i) => !t && i > trained.indexOf(true) && i < trained.lastIndexOf(true));
+
+  return {
+    weeks: weeks.length,
+    legDays: legDates.size,
+    chestBackDays: chestBackDates.size,
+    weekdayDays,
+    trainedWeeks: trained.filter(Boolean).length,
+    unticked: { sets: untickedSets, days: untickedDates.size },
+    exercises: [...exercises.values()]
+      .map((x) => ({ name: x.name, days: x.dates.size }))
+      .sort((a, b) => b.days - a.days || a.name.localeCompare(b.name)),
+    gymDays: gymDates.size,
+    latestSet,
+    ghostWeek: gap === -1 ? null : weeks[gap]!.start,
+  };
+}
+
+/** Which empty weekday is named first: Sunday, Saturday, then Monday to Friday. */
+const EMPTY_WEEKDAY_ORDER = [6, 5, 0, 1, 2, 3, 4];
+/** 22:30 on the day that starts at 04:00. */
+const NIGHT_FROM = 22 * 60 + 30 - 240;
+
+/** The rules that fire, in priority order, at most three. */
+export function pickRoasts(f: RoastFacts): WrappedRoast[] {
+  const roasts: WrappedRoast[] = [];
+
+  if (f.chestBackDays >= 6 && f.legDays * 3 <= f.chestBackDays) {
+    roasts.push({ id: "leg-day", legDays: f.legDays, chestBackDays: f.chestBackDays, weeks: f.weeks });
+  }
+
+  const empty = EMPTY_WEEKDAY_ORDER.find((d) => f.weekdayDays[d] === 0);
+  const [busiest, second] = f.weekdayDays.map((days, weekday) => ({ weekday, days })).sort((a, b) => b.days - a.days || a.weekday - b.weekday);
+  if (empty !== undefined && f.trainedWeeks >= 4 && second!.days >= 3) {
+    roasts.push({ id: "missing-weekday", weekday: empty, top: [busiest!, second!] });
+  }
+
+  if (f.unticked.sets >= 5) roasts.push({ id: "unticked", ...f.unticked });
+
+  const [favourite, next] = f.exercises;
+  if (favourite && favourite.days >= 8 && favourite.days * 5 >= f.gymDays * 3) {
+    roasts.push({ id: "one-love", name: favourite.name, days: favourite.days, gymDays: f.gymDays, next: next ?? null });
+  }
+
+  if (f.latestSet && f.latestSet.minutesFromFour >= NIGHT_FROM) roasts.push({ id: "night-owl", time: f.latestSet.time });
+  if (f.ghostWeek) roasts.push({ id: "ghost-week", weekStart: f.ghostWeek });
+
+  return roasts.slice(0, ROASTS_MAX);
 }

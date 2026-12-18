@@ -28,13 +28,14 @@ const hide = (ctx: Ctx, sub: string) =>
   squadPut(makeEvent({ sub, body: { weeklyTarget: 3, leaderboardVisible: false, shareBodyWeight: false } }), ctx.deps);
 
 /** A ticked set on each date (oldest first), saved with the clock on that day so it is inside the edit window. */
-async function train(ctx: Ctx, sub: string, ...dates: string[]) {
+async function lift(ctx: Ctx, sub: string, exerciseId: string, dates: readonly string[]) {
   for (const date of dates) {
     ctx.setNow(`${date}T04:00:00.000Z`);
-    const r = await gymPut(ctx.deps, date, "gx-bench-press", { sets: sets(1, 60, 10, true) }, sub);
+    const r = await gymPut(ctx.deps, date, exerciseId, { sets: sets(1, 60, 10, true) }, sub);
     expect(r.status).toBe(200);
   }
 }
+const train = (ctx: Ctx, sub: string, ...dates: string[]) => lift(ctx, sub, "gx-bench-press", dates);
 
 describe("GET /squad/wrapped (feature 038): the open window", () => {
   it("is closed to members before 30 Dec; only an admin may preview", async () => {
@@ -50,6 +51,12 @@ describe("GET /squad/wrapped (feature 038): the open window", () => {
   it("opens to members at 00:00 on 30 Dec", async () => {
     const { deps } = await squad(OPEN);
     expect(await wrapped(deps)).toMatchObject({ status: 200, body: { year: 2026, preview: false } });
+  });
+
+  it("opens early with the dev-only override, without calling it a preview", async () => {
+    const { deps } = await squad("2026-12-18T04:00:00.000Z");
+    deps.wrappedOpensOn = "2026-12-18";
+    expect(await wrapped(deps)).toMatchObject({ status: 200, body: { preview: false } });
   });
 
   it("needs a profile", async () => {
@@ -106,5 +113,21 @@ describe("GET /squad/wrapped: who is in the race", () => {
     const r = await wrapped(ctx.deps);
     expect(r.body.race).toBeNull();
     expect(r.body.you).toEqual({ inRace: true, hidden: false, total: 1, place: 1 });
+  });
+});
+
+describe("GET /squad/wrapped: roasts", () => {
+  it("roasts the caller from their own logs only", async () => {
+    const ctx = await squad();
+    await join(ctx, "user-2", "Bob");
+    const december = (n: number) => Array.from({ length: n }, (_, i) => `2026-12-${String(i + 1).padStart(2, "0")}`);
+    await train(ctx, "user-2", ...december(19)); // chest days and no leg days
+    await lift(ctx, "user-1", "gx-bicep-curl", december(8));
+    ctx.setNow(OPEN);
+
+    const mine = (await wrapped(ctx.deps)).body.roasts;
+    expect(mine).toEqual([expect.objectContaining({ id: "one-love", days: 8, gymDays: 8, next: null })]);
+    const theirs = (await wrapped(ctx.deps, { sub: "user-2" })).body.roasts;
+    expect(theirs.map((r: { id: string }) => r.id)).toContain("leg-day");
   });
 });

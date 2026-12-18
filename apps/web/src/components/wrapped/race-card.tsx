@@ -9,7 +9,7 @@ import { RunnerAvatar } from "./runner-avatar";
 
 /** 1.2 s for the move, then 1.3 s to read the caption. */
 const STEP_MS = 2500;
-const MOVE = "transform 1200ms ease-in-out";
+const MOVE = "transition-transform duration-[1200ms] ease-in-out motion-reduce:transition-none";
 const GRID_EVERY = 5;
 
 /**
@@ -88,8 +88,8 @@ export function RaceCard({ period, race }: { period: WrappedResponse["period"]; 
                     style={{ left: size / 2, width: `calc(100cqw - ${size}px)` }}
                   />
                   <span
-                    className={`absolute top-1/2 h-1 origin-left -translate-y-1/2 rounded-full ${runner.isYou ? "bg-accent-fill" : "bg-line-strong"}`}
-                    style={{ left: size / 2, width: `calc(100cqw - ${size}px)`, transform: `scaleX(${fraction(total)})`, transition: MOVE }}
+                    className={`absolute top-1/2 h-1 origin-left -translate-y-1/2 rounded-full ${MOVE} ${runner.isYou ? "bg-accent-fill" : "bg-line-strong"}`}
+                    style={{ left: size / 2, width: `calc(100cqw - ${size}px)`, transform: `scaleX(${fraction(total)})` }}
                   />
                   {week >= 0 && !final ? (
                     <span
@@ -97,9 +97,9 @@ export function RaceCard({ period, race }: { period: WrappedResponse["period"]; 
                       style={{ width: size, height: size, transform: offset(before) }}
                     />
                   ) : null}
-                  <span className="absolute top-0 left-0" style={{ transform: offset(total), transition: MOVE }}>
+                  <span className={`absolute top-0 left-0 ${MOVE}`} style={{ transform: offset(total) }}>
                     {leads ? (
-                      <Crown size={14} strokeWidth={1.75} className="absolute bottom-full left-1/2 -translate-x-1/2 text-accent" />
+                      <Crown size={14} strokeWidth={1.75} className="absolute top-1/2 left-full ml-px -translate-y-1/2 text-accent" />
                     ) : null}
                     <RunnerAvatar name={runner.displayName} avatarUrl={runner.avatarUrl} isYou={runner.isYou} size={size} />
                     {compact ? null : (
@@ -169,10 +169,10 @@ export function RaceCard({ period, race }: { period: WrappedResponse["period"]; 
               setPlaying(false);
               setWeek(Number(e.target.value));
             }}
-            className="h-9 w-full accent-accent-fill"
+            className="h-11 w-full accent-accent-fill"
           />
           <div aria-hidden className="flex justify-between text-[10px] text-muted">
-            {replay.weeks.map((w) => (
+            {replay.weeks.filter((w) => replay.weeks.length <= 8 || w.index === 0 || w.index === last).map((w) => (
               <span key={w.index} className={w.index === shown ? "font-semibold text-ink" : ""}>
                 W{w.index + 1}
               </span>

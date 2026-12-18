@@ -69,4 +69,17 @@ describe("GET /squad/pulse (feature 023)", () => {
     await gymPut(deps, "2026-12-03", "gx-bench-press", { sets: sets(2, 100, 10, true) }, "user-2");
     expect((await pulse(deps)).body.raid).toMatchObject({ name: "Siege", totalKg: 2000, todayKg: 2000, targetTodayKg: 8000, todayDone: false, daysLeft: 5 });
   });
+
+  it("says Wrapped is open from 30 Dec, or from the dev-only override date (feature 038)", async () => {
+    const { deps, setNow } = await squad();
+    const open = () => pulse(deps).then((r) => r.body.wrappedOpen);
+    setNow("2026-12-29T18:29:00.000Z"); // 23:59 IST
+    expect(await open()).toBe(false);
+    setNow("2026-12-29T18:30:00.000Z"); // 00:00 IST on 30 Dec
+    expect(await open()).toBe(true);
+    setNow("2026-12-18T04:00:00.000Z");
+    expect(await open()).toBe(false);
+    deps.wrappedOpensOn = "2026-12-18";
+    expect(await open()).toBe(true);
+  });
 });

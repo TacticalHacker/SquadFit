@@ -190,7 +190,7 @@
     - the hidden notice: "You're hidden from the squad board, so you're not in the race. You trained N days.";
     - the 0-day card: "Your Wrapped starts with your first workout";
     - the fewer-than-2-runners line.
-- [ ] T022 [US1] Create apps/web/src/components/wrapped/race-card.tsx (FR-013, FR-014, FR-032, FR-034, research R11):
+- [X] T022 [US1] Create apps/web/src/components/wrapped/race-card.tsx (FR-013, FR-014, FR-032, FR-034, research R11):
   - Frames come from `buildRace` on the server's `weekly`. It is the same function, so the final places and totals equal the server's. Lanes come from `raceLanes` (8 at most).
   - Each lane:
     - a track with `container-type: inline-size`, gridlines every 5 days and a finish line at `scaleMax`;
@@ -208,7 +208,7 @@
     - a week scrubber (`<input type="range">` with a 44 px hit area);
     - a replay button once the race finishes.
   - With reduced motion, `motion-reduce:transition-none` shows still frames at the same pace. The card never advances to the next card by itself.
-- [ ] T023 [US1] Create apps/web/src/components/wrapped/your-race-card.tsx (FR-016):
+- [X] T023 [US1] Create apps/web/src/components/wrapped/your-race-card.tsx (FR-016):
   - the place of N in Plex 700 and turmeric, the total workout days and the gap line;
   - an SVG line chart of `placeByWeek`, with 1st at the top and one point per week (hand-written SVG, like weight-chart.tsx);
   - "Who led each week": one avatar per week, several small ones when tied, drawn with `Avatar` without `userId`;
@@ -217,41 +217,41 @@
     - a hidden caller: the notice and their total;
     - 0 days: "starts with your first workout";
     - fewer than 2 runners: their own total and weeks only.
-- [ ] T024 [US1] In apps/web/src/components/wrapped/wrapped-story.tsx, set the card list to: Cover → Ghost race (only when `race` isn't null) → Your race (or its hidden, 0-day or own-totals variant).
+- [X] T024 [US1] In apps/web/src/components/wrapped/wrapped-story.tsx, set the card list to: Cover → Ghost race (only when `race` isn't null) → Your race (or its hidden, 0-day or own-totals variant).
 
 ## Phase 4: User Story 4 – Find it (P1)
 
 **Goal**: from 30 Dec to 31 Jan, the `/squad` card and the Workouts strip line lead to `/wrapped`. The card folds to a replay row after one view. Dev can be opened early for testing.
 **Independent test**: the handler and pulse tests with the clock on 29 Dec, 30 Dec and 1 Feb, and with the dev override; quickstart "Go-live check" (a) on dev.
 
-- [ ] T025 [US4] Add the API side of the dev-only open-date override (research R3):
+- [X] T025 [US4] Add the API side of the dev-only open-date override (research R3):
   - In services/api/src/lib/deps.ts:
     - add `wrappedOpensOn?: string` to `Deps`;
     - in `getDeps()`, read `process.env.WRAPPED_OPENS_ON` and keep it only when `DateSchema.safeParse` succeeds; otherwise leave it `undefined`.
     - Never use `requireEnv` for it: every other function lacks the variable and would throw at cold start.
     - The fakes leave it unset.
   - In services/api/src/handlers/squad-wrapped-get.ts, pass `deps.wrappedOpensOn` to `isWrappedOpen`.
-- [ ] T026 [US4] In services/api/src/handlers/squad-pulse-get.ts, set `wrappedOpen: isWrappedOpen(localDate(now, settings.timezone), deps.wrappedOpensOn)`. The handler already reads `settings`. The flag ignores preview (contracts/api.md).
-- [ ] T027 [US4] Add the infra side of the dev-only override:
+- [X] T026 [US4] In services/api/src/handlers/squad-pulse-get.ts, set `wrappedOpen: isWrappedOpen(localDate(now, settings.timezone), deps.wrappedOpensOn)`. The handler already reads `settings`. The flag ignores preview (contracts/api.md).
+- [X] T027 [US4] Add the infra side of the dev-only override:
   - In infra/lib/config.ts, add `wrappedOpensOn?: string` to `StageConfig`. Set it to `"2026-12-18"` for dev only, with the comment "Dev only: opens Wrapped early for device tests (feature 038). Never set for prod."
   - In infra/lib/api-stack.ts, add `if (config.wrappedOpensOn) squadRaids.fn.addEnvironment("WRAPPED_OPENS_ON", config.wrappedOpensOn);`. This follows the `USER_POOL_ID` pattern and adds no resource.
-- [ ] T028 [US4] Add the tests:
+- [X] T028 [US4] Add the tests:
   - services/api/test/squad-pulse.test.ts, one case: `wrappedOpen` is false on 29 Dec and true on 30 Dec with no override, and true on 18 Dec with `ctx.deps.wrappedOpensOn = "2026-12-18"`.
   - services/api/test/squad-wrapped-get.test.ts: with the clock on 18 Dec and `deps.wrappedOpensOn = "2026-12-18"`, a member gets 200 with `preview: false`.
   - infra/test/stacks.test.ts:
     - `getStageConfig("prod").wrappedOpensOn` is undefined;
     - in the dev template, exactly one function has `WRAPPED_OPENS_ON` in its environment, and it is the `squad-raids` one.
-- [ ] T029 [P] [US4] Add to `WRAPPED_COPY` in apps/web/src/lib/plain.ts:
+- [X] T029 [P] [US4] Add to `WRAPPED_COPY` in apps/web/src/lib/plain.ts:
   - "Your 2026 Wrapped is here", used as the card title and as the strip line;
   - the card's sub line and button text;
   - "Replay your 2026 Wrapped".
-- [ ] T030 [US4] Create apps/web/src/components/wrapped/wrapped-card.tsx, a client component with props `{ username }` (research R10):
+- [X] T030 [US4] Create apps/web/src/components/wrapped/wrapped-card.tsx, a client component with props `{ username }` (research R10):
   - It reads `useWrappedSeen(username, true)`. Its server snapshot is the replay row.
   - Unseen: the full card, using `cardClass`, the title, the sub line and a primary `buttonClass` "Open" link.
   - Seen: a one-line "Replay your 2026 Wrapped" row (`min-h-11`, with a chevron).
   - Both versions are a `<Link href="/wrapped">`.
-- [ ] T031 [US4] In apps/web/src/app/(app)/squad/page.tsx, take `username` from `requireProfile()` and render `<WrappedCard username={username} />` first on the page while `pulse?.wrappedOpen` (FR-004). The page already fetches the pulse.
-- [ ] T032 [US4] Add the Wrapped line to apps/web/src/components/squad-strip.tsx (FR-005, research R10):
+- [X] T031 [US4] In apps/web/src/app/(app)/squad/page.tsx, take `username` from `requireProfile()` and render `<WrappedCard username={username} />` first on the page while `pulse?.wrappedOpen` (FR-004). The page already fetches the pulse.
+- [X] T032 [US4] Add the Wrapped line to apps/web/src/components/squad-strip.tsx (FR-005, research R10):
   - Add a `username` prop. Set `const seen = useWrappedSeen(username, false)` and `wrappedLine = pulse.wrappedOpen && !seen`. The strip's polled pulse keeps it up to date.
   - While `wrappedLine`, the summary row, folded or open, is split in two:
     - a `Link href="/wrapped"` holding the faces and the text "Your 2026 Wrapped is here";
@@ -259,10 +259,10 @@
 
     A `<button>` can't contain a link, which is why the row splits. Both parts stay inside the same `min-h-11` row, so the height never changes under the gym list.
   - The early return `if (!showMembers && !pulse.raid && !pulse.you.askTrainingNow && !pulse.program) return null;` gains `&& !wrappedLine`.
-- [ ] T033 [US4] Pass `username` to `SquadStrip`:
+- [X] T033 [US4] Pass `username` to `SquadStrip`:
   - apps/web/src/app/(app)/workouts/gym/page.tsx already has it;
   - apps/web/src/app/(app)/workouts/page.tsx must destructure it from `requireProfile()`, which today takes only `{ profile }`.
-- [ ] T034 [US4] In apps/web/src/components/wrapped/wrapped-story.tsx, call `markWrappedSeen(username)` once on mount, except when `data.preview`. An admin's preview before 30 Dec doesn't count, so their phone still shows the full card on launch day (research R10).
+- [X] T034 [US4] In apps/web/src/components/wrapped/wrapped-story.tsx, call `markWrappedSeen(username)` once on mount, except when `data.preview`. An admin's preview before 30 Dec doesn't count, so their phone still shows the full card on launch day (research R10).
 
 ## Phase 5: User Story 2 – Roast mode (P2)
 
@@ -274,7 +274,7 @@
 
 The **Turn roasts on** link (US2 AS6) lands with the share card, in T048.
 
-- [ ] T035 [US2] Add failing tests to packages/shared/src/domain/wrapped.test.ts for `roastFacts` + `pickRoasts` (FR-021, quickstart table):
+- [X] T035 [US2] Add failing tests to packages/shared/src/domain/wrapped.test.ts for `roastFacts` + `pickRoasts` (FR-021, quickstart table):
   - leg-day:
     - 4 leg days vs 19 chest/back days fires;
     - 6 vs 18 fires (exactly ⅓);
@@ -302,16 +302,16 @@ The **Turn roasts on** link (US2 AS6) lands with the share card, in T048.
     - sets without `doneAt` are skipped.
   - ghost-week: the earliest 0-day week between two weeks with workouts; none at the start or the end of the period.
   - Priority order, at most 3; nothing fires → `[]`.
-- [ ] T036 [US2] Implement in packages/shared/src/domain/wrapped.ts:
+- [X] T036 [US2] Implement in packages/shared/src/domain/wrapped.ts:
   - `RoastEntry = SquadEntry & { muscleGroup?: MuscleGroup }`, which `isWorkoutEntry` still accepts.
   - `roastFacts({ entries, timezone, today, weeks })` and `pickRoasts(facts)` → `WrappedRoast[]` (the type via `import type` from contracts/wrapped.ts), per research R6 and data-model "Roast".
-- [ ] T037 [US2] In services/api/src/handlers/squad-wrapped-get.ts, when `you.total ≥ 1` and the period has weeks:
+- [X] T037 [US2] In services/api/src/handlers/squad-wrapped-get.ts, when `you.total ≥ 1` and the period has weeks:
   - make one `deps.workouts.listEntriesInRange(caller.userId, period.start, period.end)` call;
   - map each `EntryItem` to a `RoastEntry` (`date`, `workoutId`, `name`, `kind`, `exerciseKind`, `muscleGroup`, `sets`);
   - set `roasts = pickRoasts(roastFacts({ entries, timezone: profile.timezone, today: localDate(now, profile.timezone), weeks: period.weeks }))`.
   - Only the caller's partition is read.
-- [ ] T038 [US2] Add to services/api/test/squad-wrapped-get.test.ts: roasts are the caller's own. Another member seeded with 19 chest/back days and 0 leg days gives the caller no `leg-day` roast.
-- [ ] T039 [P] [US2] Add the roast wording to apps/web/src/lib/plain.ts (FR-021–FR-023):
+- [X] T038 [US2] Add to services/api/test/squad-wrapped-get.test.ts: roasts are the caller's own. Another member seeded with 19 chest/back days and 0 leg days gives the caller no `leg-day` roast.
+- [X] T039 [P] [US2] Add the roast wording to apps/web/src/lib/plain.ts (FR-021–FR-023):
   - For each id: the big number, unit, sub, line and "Based on: …" text. Night owl's mentions sets with a saved time.
   - Weekday names (0 = Monday), `roastTime("23:48")` → "11:48 PM", and the week label "week of Dec 7".
   - The opt-in copy: "Want your year roasted?", **Roast me**, **Skip to my share card**, and the checklist "Never about your body, weight or food" / "Only you see it, unless you share a card" / "Turn it off any time".

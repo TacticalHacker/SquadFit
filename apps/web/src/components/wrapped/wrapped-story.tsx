@@ -8,9 +8,12 @@ import type { WrappedResponse } from "@calci/shared";
 import { Logo } from "@/components/brand";
 import { chromeButtonClass } from "@/components/form-bits";
 import { WRAPPED_COPY, wrappedProgress } from "@/lib/plain";
+import { markWrappedSeen } from "@/lib/wrapped-flags";
 import { CoverCard } from "./cover-card";
+import { RaceCard } from "./race-card";
+import { YourRaceCard } from "./your-race-card";
 
-type CardId = "cover";
+type CardId = "cover" | "race" | "your-race";
 interface Card {
   id: CardId;
   node: ReactNode;
@@ -21,9 +24,18 @@ interface Card {
  * sit under each card's own controls), or use the arrow keys; Escape and ✕ go back to the Squad page. Nothing
  * advances by itself.
  */
-export function WrappedStory({ data }: { data: WrappedResponse; username: string }) {
+export function WrappedStory({ data, username }: { data: WrappedResponse; username: string }) {
   const router = useRouter();
-  const cards: Card[] = [{ id: "cover", node: <CoverCard period={data.period} /> }];
+  // An admin's preview doesn't count, so their phone still gets the full card on launch day.
+  useEffect(() => {
+    if (!data.preview) markWrappedSeen(username);
+  }, [data.preview, username]);
+  const cards: Card[] = [
+    { id: "cover", node: <CoverCard period={data.period} /> },
+    // No race with fewer than two runners: "Your race" then shows your own totals.
+    ...(data.race ? [{ id: "race" as const, node: <RaceCard period={data.period} race={data.race} /> }] : []),
+    { id: "your-race", node: <YourRaceCard data={data} roastNext={false} /> },
+  ];
   const [current, setCurrent] = useState<CardId>("cover");
   const index = Math.max(0, cards.findIndex((c) => c.id === current));
   const go = (to: number) => {
