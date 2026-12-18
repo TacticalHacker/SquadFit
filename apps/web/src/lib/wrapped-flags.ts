@@ -3,11 +3,13 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Feature 038: the two Wrapped choices that stay on this phone, per member, and are never sent to the server: whether
- * Wrapped was opened (the /squad card folds to a replay row and the Workouts strip line goes) and roasts on or off.
+ * Feature 038: what Wrapped remembers on this phone, per member, and never sends to the server: whether it was opened
+ * (the /squad card folds to a replay row and the Workouts strip line goes), whether it has already opened by itself,
+ * and roasts on or off.
  */
 const seenKey = (username: string) => `sf:wrapped:seen:v1:${username}`;
 const roastKey = (username: string) => `sf:wrapped:roast:v1:${username}`;
+const autoKey = (username: string) => `sf:wrapped:auto:v1:${username}`;
 const CHANGE = "sf:wrapped-change";
 
 export type RoastChoice = "on" | "off";
@@ -55,6 +57,22 @@ export function useWrappedSeen(username: string, serverSnapshot: boolean): boole
 
 export function markWrappedSeen(username: string) {
   if (read(seenKey(username)) === null) write(seenKey(username), "1");
+}
+
+/**
+ * True once per phone, for opening Wrapped by itself; never for a member who already opened it. The mark is saved
+ * before the caller moves, so a story that fails to load can't send them away from the logger again. With storage
+ * blocked it is always false: "once" can't be kept there.
+ */
+export function claimAutoOpen(username: string): boolean {
+  try {
+    const store = window.localStorage;
+    if (store.getItem(seenKey(username)) !== null || store.getItem(autoKey(username)) !== null) return false;
+    store.setItem(autoKey(username), "1");
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function useRoastChoice(username: string): RoastChoice | null {

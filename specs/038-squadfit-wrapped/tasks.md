@@ -394,6 +394,7 @@ The **Turn roasts on** link (US2 AS6) lands with the share card, in T048.
 
   Then run `pnpm check` and `pnpm synth`: the Api stack must be ≤ 500, expected 399.
 - [ ] T051 Walk quickstart.md "Manual end-to-end" steps 1–8 on dev, using the admin preview and the open-date override. Include the 360 × 780 fit (SC-003), Reduce Motion, and the first-card time on 4G (SC-004).
+- [X] T052 [US4] Open Wrapped by itself once per phone (FR-006): `autoOpen` on `WRAPPED_2026` in `packages/shared/src/domain/wrapped.ts`, `claimAutoOpen` and its test in `apps/web/src/lib/wrapped-flags.ts`, the load effect in `apps/web/src/components/squad-strip.tsx`, and the `from` parameter in `apps/web/src/app/wrapped/page.tsx` and `apps/web/src/components/wrapped/wrapped-story.tsx`.
 
 ## Dependencies & execution order
 

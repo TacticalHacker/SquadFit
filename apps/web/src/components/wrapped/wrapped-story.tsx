@@ -23,16 +23,19 @@ interface Card {
 
 /**
  * Feature 038: the story player. Tap the right two thirds for the next card and the left third to go back (the zones
- * sit under each card's own controls), or use the arrow keys; Escape and ✕ go back to the Squad page. Nothing
- * advances by itself.
+ * sit under each card's own controls), or use the arrow keys; Escape and ✕ go back to the Squad page, or to the
+ * Workouts tab it opened from by itself. Nothing advances by itself.
  */
-export function WrappedStory({ data, username }: { data: WrappedResponse; username: string }) {
+export function WrappedStory({ data, username, closeHref }: { data: WrappedResponse; username: string; closeHref: string }) {
   const router = useRouter();
-  // An admin's preview doesn't count, so their phone still gets the full card on launch day.
-  useEffect(() => {
-    if (!data.preview) markWrappedSeen(username);
-  }, [data.preview, username]);
   const [current, setCurrent] = useState<CardId>("cover");
+  // True when it opened by itself. Closing then replaces it in history, so the phone's Back button doesn't return here.
+  const auto = closeHref !== "/squad";
+  // Closing an auto-opened story on its cover isn't opening it: the full card and the strip line stay for later. An
+  // admin's preview doesn't count either, so their phone still gets the full card on launch day.
+  useEffect(() => {
+    if (!data.preview && (!auto || current !== "cover")) markWrappedSeen(username);
+  }, [data.preview, auto, current, username]);
   // Roasts and the share card need at least one workout day. The choice stays on this phone; "off" sticks.
   const trained = data.you.total >= 1;
   const choice = useRoastChoice(username);
@@ -121,7 +124,10 @@ export function WrappedStory({ data, username }: { data: WrappedResponse; userna
       if (e.target instanceof HTMLInputElement) return;
       if (e.key === "ArrowRight") go(index + 1);
       else if (e.key === "ArrowLeft") go(index - 1);
-      else if (e.key === "Escape") router.push("/squad");
+      else if (e.key === "Escape") {
+        if (auto) router.replace(closeHref);
+        else router.push(closeHref);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -143,7 +149,7 @@ export function WrappedStory({ data, username }: { data: WrappedResponse; userna
           <Logo dark className="h-5 w-auto" />
           {WRAPPED_COPY.header}
         </span>
-        <Link href="/squad" aria-label={WRAPPED_COPY.close} className={`-mr-3 ${chromeButtonClass}`}>
+        <Link href={closeHref} replace={auto} aria-label={WRAPPED_COPY.close} className={`-mr-3 ${chromeButtonClass}`}>
           <X aria-hidden size={20} strokeWidth={1.75} />
         </Link>
       </div>

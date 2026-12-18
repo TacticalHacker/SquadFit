@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useState, useSyncExternalStore, useTransition } from "react";
 import { ChevronDown } from "lucide-react";
-import type { PulseMember, PulseRaid, SquadPulse } from "@calci/shared";
+import { WRAPPED_2026, type PulseMember, type PulseRaid, type SquadPulse } from "@calci/shared";
 import { PULSE_COPY, WRAPPED_COPY, raidGainLabel, raidTodayLine, raidTonnesLine, stripSummaryLine, trainedTodayLine, trainingNowLine, stripLeagueLine, pulseProgramLine } from "@/lib/plain";
 import { onSaved } from "@/lib/saved-event";
-import { useWrappedSeen } from "@/lib/wrapped-flags";
+import { claimAutoOpen, useWrappedSeen } from "@/lib/wrapped-flags";
 import { answerTrainingPrompt, loadSquadPulse } from "@/server/actions/squad";
 import { Avatar } from "./avatar";
 import { chromeButtonClass, linkClass, secondaryButtonClass } from "./form-bits";
@@ -84,6 +85,17 @@ export function SquadStrip({ initial, username }: { initial: SquadPulse; usernam
   // Feature 038: until Wrapped is opened on this phone, its line takes the summary's place (same height).
   const wrappedSeen = useWrappedSeen(username, false);
   const wrappedLine = pulse.wrappedOpen && !wrappedSeen;
+
+  // Wrapped also opens by itself, once per phone. Only what this screen was loaded with counts, so the refresh after a
+  // save or a poll at midnight can't pull someone out of the set they are logging.
+  const router = useRouter();
+  const pathname = usePathname();
+  const [openOnLoad] = useState(initial.wrappedOpen);
+  useEffect(() => {
+    if (!WRAPPED_2026.autoOpen || !openOnLoad) return;
+    if (new URLSearchParams(window.location.search).has("open")) return; // a link to one exercise's drawer
+    if (claimAutoOpen(username)) router.push(`/wrapped?from=${pathname === "/workouts" ? "activities" : "gym"}`);
+  }, [openOnLoad, username, pathname, router]);
 
   const showMembers = pulse.members.length > 1;
   const hasDetails = showMembers || pulse.raid !== null || pulse.you.askTrainingNow || pulse.program !== null;
