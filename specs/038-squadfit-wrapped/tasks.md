@@ -14,16 +14,16 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 [P] Add `"NOT_OPEN"` (404, outside the Wrapped window) to `ApiErrorCodeSchema` in packages/shared/src/contracts/errors.ts.
-- [ ] T002 [P] Add a `.theme-dark` rule to apps/web/src/app/globals.css, right after the `@media (prefers-color-scheme: dark) { :root { … } }` block (research R8):
+- [X] T001 [P] Add `"NOT_OPEN"` (404, outside the Wrapped window) to `ApiErrorCodeSchema` in packages/shared/src/contracts/errors.ts.
+- [X] T002 [P] Add a `.theme-dark` rule to apps/web/src/app/globals.css, right after the `@media (prefers-color-scheme: dark) { :root { … } }` block (research R8):
   - It holds the same custom properties with the same dark values, plus `color-scheme: dark`.
   - Add the comment "Keep in sync with the dark media query above (and DARK in lib/share-render.ts)".
   - Change no existing token.
-- [ ] T003 [P] Create apps/web/src/app/wrapped/fonts.ts with `export const plexDisplay = IBM_Plex_Sans({ weight: "700", subsets: ["latin"], variable: "--font-plex-sans-display" })` from `next/font/google`, declared the way `plexSans` is in apps/web/src/app/layout.tsx. Leave layout.tsx at 400/500/600, so no other page preloads 700 (research R9).
+- [X] T003 [P] Create apps/web/src/app/wrapped/fonts.ts with `export const plexDisplay = IBM_Plex_Sans({ weight: "700", subsets: ["latin"], variable: "--font-plex-sans-display" })` from `next/font/google`, declared the way `plexSans` is in apps/web/src/app/layout.tsx. Leave layout.tsx at 400/500/600, so no other page preloads 700 (research R9).
 
 ## Phase 2: Foundational (blocking)
 
-- [ ] T004 [P] Create strict zod schemas in packages/shared/src/contracts/wrapped.ts, exactly per contracts/api.md, and export the module from packages/shared/src/index.ts:
+- [X] T004 [P] Create strict zod schemas in packages/shared/src/contracts/wrapped.ts, exactly per contracts/api.md, and export the module from packages/shared/src/index.ts:
   - `WrappedWeekSchema` `{ start, end }` (`DateSchema`).
   - `WrappedRunnerSchema`:
     - fields `userId`, `displayName`, `avatarUrl` (string | null), `isYou`, `weekly` (array of ints 0–7), `place` (int ≥ 1), `total` (int ≥ 0);
@@ -37,8 +37,8 @@
     - `ghost-week { weekStart }`
   - `WrappedResponseSchema`: `year: z.literal(2026)`, `preview`, `period { start, end, weeks }`, `race: { runners (min 2), leadChanges } | null`, `you { inRace, hidden, total, place: int | null }`, `roasts` (max 3).
   - Export the types `WrappedResponse`, `WrappedRunner`, `WrappedRoast`, `WrappedWeek`.
-- [ ] T005 [P] Add `wrappedOpen: z.boolean().default(false)` to `SquadPulseSchema` in packages/shared/src/contracts/squad-pulse.ts, so an older API parses as closed (research R4). If the `body` in services/api/src/handlers/squad-pulse-get.ts is typed as `SquadPulse`, set `wrappedOpen: false` there until T026.
-- [ ] T006 [P] Write failing tests in packages/shared/src/domain/wrapped.test.ts:
+- [X] T005 [P] Add `wrappedOpen: z.boolean().default(false)` to `SquadPulseSchema` in packages/shared/src/contracts/squad-pulse.ts, so an older API parses as closed (research R4). If the `body` in services/api/src/handlers/squad-pulse-get.ts is typed as `SquadPulse`, set `wrappedOpen: false` there until T026.
+- [X] T006 [P] Write failing tests in packages/shared/src/domain/wrapped.test.ts:
   - `isWrappedOpen`:
     - squad dates 29 Dec 2026 closed, 30 Dec open, 31 Jan 2027 open, 1 Feb closed;
     - with `opensOn = "2026-12-18"`: 18 Dec open, 17 Dec closed, 1 Feb still closed (the close date never moves).
@@ -48,13 +48,13 @@
     - no dates at all: `weeks: []`.
     - a first date before 2025-12-29: clamped to 2025-12-29.
     - visible first dates only after 27 Dec: `weeks: []`.
-- [ ] T007 Implement packages/shared/src/domain/wrapped.ts and export it from packages/shared/src/index.ts:
+- [X] T007 Implement packages/shared/src/domain/wrapped.ts and export it from packages/shared/src/index.ts:
   - Constants: `WRAPPED_2026 = { year: 2026, periodEnd: "2026-12-27", earliestStart: "2025-12-29", opensOn: "2026-12-30", closesOn: "2027-01-31" }`, `LANES_MAX = 8`, `ROASTS_MAX = 3`.
   - `isWrappedOpen(squadToday, opensOn = WRAPPED_2026.opensOn)` = `opensOn <= squadToday && squadToday <= WRAPPED_2026.closesOn`, compared as `YYYY-MM-DD` strings.
   - `wrappedPeriod(visibleFirstDates, callerFirstDate)` → `{ start, end, weeks: { start, end }[] }`:
     - follows data-model "WrappedPeriod", using `weekStart` (domain/week.ts) and `addDays` (domain/day.ts);
     - an empty period has `weeks: []` and `start = end = WRAPPED_2026.periodEnd`.
-- [ ] T008 Create services/api/src/handlers/squad-wrapped-get.ts, exporting `handle(event, deps)` like squad-pulse-get.ts:
+- [X] T008 Create services/api/src/handlers/squad-wrapped-get.ts, exporting `handle(event, deps)` like squad-pulse-get.ts:
   1. Get the caller with `getCaller(event)` and their profile. Return 409 `PROFILE_REQUIRED` when there is none, as squad-pulse-get.ts does.
   2. Read `settings = await deps.squad.getSquadSettings(SQUAD_ID)` and set `squadToday = localDate(deps.now(), settings.timezone)`.
   3. Preview and the window (research R3):
@@ -74,13 +74,13 @@
      - `race: null`;
      - `roasts: []`.
   7. Return `ok(WrappedResponseSchema.parse(body))`. No `console.*` with names, days, roasts or entries (FR-052).
-- [ ] T009 Wire the route:
+- [X] T009 Wire the route:
   - In services/api/src/handlers/squad-raids.ts, add `case "GET /squad/wrapped":` with a "feature 038" comment, importing `handle as wrapped` from ./squad-wrapped-get.
   - In infra/lib/api-stack.ts, add `squadRaids.also(HttpMethod.GET, "/squad/wrapped");` after the existing `.also` calls. This is +1 resource (399/500) and no new permission (research R14).
   - In infra/test/stacks.test.ts:
     - add `"GET /squad/wrapped"` to the list in "exposes the expected routes";
     - change the budget test's title from 398 to 399.
-- [ ] T010 Write services/api/test/squad-wrapped-get.test.ts with the in-memory fakes:
+- [X] T010 Write services/api/test/squad-wrapped-get.test.ts with the in-memory fakes:
   - Helpers from ./fakes: `makeDeps`, `makeEvent`, `seedProfile`, `parse`, and `setNow` for the clock. Build the admin event with `makeEvent({ groups: "[admin]" })`. Pass `preview=1` as a query string the way `makeEvent` supports it (check its options).
   - Clock on 29 Dec 2026, squad timezone:
     - a member gets 404 `NOT_OPEN`;
@@ -88,18 +88,18 @@
     - a member with `preview=1` gets 404 `NOT_OPEN`.
   - Clock on 30 Dec: a member gets 200 with `preview: false`.
   - No profile: 409 `PROFILE_REQUIRED`.
-- [ ] T011 [P] Add the Wrapped base copy to apps/web/src/lib/plain.ts:
+- [X] T011 [P] Add the Wrapped base copy to apps/web/src/lib/plain.ts:
   - `WRAPPED_COPY`:
     - the close label and the next/back screen-reader labels;
     - the progress label;
     - the error title and "Try again";
     - the cover lines "Your squad's 2026, replayed." and "Inside: Ghost race · Roast mode (if you dare)".
   - `wrappedWeeksLine(weeks, start)` → "N weeks of SquadFit, Nov 16 to Dec 27." (FR-031).
-- [ ] T012 [P] Create apps/web/src/lib/wrapped-flags.ts with `useSyncExternalStore` stores over `localStorage` (research R10, data-model "On-phone keys"):
+- [X] T012 [P] Create apps/web/src/lib/wrapped-flags.ts with `useSyncExternalStore` stores over `localStorage` (research R10, data-model "On-phone keys"):
   - Follow the `sf:squadstrip:v1` store in apps/web/src/components/squad-strip.tsx: same-tab listeners plus the `storage` event, and try/catch around storage.
   - `useWrappedSeen(username, serverSnapshot: boolean)` and `markWrappedSeen(username)` for `sf:wrapped:seen:v1:<username>` = `1`. The server snapshot is a parameter: `WrappedCard` passes `true` (the replay row) and `SquadStrip` passes `false` (unseen).
   - `useRoastChoice(username)` → `"on" | "off" | null` (server snapshot `null`), and `setRoastChoice(username, "on" | "off")`, for `sf:wrapped:roast:v1:<username>`.
-- [ ] T013 Create apps/web/src/app/wrapped/page.tsx, a segment outside `(app)` like apps/web/src/app/setup/page.tsx (research R7):
+- [X] T013 Create apps/web/src/app/wrapped/page.tsx, a segment outside `(app)` like apps/web/src/app/setup/page.tsx (research R7):
   - Export `viewport: Viewport = { themeColor: "#141310" }`, the dark `--bg`. See node_modules/next/dist/docs/01-app/03-api-reference/04-functions/generate-viewport.md.
   - The root is `<main className={`${plexDisplay.variable} theme-dark fixed inset-0 overflow-hidden bg-paper text-ink`}>`, with `<Suspense fallback={<BrandLoader />}>` around an async child.
   - The child does every dynamic read inside the Suspense boundary (Cache Components):
@@ -109,15 +109,15 @@
   - An `ApiRequestError` with status 404 and code `NOT_OPEN` calls `notFound()`; other errors are rethrown to error.tsx.
   - Render `<WrappedStory data={data} username={username} />`.
   - No proxy change: `/wrapped` isn't in `PUBLIC_PATHS`, so it is already members-only.
-- [ ] T014 [P] Create apps/web/src/app/wrapped/error.tsx as a client component taking `{ error, retry }`, like apps/web/src/app/(app)/error.tsx:
+- [X] T014 [P] Create apps/web/src/app/wrapped/error.tsx as a client component taking `{ error, retry }`, like apps/web/src/app/(app)/error.tsx:
   - It has its own `theme-dark fixed inset-0 bg-paper text-ink` wrapper, because the page's root isn't rendered when the page fails.
   - Text from `ERROR_COPY` / `WRAPPED_COPY`, a **Try again** button that calls `retry()`, and an ✕ `<Link href="/squad">`.
-- [ ] T015 [P] Create apps/web/src/components/wrapped/cover-card.tsx (FR-031, FR-032):
+- [X] T015 [P] Create apps/web/src/components/wrapped/cover-card.tsx (FR-031, FR-032):
   - the `Logo` from apps/web/src/components/brand.tsx;
   - "Your squad's 2026, replayed." in Plex 700 at 64–112 px (`font-[family-name:var(--font-plex-sans-display)] font-bold`);
   - `wrappedWeeksLine(period.weeks.length, period.start)`, left out when `weeks` is empty;
   - "Inside: Ghost race · Roast mode (if you dare)".
-- [ ] T016 Create apps/web/src/components/wrapped/wrapped-story.tsx, the client story player (FR-030, FR-033, research R12):
+- [X] T016 Create apps/web/src/components/wrapped/wrapped-story.tsx, the client story player (FR-030, FR-033, research R12):
   - Props `{ data: WrappedResponse; username: string }`. It builds an ordered card list and keeps the current index. For now the list is only the Cover; the stories add their cards.
   - Progress segments at the top, one per card: done, current, to come.
   - Tap zones are two transparent `<button>`s filling the card area, under the card content: the left 1/3 goes back, the right 2/3 goes next. The card layer is `pointer-events-none`, with `pointer-events-auto` on its own controls, so taps on pause, the scrubber, chips and buttons never change cards.

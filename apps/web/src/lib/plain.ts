@@ -843,3 +843,31 @@ export const proteinTipLine = (lo: number, hi: number) => `Window's open. Aim fo
 export const fastingRecapLine = (hit: number) => `Last week: fasting window hit ${hit}/7 days.`;
 /** Sheet line. */
 export const fastingLast7Line = (hit: number) => `Window hit ${hit} of the last 7 days.`;
+
+// ---------------------------------------------------------------- Feature 038: SquadFit Wrapped 2026
+
+export const WRAPPED_COPY = {
+  close: "Close Wrapped",
+  back: "Previous card",
+  next: "Next card",
+  errorTitle: "Couldn't load Wrapped",
+  errorBody: "Check your connection and try again.",
+  /** Next to the logo on every card. */
+  header: "Wrapped 2026",
+  pageTitle: "SquadFit Wrapped 2026",
+  coverTitle: "Your squad's 2026, replayed.",
+  coverInsideLabel: "Inside",
+  coverInside: "Ghost race · Roast mode (if you dare)",
+  coverHint: "Tap to start",
+} as const;
+
+/** "Dec 7". */
+const monthDay = (d: string) =>
+  new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
+
+/** Story progress, for screen readers. */
+export const wrappedProgress = (card: number, total: number) => `Card ${card} of ${total}`;
+
+/** Cover: "6 weeks of SquadFit, Nov 16 to Dec 27." */
+export const wrappedWeeksLine = (weeks: number, start: string, end: string) =>
+  `${plural(weeks, "week")} of SquadFit, ${monthDay(start)} to ${monthDay(end)}.`;

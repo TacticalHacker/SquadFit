@@ -31,6 +31,8 @@ export const ApiErrorCodeSchema = z.enum([
   "NOT_JOINED",
   "PROGRAM_ENDED",
   "FASTING_OFF",
+  // Feature 038 (SquadFit Wrapped): outside the open window.
+  "NOT_OPEN",
 ]);
 export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
 

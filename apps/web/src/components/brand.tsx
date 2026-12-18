@@ -20,13 +20,16 @@ function src(image: StaticImageData) {
   return getImageProps({ src: image, alt: "", unoptimized: true }).props.src;
 }
 
-/** The wordmark. Size it by height (`h-6 w-auto`); the alt text is the name, so it can stand in an `<h1>`. */
-export function Logo({ className = "h-6 w-auto", alt = "SquadFit" }: { className?: string; alt?: string }) {
+/**
+ * The wordmark. Size it by height (`h-6 w-auto`); the alt text is the name, so it can stand in an `<h1>`.
+ * `dark` pins the dark art on screens that are dark whatever the OS says (/wrapped).
+ */
+export function Logo({ className = "h-6 w-auto", alt = "SquadFit", dark = false }: { className?: string; alt?: string; dark?: boolean }) {
   // Eager is safe here: a <picture> fetches only the matching source (the lazy default is for two <Image>s).
-  const { props } = getImageProps({ src: logoLight, alt, unoptimized: true, loading: "eager" });
+  const { props } = getImageProps({ src: dark ? logoDark : logoLight, alt, unoptimized: true, loading: "eager" });
   return (
     <picture className="contents">
-      <source media={DARK} srcSet={src(logoDark)} />
+      {dark ? null : <source media={DARK} srcSet={src(logoDark)} />}
       {/* eslint-disable-next-line jsx-a11y/alt-text -- alt comes from getImageProps */}
       <img {...props} fetchPriority="high" className={className} />
     </picture>
@@ -37,17 +40,17 @@ export function Logo({ className = "h-6 w-auto", alt = "SquadFit" }: { className
  * Loading screen: the animated logo (the flame on the "i" flickers). It fades in after a short delay so a fast
  * load never flashes it; with reduced motion it shows a still frame. `compact` sits inside a page section.
  */
-export function BrandLoader({ compact = false }: { compact?: boolean }) {
-  const { props } = getImageProps({ src: loaderLight, alt: "", unoptimized: true });
+export function BrandLoader({ compact = false, dark = false }: { compact?: boolean; dark?: boolean }) {
+  const { props } = getImageProps({ src: dark ? loaderDark : loaderLight, alt: "", unoptimized: true });
   return (
     <div
       role="status"
       className={`brand-loader flex w-full items-center justify-center ${compact ? "py-8" : "min-h-[50vh]"}`}
     >
       <picture className="contents">
-        <source media={`${STILL} and ${DARK}`} srcSet={src(loaderStillDark)} />
-        <source media={STILL} srcSet={src(loaderStillLight)} />
-        <source media={DARK} srcSet={src(loaderDark)} />
+        {dark ? null : <source media={`${STILL} and ${DARK}`} srcSet={src(loaderStillDark)} />}
+        <source media={STILL} srcSet={src(dark ? loaderStillDark : loaderStillLight)} />
+        {dark ? null : <source media={DARK} srcSet={src(loaderDark)} />}
         {/* eslint-disable-next-line jsx-a11y/alt-text -- decorative; the status text below names it */}
         <img {...props} className={compact ? "h-auto w-32" : "h-auto w-44"} />
       </picture>

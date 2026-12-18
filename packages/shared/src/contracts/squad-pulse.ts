@@ -45,5 +45,7 @@ export const SquadPulseSchema = z.strictObject({
   league: PulseLeagueSchema.nullable().default(null),
   /** Feature 027: the caller's own program line (or the upcoming teaser). */
   program: PulseProgramSchema.default(null),
+  /** Feature 038: SquadFit Wrapped is open (squad timezone). False from an API deployed before it. */
+  wrappedOpen: z.boolean().default(false),
 });
 export type SquadPulse = z.infer<typeof SquadPulseSchema>;

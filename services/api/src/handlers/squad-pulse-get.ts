@@ -94,6 +94,7 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
     raid,
     league: await pulseLeague(me, profiles, deps),
     program: await loadPulseProgram(me, deps),
+    wrappedOpen: false,
   };
   return ok(SquadPulseSchema.parse(body));
 }
