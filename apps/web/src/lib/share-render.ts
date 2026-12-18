@@ -5,15 +5,20 @@ import {
   FINALE_COPY,
   NEW_PB,
   SHARE_SITE,
+  WRAPPED_SHARE_COPY,
   exercisesCount,
   liftsImproved,
   minutes,
   moreRows,
+  ordinal,
   shareDate,
   sharePrValue,
   shareRowValue,
   shareStreak,
+  squadPlaceLine,
   stepsCount,
+  weeksLeadLine,
+  workoutDaysUnit,
 } from "./plain";
 
 /**
@@ -422,5 +427,136 @@ export function drawProgramFinale(ctx: Ctx, input: ProgramFinaleInput) {
 export function exportProgramFinale(canvas: HTMLCanvasElement, programId: string): Promise<File> {
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(new File([blob], `squadfit-${programId}.jpg`, { type: "image/jpeg" })) : reject(new Error("Couldn't make the image."))), "image/jpeg", 0.9),
+  );
+}
+
+// ---------------------------------------------------------------- Feature 038: SquadFit Wrapped
+
+/** Wrapped also draws its big numbers in the 700 display face, whose CSS variable is set on the Wrapped root. */
+export async function loadWrappedFonts(root: Element): Promise<ShareFonts & { display: string }> {
+  const fonts = await loadShareFonts();
+  const display = getComputedStyle(root).getPropertyValue("--font-plex-sans-display").trim() || fonts.sans;
+  try {
+    await document.fonts.load(`700 40px ${display}`);
+  } catch {
+    // Draw with whatever is available.
+  }
+  return { ...fonts, display };
+}
+
+export interface WrappedShareInput {
+  /** Null when the member has no place (hidden, or fewer than two runners): then no place and no race line. */
+  place: number | null;
+  of: number;
+  weeks: number;
+  leadChanges: number;
+  /** One per finishing place, spaced evenly: never anyone's total. */
+  dots: readonly { x: number; isYou: boolean }[];
+  totalDays: number;
+  roast: { big: string; unit: string; line: string } | null;
+  show: { place: boolean; days: boolean; roast: boolean };
+  fonts: ShareFonts & { display: string };
+}
+
+/** `text` in at most two lines of `maxW`; the second is cut with "…". */
+function twoLines(ctx: Ctx, text: string, maxW: number, weight: number, size: number, family: string): string[] {
+  ctx.font = font(weight, size, family);
+  const words = text.split(" ");
+  let first = words.shift() ?? "";
+  while (words.length && ctx.measureText(`${first} ${words[0]}`).width <= maxW) first += ` ${words.shift()}`;
+  if (!words.length) return [first];
+  return [first, fitText(ctx, words.join(" "), maxW, weight, size, family).text];
+}
+
+/**
+ * The 9:16 Wrapped card, always dark, everything between the top 250 px and the bottom 340 px. Only the member's own
+ * figures: other runners are unnamed grey dots (SC-005). The blocks that are switched on are centred as a stack.
+ */
+export function drawWrapped(ctx: Ctx, input: WrappedShareInput) {
+  const { fonts, show } = input;
+  ctx.clearRect(0, 0, SHARE_W, SHARE_H);
+  ctx.fillStyle = DARK.bg;
+  ctx.fillRect(0, 0, SHARE_W, SHARE_H);
+
+  const x = 72;
+  const w = SHARE_W - 2 * x;
+  drawText(ctx, WRAPPED_SHARE_COPY.imageTitle, SHARE_W / 2, SAFE_TOP + 60, 600, 34, fonts.sans, DARK.accent, "center");
+  drawText(ctx, SHARE_SITE, SHARE_W / 2, SAFE_BOTTOM - 10, 500, 34, fonts.sans, DARK.muted, "center");
+
+  const blocks: { height: number; draw: (top: number) => void }[] = [];
+  const place = input.place;
+
+  if (show.place && place !== null) {
+    blocks.push({
+      height: 280,
+      draw: (top) => {
+        drawText(ctx, ordinal(place), SHARE_W / 2, top + 200, 700, 240, fonts.display, DARK.accent, "center");
+        drawText(ctx, squadPlaceLine(input.of), SHARE_W / 2, top + 268, 600, 48, fonts.sans, DARK.text, "center");
+      },
+    });
+    // The race line: last on the left, first at the finish on the right.
+    blocks.push({
+      height: 130,
+      draw: (top) => {
+        const lineY = top + 40;
+        const start = x + 40;
+        const length = w - 80;
+        ctx.fillStyle = DARK.border;
+        ctx.fillRect(start, lineY - 4, length, 8);
+        for (const dot of [...input.dots].sort((a, b) => Number(a.isYou) - Number(b.isYou))) {
+          ctx.beginPath();
+          ctx.arc(start + dot.x * length, lineY, dot.isYou ? 28 : 18, 0, Math.PI * 2);
+          ctx.fillStyle = dot.isYou ? DARK.accent : DARK.muted;
+          ctx.fill();
+        }
+        drawText(ctx, weeksLeadLine(input.weeks, input.leadChanges), SHARE_W / 2, top + 115, 400, 38, fonts.sans, DARK.muted, "center");
+      },
+    });
+  }
+
+  if (show.days) {
+    blocks.push({
+      height: 220,
+      draw: (top) => {
+        drawText(ctx, String(input.totalDays), SHARE_W / 2, top + 145, 700, 170, fonts.display, DARK.text, "center");
+        drawText(ctx, workoutDaysUnit(input.totalDays), SHARE_W / 2, top + 208, 400, 44, fonts.sans, DARK.muted, "center");
+      },
+    });
+  }
+
+  const roast = show.roast ? input.roast : null;
+  if (roast) {
+    blocks.push({
+      height: 370,
+      draw: (top) => {
+        ctx.fillStyle = DARK.border;
+        ctx.fillRect(x + 40, top + 10, w - 80, 2);
+        drawText(ctx, roast.big, SHARE_W / 2, top + 155, 700, 120, fonts.display, DARK.accent, "center");
+        const unit = fitText(ctx, roast.unit, w, 400, 40, fonts.sans);
+        drawText(ctx, unit.text, SHARE_W / 2, top + 215, 400, unit.size, fonts.sans, DARK.muted, "center");
+        twoLines(ctx, roast.line, w, 700, 48, fonts.display).forEach((line, i) => {
+          drawText(ctx, line, SHARE_W / 2, top + 295 + i * 62, 700, 48, fonts.display, DARK.text, "center");
+        });
+      },
+    });
+  }
+
+  const gap = 30;
+  const space = { top: SAFE_TOP + 100, bottom: SAFE_BOTTOM - 70 };
+  const stack = blocks.reduce((sum, b) => sum + b.height, 0) + gap * Math.max(0, blocks.length - 1);
+  let top = space.top + Math.max(0, (space.bottom - space.top - stack) / 2);
+  for (const block of blocks) {
+    block.draw(top);
+    top += block.height + gap;
+  }
+}
+
+export function exportWrapped(canvas: HTMLCanvasElement): Promise<File> {
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (blob) => (blob ? resolve(new File([blob], "squadfit-wrapped-2026.jpg", { type: "image/jpeg" })) : reject(new Error(WRAPPED_SHARE_COPY.imageError))),
+      "image/jpeg",
+      0.9,
+    ),
   );
 }

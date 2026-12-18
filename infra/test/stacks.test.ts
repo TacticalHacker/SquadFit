@@ -92,7 +92,8 @@ describe("stacks", () => {
       "GET /admin/exercises", "POST /admin/exercises", "PUT /admin/exercises/{exerciseId}", "POST /admin/exercises/{exerciseId}/merge", "POST /admin/users",
       "GET /me/share/{date}", "PUT /squad/posts/{date}", "DELETE /squad/posts/{date}",
       "GET /me/weight", "POST /me/weight", "DELETE /me/weight/{date}/{entryId}",
-      "GET /squad/program", "PUT /me/program", "GET /admin/programs", "POST /admin/programs", "PUT /admin/programs/{programId}"]) {
+      "GET /squad/program", "PUT /me/program", "GET /admin/programs", "POST /admin/programs", "PUT /admin/programs/{programId}",
+      "GET /squad/wrapped"]) {
       apiT.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: key });
     }
   });
@@ -109,8 +110,15 @@ describe("stacks", () => {
     }
   });
 
-  it("stays within CloudFormation's 500-resource limit (398 after the Dec 2026 cleanup)", () => {
+  it("stays within CloudFormation's 500-resource limit (399: 398 after the Dec 2026 cleanup, +1 for feature 038)", () => {
     expect(Object.keys(apiT.toJSON().Resources).length).toBeLessThanOrEqual(500);
+  });
+
+  it("opens Wrapped early on dev only, and only for the function that serves it (feature 038)", () => {
+    expect(getStageConfig("prod").wrappedOpensOn).toBeUndefined();
+    const functions = Object.entries(apiT.findResources("AWS::Lambda::Function"));
+    const overridden = functions.filter(([, fn]) => fn.Properties.Environment?.Variables?.WRAPPED_OPENS_ON !== undefined);
+    expect(overridden.map(([id]) => id)).toEqual([expect.stringContaining("squadraids")]);
   });
 
   it("every function logs to the one shared API log group, kept two weeks", () => {

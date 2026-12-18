@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useEffect, useId, useState, useSyncExternalStore, useTransition } from "react";
 import { ChevronDown } from "lucide-react";
 import type { PulseMember, PulseRaid, SquadPulse } from "@calci/shared";
-import { PULSE_COPY, raidGainLabel, raidTodayLine, raidTonnesLine, stripSummaryLine, trainedTodayLine, trainingNowLine, stripLeagueLine, pulseProgramLine } from "@/lib/plain";
+import { PULSE_COPY, WRAPPED_COPY, raidGainLabel, raidTodayLine, raidTonnesLine, stripSummaryLine, trainedTodayLine, trainingNowLine, stripLeagueLine, pulseProgramLine } from "@/lib/plain";
 import { onSaved } from "@/lib/saved-event";
+import { useWrappedSeen } from "@/lib/wrapped-flags";
 import { answerTrainingPrompt, loadSquadPulse } from "@/server/actions/squad";
 import { Avatar } from "./avatar";
-import { linkClass, secondaryButtonClass } from "./form-bits";
+import { chromeButtonClass, linkClass, secondaryButtonClass } from "./form-bits";
 import { RaidSplitBar } from "./raid-split-bar";
 
 const MAX_AVATARS = 6;
@@ -44,7 +45,7 @@ function writeOpen(open: boolean) {
  * raid's pace, and the one-time "training now" prompt. Data comes with the page (and its refresh after every save);
  * between saves it polls every 60 s while the tab is visible, through a Server Action.
  */
-export function SquadStrip({ initial }: { initial: SquadPulse }) {
+export function SquadStrip({ initial, username }: { initial: SquadPulse; username: string }) {
   const [pulse, setPulse] = useState(initial);
   const [seen, setSeen] = useState(initial);
   // A page refresh (after a save) brings fresh server data: adopt it.
@@ -80,8 +81,13 @@ export function SquadStrip({ initial }: { initial: SquadPulse }) {
   const open = useSyncExternalStore(subscribeOpen, readOpen, () => false);
   const panelId = useId();
 
+  // Feature 038: until Wrapped is opened on this phone, its line takes the summary's place (same height).
+  const wrappedSeen = useWrappedSeen(username, false);
+  const wrappedLine = pulse.wrappedOpen && !wrappedSeen;
+
   const showMembers = pulse.members.length > 1;
-  if (!showMembers && !pulse.raid && !pulse.you.askTrainingNow && !pulse.program) return null;
+  const hasDetails = showMembers || pulse.raid !== null || pulse.you.askTrainingNow || pulse.program !== null;
+  if (!hasDetails && !wrappedLine) return null;
 
   const summary = stripSummaryLine({
     trained: pulse.members.filter((m) => m.trainedToday).length,
@@ -91,26 +97,50 @@ export function SquadStrip({ initial }: { initial: SquadPulse }) {
     raidPct: pulse.raid && pulse.raid.targetKg > 0 ? Math.floor((pulse.raid.totalKg / pulse.raid.targetKg) * 100) : null,
   });
   const liveNow = pulse.members.some((m) => m.trainingNow && !m.isYou);
+  const gainFlash = gain && !open ? <span className="fade-in ml-2 font-medium text-accent">{raidGainLabel(gain.kg)}</span> : null;
+  const chevron = <ChevronDown aria-hidden size={18} strokeWidth={1.75} className={`shrink-0 text-muted ${open ? "rotate-180" : ""}`} />;
 
   return (
     <section aria-label="Your squad today" className="flex flex-col gap-2">
-      <button
-        type="button"
-        onClick={() => writeOpen(!open)}
-        aria-expanded={open}
-        aria-controls={panelId}
-        className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] min-w-0 items-center gap-2.5 rounded-md px-2 text-left transition-colors duration-150 hover:bg-press active:bg-press active:duration-0"
-      >
-        {showMembers ? <MiniAvatars members={pulse.members} /> : null}
-        {liveNow ? <span aria-hidden className="training-ring size-2 shrink-0 rounded-full bg-accent-fill" /> : null}
-        <span className="min-w-0 flex-1 truncate text-sm text-ink-2 tabular-nums">
-          {summary || PULSE_COPY.squad}
-          {gain && !open ? <span className="fade-in ml-2 font-medium text-accent">{raidGainLabel(gain.kg)}</span> : null}
-        </span>
-        <span className="sr-only">{open ? PULSE_COPY.hide : PULSE_COPY.show}</span>
-        <ChevronDown aria-hidden size={18} strokeWidth={1.75} className={`shrink-0 text-muted ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open ? <SquadDetails id={panelId} pulse={pulse} showMembers={showMembers} gainKg={gain?.kg ?? null} onAnswered={() => loadSquadPulse().then((p) => p && setPulse(p))} /> : null}
+      {wrappedLine ? (
+        // A button can't hold a link, so the row splits: the line opens Wrapped, the chevron still folds the strip.
+        <div className="flex min-h-11 items-center gap-1">
+          <Link
+            href="/wrapped"
+            className="-ml-2 flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 transition-colors duration-150 hover:bg-press active:bg-press active:duration-0"
+          >
+            {showMembers ? <MiniAvatars members={pulse.members} /> : null}
+            <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
+              {WRAPPED_COPY.ready}
+              {gainFlash}
+            </span>
+          </Link>
+          {hasDetails ? (
+            <button type="button" onClick={() => writeOpen(!open)} aria-expanded={open} aria-controls={panelId} className={`-mr-3 ${chromeButtonClass}`}>
+              <span className="sr-only">{open ? PULSE_COPY.hide : PULSE_COPY.show}</span>
+              {chevron}
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => writeOpen(!open)}
+          aria-expanded={open}
+          aria-controls={panelId}
+          className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] min-w-0 items-center gap-2.5 rounded-md px-2 text-left transition-colors duration-150 hover:bg-press active:bg-press active:duration-0"
+        >
+          {showMembers ? <MiniAvatars members={pulse.members} /> : null}
+          {liveNow ? <span aria-hidden className="training-ring size-2 shrink-0 rounded-full bg-accent-fill" /> : null}
+          <span className="min-w-0 flex-1 truncate text-sm text-ink-2 tabular-nums">
+            {summary || PULSE_COPY.squad}
+            {gainFlash}
+          </span>
+          <span className="sr-only">{open ? PULSE_COPY.hide : PULSE_COPY.show}</span>
+          {chevron}
+        </button>
+      )}
+      {open && hasDetails ? <SquadDetails id={panelId} pulse={pulse} showMembers={showMembers} gainKg={gain?.kg ?? null} onAnswered={() => loadSquadPulse().then((p) => p && setPulse(p))} /> : null}
     </section>
   );
 }

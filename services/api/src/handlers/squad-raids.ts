@@ -6,6 +6,7 @@ import { handle as history } from "./squad-raids-get";
 import { handle as pulse } from "./squad-pulse-get";
 import { handle as program } from "./squad-program-get";
 import { handle as meProgram } from "./me-program-put";
+import { handle as wrapped } from "./squad-wrapped-get";
 
 /**
  * Feature 021: one function for the members' raid routes (and feature 023's squad pulse) (the Api stack is near CloudFormation's 500-resource
@@ -23,6 +24,8 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
       return program(event, deps);
     case "PUT /me/program": // feature 027
       return meProgram(event, deps);
+    case "GET /squad/wrapped": // feature 038: the year-end story
+      return wrapped(event, deps);
     default:
       return apiError(404, "NOT_FOUND", "Not found");
   }

@@ -16,7 +16,7 @@ import { BrandLoader } from "@/components/brand";
 export const metadata = { title: "Workouts · SquadFit" };
 
 async function WorkoutsContent({ searchParams }: { searchParams: PageProps<"/workouts">["searchParams"] }) {
-  const { profile } = await requireProfile();
+  const { username, profile } = await requireProfile();
   const params = await searchParams;
   const raw = Array.isArray(params.date) ? params.date[0] : params.date;
   if (raw !== undefined && !DateSchema.safeParse(raw).success) redirect("/workouts");
@@ -43,7 +43,7 @@ async function WorkoutsContent({ searchParams }: { searchParams: PageProps<"/wor
     <div className="flex flex-col gap-6">
       <DayNav date={view.date} today={view.today} basePath="/workouts" streak={streak} />
       {strip ? <DayStrip days={strip.days} current={view.date} today={view.today} /> : null}
-      {squad ? <SquadStrip initial={squad} /> : null}
+      {squad ? <SquadStrip initial={squad} username={username} /> : null}
       <WorkoutsTabs active="activities" date={view.date} today={view.today} />
       <WorkoutChecklist initialView={view} />
       {/* Same order as the Gym tab: the coach after the list. */}

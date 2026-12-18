@@ -13,6 +13,7 @@ import { SquadFeed } from "@/components/squad-feed";
 import { SquadToday } from "@/components/squad-today";
 import { TargetsPrompt } from "@/components/targets-prompt";
 import { TitleRace } from "@/components/title-race";
+import { WrappedCard } from "@/components/wrapped/wrapped-card";
 import { apiFetch } from "@/server/api";
 import { requireProfile } from "@/server/session";
 import { BrandLoader } from "@/components/brand";
@@ -24,7 +25,7 @@ export const metadata = { title: "Squad · SquadFit" };
  * above the league. Your own bodyweight card sits under the feed (only you see it).
  */
 async function SquadContent() {
-  const { profile } = await requireProfile();
+  const { username, profile } = await requireProfile();
 
   const [league, feed, raid, weight, program, pulse] = await Promise.all([
     apiFetch("/squad/league", { schema: LeagueResponseSchema }),
@@ -43,6 +44,7 @@ async function SquadContent() {
   return (
     <div className="flex flex-col gap-5">
       <h1 className="sr-only">Squad</h1>
+      {pulse?.wrappedOpen ? <WrappedCard username={username} /> : null}
       {league.viewer.targetsPrompt ? <TargetsPrompt calories={profile.dailyCalorieTarget} protein={profile.dailyProteinTarget} /> : null}
       {league.viewer.nutritionPrompt ? <NutritionCard /> : null}
       {league.viewer.hidden ? (

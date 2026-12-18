@@ -1,3 +1,4 @@
+import { DateSchema } from "@calci/shared";
 import { requireEnv } from "./env";
 import { S3AvatarStore, type AvatarStore } from "./avatar-store";
 import { DynamoFoodRepo, type FoodRepo } from "./food-repo";
@@ -49,6 +50,8 @@ export interface Deps {
   programs: ProgramRepo;
   /** Fasting tracker: manual start/end overrides (fasts are derived on read). */
   fasting: FastingRepo;
+  /** Feature 038, dev stage only: opens SquadFit Wrapped before 30 Dec (`WRAPPED_OPENS_ON`). */
+  wrappedOpensOn?: string;
   now: () => Date;
 }
 
@@ -56,7 +59,10 @@ let cached: Deps | undefined;
 
 /** Real AWS-backed dependencies, built once per Lambda container. Tests pass fakes to `handle()` directly. */
 export function getDeps(): Deps {
+  // Optional on purpose: only the dev squad-raids function has it, and anything that isn't a date is ignored.
+  const opensOn = DateSchema.safeParse(process.env.WRAPPED_OPENS_ON);
   cached ??= {
+    ...(opensOn.success ? { wrappedOpensOn: opensOn.data } : {}),
     profiles: new DynamoProfileRepo(requireEnv("TABLE_NAME")),
     workouts: new DynamoWorkoutRepo(requireEnv("TABLE_NAME")),
     gym: new DynamoGymRepo(requireEnv("TABLE_NAME")),
