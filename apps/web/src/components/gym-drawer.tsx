@@ -736,7 +736,7 @@ function StrengthBody({
       ) : null}
       {/*
         Feature 033: one set is in focus (the next one to do, or one tapped to edit) with big steppers; the others are
-        one line each. The focused set is ticked with the big button in the footer, every set with its own box here.
+        one line each. The focused set is ticked with the big button in the footer or its own box; logged sets keep a box to untick.
       */}
       <ol aria-label="Sets" className="flex flex-col gap-2">
         {state.rows.map((row, i) => {

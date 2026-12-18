@@ -571,7 +571,6 @@ export const SYNC_COPY = {
 
 /** Feature 033: the big button that ticks the set in focus. */
 export const TICK_COPY = {
-  /** Feature 036: one big button logs the set in focus (the card's own box is gone until the set is done). */
   /** Feature 037: which set of how many, so it's clear the button logs this set and moves on. */
   button: (n: number, total: number) => (total > 1 ? `Log set ${n} of ${total}` : `Log set ${n}`),
   /** A done set was opened to change it: its edits save on their own, this goes back to the next set. */
