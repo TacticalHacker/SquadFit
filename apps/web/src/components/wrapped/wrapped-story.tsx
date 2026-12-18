@@ -8,12 +8,13 @@ import type { WrappedResponse } from "@calci/shared";
 import { Logo } from "@/components/brand";
 import { chromeButtonClass } from "@/components/form-bits";
 import { WRAPPED_COPY, wrappedProgress } from "@/lib/plain";
-import { markWrappedSeen } from "@/lib/wrapped-flags";
+import { markWrappedSeen, setRoastChoice, useRoastChoice } from "@/lib/wrapped-flags";
 import { CoverCard } from "./cover-card";
 import { RaceCard } from "./race-card";
+import { NothingToRoast, RoastCard, RoastOptIn } from "./roast-cards";
 import { YourRaceCard } from "./your-race-card";
 
-type CardId = "cover" | "race" | "your-race";
+type CardId = "cover" | "race" | "your-race" | "roast-intro" | `roast-${number}` | "share";
 interface Card {
   id: CardId;
   node: ReactNode;
@@ -30,13 +31,59 @@ export function WrappedStory({ data, username }: { data: WrappedResponse; userna
   useEffect(() => {
     if (!data.preview) markWrappedSeen(username);
   }, [data.preview, username]);
+  const [current, setCurrent] = useState<CardId>("cover");
+  // Roasts and the share card need at least one workout day. The choice stays on this phone; "off" sticks.
+  const trained = data.you.total >= 1;
+  const choice = useRoastChoice(username);
+  const roasts = trained && choice === "on";
+
+  const turnOff = () => {
+    setRoastChoice(username, "off");
+    setCurrent("share");
+  };
+
   const cards: Card[] = [
     { id: "cover", node: <CoverCard period={data.period} /> },
     // No race with fewer than two runners: "Your race" then shows your own totals.
     ...(data.race ? [{ id: "race" as const, node: <RaceCard period={data.period} race={data.race} /> }] : []),
-    { id: "your-race", node: <YourRaceCard data={data} roastNext={false} /> },
+    { id: "your-race", node: <YourRaceCard data={data} roastNext={trained && choice === null} /> },
   ];
-  const [current, setCurrent] = useState<CardId>("cover");
+  if (trained && choice === null) {
+    cards.push({
+      id: "roast-intro",
+      node: (
+        <RoastOptIn
+          onRoast={() => {
+            setRoastChoice(username, "on");
+            setCurrent("roast-0");
+          }}
+          onSkip={turnOff}
+        />
+      ),
+    });
+  }
+  // With nothing to roast, the one card says so.
+  if (roasts && data.roasts.length === 0) {
+    cards.push({ id: "roast-0", node: <NothingToRoast onNext={() => setCurrent("share")} onTurnOff={turnOff} /> });
+  }
+  if (roasts) {
+    data.roasts.forEach((roast, i) => {
+      cards.push({
+        id: `roast-${i}`,
+        node: (
+          <RoastCard
+            roast={roast}
+            number={i + 1}
+            total={data.roasts.length}
+            period={data.period}
+            onShare={() => setCurrent("share")}
+            onNext={() => setCurrent(i + 1 < data.roasts.length ? `roast-${i + 1}` : "share")}
+            onTurnOff={turnOff}
+          />
+        ),
+      });
+    });
+  }
   const index = Math.max(0, cards.findIndex((c) => c.id === current));
   const go = (to: number) => {
     const card = cards[to];

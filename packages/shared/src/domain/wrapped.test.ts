@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./day";
 import type { MuscleGroup } from "./gym";
-import { buildRace, isWrappedOpen, pickRoasts, raceCaptions, raceLanes, roastFacts, wrappedPeriod, yourRace, type RoastEntry } from "./wrapped";
+import { buildRace, isWrappedOpen, pickRoasts, raceCaptions, raceLanes, roastFacts, shareDots, wrappedPeriod, yourRace, type RoastEntry } from "./wrapped";
 
 describe("isWrappedOpen", () => {
   it("opens on 30 Dec and closes after 31 Jan (squad dates)", () => {
@@ -289,5 +289,25 @@ describe("roasts: ghost-week and the pick", () => {
     const entries = trained.flatMap((i) => [0, 5].map((d) => gym(addDays(monday, i * 7 + d), "chest", [set()], "gx-bench-press")));
     expect(roasts(entries).map((r) => r.id)).toEqual(["leg-day", "missing-weekday", "one-love"]);
     expect(roasts([])).toEqual([]);
+  });
+});
+
+describe("shareDots", () => {
+  const race = (...totals: number[]) => buildRace(totals.map((days, i) => runner(`r${i}`, [days])));
+
+  it("spaces finishing places evenly, last at 0 and first at 1, and marks you", () => {
+    expect(shareDots(race(9, 5, 4, 1), "r2")).toEqual([
+      { x: 0, isYou: false },
+      { x: 1 / 3, isYou: true },
+      { x: 2 / 3, isYou: false },
+      { x: 1, isYou: false },
+    ]);
+  });
+
+  it("gives tied runners one spot, and never depends on totals", () => {
+    const tied = shareDots(race(5, 5, 1), "r1");
+    expect(tied).toEqual([{ x: 0, isYou: false }, { x: 1, isYou: true }]);
+    expect(shareDots(race(90, 90, 2), "r1")).toEqual(tied);
+    expect(shareDots(race(3, 3), "r0")).toEqual([{ x: 1, isYou: true }]);
   });
 });

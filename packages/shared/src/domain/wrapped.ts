@@ -269,6 +269,16 @@ export function raceLanes(race: Race, viewerId: string, max: number = LANES_MAX)
   };
 }
 
+/**
+ * The share image's race line: one dot per finishing place, spaced evenly (last at 0, first at 1), so it never shows
+ * anyone's total. Tied runners share a dot.
+ */
+export function shareDots(race: Race, viewerId: string): { x: number; isYou: boolean }[] {
+  const places = [...new Set(race.runners.map((r) => r.place))].sort((a, b) => b - a);
+  const mine = race.runners.find((r) => r.userId === viewerId)?.place;
+  return places.map((place, i) => ({ x: places.length > 1 ? i / (places.length - 1) : 1, isYou: place === mine }));
+}
+
 // ---------------------------------------------------------------- Roasts
 
 /** A log entry with the muscle group a gym entry stores (catalog and own exercises light up by it). */

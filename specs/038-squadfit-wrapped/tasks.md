@@ -318,11 +318,11 @@ The **Turn roasts on** link (US2 AS6) lands with the share card, in T048.
   - The roast card controls: "Roast N of M", **Share this roast**, **Next roast** / **Wrap it up**, **Turn off roasts**, **Turn roasts on**.
   - "We looked hard. Nothing to roast. Annoyingly consistent."
   - Nothing about body, weight, appearance, food, calories, steps, health or other members.
-- [ ] T040 [US2] Create apps/web/src/components/wrapped/roast-cards.tsx:
+- [X] T040 [US2] Create apps/web/src/components/wrapped/roast-cards.tsx:
   - `RoastOptIn`: Roast me / Skip.
   - `RoastCard`: "Roast N of M"; the big number in Plex 700, in turmeric; the unit, sub, line and "Based on"; **Share this roast**; **Next roast** or **Wrap it up**; **Turn off roasts**.
   - `NothingToRoast`, with no Share this roast button.
-- [ ] T041 [US2] Add the roast sequencing to apps/web/src/components/wrapped/wrapped-story.tsx with `useRoastChoice` / `setRoastChoice` (FR-024, FR-030, research R12):
+- [X] T041 [US2] Add the roast sequencing to apps/web/src/components/wrapped/wrapped-story.tsx with `useRoastChoice` / `setRoastChoice` (FR-024, FR-030, research R12):
   - For members with ≥ 1 workout day, the opt-in shows only while the choice is unset, and the roast cards (or "nothing to roast") only while it is on. 0-day members get neither.
   - **Roast me** saves on, re-derives the card list and goes to Roast 1.
   - **Skip** and **Turn off roasts** save off; the roast cards drop out and the player goes to the card after them. That card is Share once T047 adds it.
@@ -333,12 +333,12 @@ The **Turn roasts on** link (US2 AS6) lands with the share card, in T048.
 **Goal**: the last card previews the 9:16 image (own place, days, anonymous race line, optional roast) and shares it.
 **Independent test**: quickstart manual step 5 on iPhone Safari and the S25; desktop Firefox downloads the image; the dots test in T042.
 
-- [ ] T042 [US3] Add failing tests for `shareDots` to packages/shared/src/domain/wrapped.test.ts (FR-041, Q1):
+- [X] T042 [US3] Add failing tests for `shareDots` to packages/shared/src/domain/wrapped.test.ts (FR-041, Q1):
   - positions are spaced evenly by final place (last = 0, 1st = 1);
   - tied runners share one spot;
   - the viewer is flagged `isYou`;
   - changing totals without changing places leaves the positions unchanged.
-- [ ] T043 [US3] Implement `shareDots(race, viewerId)` in packages/shared/src/domain/wrapped.ts. It never reads totals.
+- [X] T043 [US3] Implement `shareDots(race, viewerId)` in packages/shared/src/domain/wrapped.ts. It never reads totals.
 - [ ] T044 [US3] Add to apps/web/src/lib/share-render.ts:
   - `loadShareFonts(root?: Element)`:
     - with no argument it behaves exactly as today: `ShareFonts` stays `{ sans, mono }` for the program finale and the day share;

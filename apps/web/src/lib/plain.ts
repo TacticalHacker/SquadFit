@@ -1003,6 +1003,8 @@ export const soloRaceLine = (weeks: number) => `in ${plural(weeks, "week")}`;
 // other members (FR-023). New roasts are a new id, rule and wording: no free text.
 
 export const ROAST_COPY = {
+  /** The little speech bubble on the opt-in card (decorative). */
+  bubble: "ha.",
   optInTitle: "Want your year roasted?",
   optInBody: "Roast mode pokes fun at your habits: skipped days, lonely leg days, sets you never ticked.",
   promises: ["Never about your body, weight or food", "Only you see it, unless you share a card", "Turn it off any time"],
