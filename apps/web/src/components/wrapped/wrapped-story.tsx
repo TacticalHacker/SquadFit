@@ -12,6 +12,7 @@ import { markWrappedSeen, setRoastChoice, useRoastChoice } from "@/lib/wrapped-f
 import { CoverCard } from "./cover-card";
 import { RaceCard } from "./race-card";
 import { NothingToRoast, RoastCard, RoastOptIn } from "./roast-cards";
+import { WrappedShare } from "./wrapped-share";
 import { YourRaceCard } from "./your-race-card";
 
 type CardId = "cover" | "race" | "your-race" | "roast-intro" | `roast-${number}` | "share";
@@ -36,6 +37,8 @@ export function WrappedStory({ data, username }: { data: WrappedResponse; userna
   const trained = data.you.total >= 1;
   const choice = useRoastChoice(username);
   const roasts = trained && choice === "on";
+  /** The roast on the share image: the one shared from, else the first. */
+  const [picked, setPicked] = useState(0);
 
   const turnOff = () => {
     setRoastChoice(username, "off");
@@ -76,12 +79,34 @@ export function WrappedStory({ data, username }: { data: WrappedResponse; userna
             number={i + 1}
             total={data.roasts.length}
             period={data.period}
-            onShare={() => setCurrent("share")}
+            onShare={() => {
+              setPicked(i);
+              setCurrent("share");
+            }}
             onNext={() => setCurrent(i + 1 < data.roasts.length ? `roast-${i + 1}` : "share")}
             onTurnOff={turnOff}
           />
         ),
       });
+    });
+  }
+  if (trained) {
+    cards.push({
+      id: "share",
+      node: (
+        <WrappedShare
+          data={data}
+          roast={roasts ? (data.roasts[picked] ?? data.roasts[0] ?? null) : null}
+          onTurnRoastsOn={
+            choice === "on"
+              ? null
+              : () => {
+                  setRoastChoice(username, "on");
+                  setCurrent("roast-0");
+                }
+          }
+        />
+      ),
     });
   }
   const index = Math.max(0, cards.findIndex((c) => c.id === current));

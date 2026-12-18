@@ -76,7 +76,12 @@ export function YourRaceCard({ data, roastNext }: { data: WrappedResponse; roast
     );
   }
   if (you.hidden) {
-    return <Headline title={RACE_COPY.yourRace} value={String(you.total)} caption={workoutDaysUnit(you.total)} note={hiddenRaceLine(you.total)} />;
+    return (
+      <div className="flex h-full flex-col justify-center gap-3 px-6">
+        <h2 className="text-sm font-semibold text-muted">{RACE_COPY.yourRace}</h2>
+        <p className={`${big} text-2xl leading-tight`}>{hiddenRaceLine(you.total)}</p>
+      </div>
+    );
   }
 
   const runners = new Map<string, WrappedRunner>((race?.runners ?? []).map((r) => [r.userId, r]));

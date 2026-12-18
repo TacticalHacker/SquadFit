@@ -339,7 +339,7 @@ The **Turn roasts on** link (US2 AS6) lands with the share card, in T048.
   - the viewer is flagged `isYou`;
   - changing totals without changing places leaves the positions unchanged.
 - [X] T043 [US3] Implement `shareDots(race, viewerId)` in packages/shared/src/domain/wrapped.ts. It never reads totals.
-- [ ] T044 [US3] Add to apps/web/src/lib/share-render.ts:
+- [X] T044 [US3] Add to apps/web/src/lib/share-render.ts:
   - `loadShareFonts(root?: Element)`:
     - with no argument it behaves exactly as today: `ShareFonts` stays `{ sans, mono }` for the program finale and the day share;
     - with `root`, it also reads `--font-plex-sans-display` through `getComputedStyle(root)` (the variable is set on the Wrapped root, not on `body`), loads `700 40px <family>`, and returns it as `display`. Use an overload or a second function returning `ShareFonts & { display: string }`.
@@ -351,12 +351,12 @@ The **Turn roasts on** link (US2 AS6) lands with the share card, in T048.
     - big numbers in the display face at 700;
     - with `place: null` (hidden, not a runner, or < 2 runners): no place and no race line.
   - `exportWrapped(canvas)` → a `File` named `squadfit-wrapped-2026.jpg`, JPEG q0.9.
-- [ ] T045 [P] [US3] Add the share wording to apps/web/src/lib/plain.ts:
+- [X] T045 [P] [US3] Add the share wording to apps/web/src/lib/plain.ts:
   - the chip labels "Race place", "Workout days" and "A roast";
   - **Share to Stories** and the download hint;
   - "<place> of <of> in my squad" and "N weeks · N lead changes";
   - "Couldn't make the image."
-- [ ] T046 [US3] Create apps/web/src/components/wrapped/wrapped-share.tsx (FR-040, FR-041), following the share flow in apps/web/src/components/program-finale.tsx:
+- [X] T046 [US3] Create apps/web/src/components/wrapped/wrapped-share.tsx (FR-040, FR-041), following the share flow in apps/web/src/components/program-finale.tsx:
   - A scaled 1080 × 1920 canvas preview, redrawn when the chips change. Fonts come from `loadShareFonts(rootEl)` with the Wrapped root element.
   - Chips:
     - "Race place", only when the viewer has a place and the race has ≥ 2 runners;
@@ -365,17 +365,17 @@ The **Turn roasts on** link (US2 AS6) lands with the share card, in T048.
     - no "Squad names" chip.
   - **Share to Stories**: `navigator.canShare({ files })` → `navigator.share`. An `AbortError` shows nothing; otherwise download the image and show the hint.
   - The image never carries another member's name, avatar or number (SC-005).
-- [ ] T047 [US3] Wire the share card in apps/web/src/components/wrapped/wrapped-story.tsx:
+- [X] T047 [US3] Wire the share card in apps/web/src/components/wrapped/wrapped-story.tsx:
   - Share is the last card for members with ≥ 1 workout day; 0-day members get none.
   - While roasts are on, the "A roast" chip gets the roast chosen with **Share this roast**, or else the first roast (US3 AS2, AS3).
-- [ ] T048 [US3] Add the **Turn roasts on** link to apps/web/src/components/wrapped/wrapped-share.tsx and its handling to wrapped-story.tsx (FR-024, US2 AS6). It needs US2's `useRoastChoice` and the roast cards from T040–T041.
+- [X] T048 [US3] Add the **Turn roasts on** link to apps/web/src/components/wrapped/wrapped-share.tsx and its handling to wrapped-story.tsx (FR-024, US2 AS6). It needs US2's `useRoastChoice` and the roast cards from T040–T041.
   - A small text link (`linkClass`), shown while the choice isn't on and the member has trained.
   - Tapping it saves on, inserts the roast cards (or "nothing to roast") before Share, and moves to the first of them.
   - Those cards lead back to Share, which now has the "A roast" chip.
 
 ## Phase 7: Polish & cross-cutting
 
-- [ ] T049 [P] Document feature 038 in CLAUDE.md:
+- [X] T049 [P] Document feature 038 in CLAUDE.md:
   - Add a "SquadFit Wrapped (feature 038)" section covering:
     - the route `/wrapped`, outside `(app)`;
     - `GET /squad/wrapped` on `squad-raids`, and `pulse.wrappedOpen`;
@@ -387,7 +387,7 @@ The **Turn roasts on** link (US2 AS6) lands with the share card, in T048.
     - share dots spaced by place;
     - never log names, days, roasts or entries.
   - Change the Layout table budget from 398 to 399.
-- [ ] T050 Review the new code:
+- [X] T050 Review the new code:
   - no `console.*` in services/api/src/handlers/squad-wrapped-get.ts or apps/web/src/components/wrapped/ logs names, workout days, roasts or entries (FR-052);
   - runners never come from `visibleTo`;
   - nothing writes a new item (FR-050).

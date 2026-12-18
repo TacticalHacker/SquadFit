@@ -1116,3 +1116,25 @@ export function roastText(roast: WrappedRoast, period: { start: string; end: str
     }
   }
 }
+
+// Share card and image (FR-040, FR-041): only the member's own figures.
+
+export const WRAPPED_SHARE_COPY = {
+  title: "Share your Wrapped",
+  preview: "Share image preview",
+  show: "Show",
+  chipPlace: "Race place",
+  chipDays: "Workout days",
+  chipRoast: "A roast",
+  share: "Share to Stories",
+  failed: "Couldn't share. The image was saved instead.",
+  imageError: "Couldn't make the image.",
+  /** At the top of the image. */
+  imageTitle: "MY 2026 · SQUADFIT WRAPPED",
+} as const;
+
+/** "of 5 in my squad" (under the big place on the image). */
+export const squadPlaceLine = (of: number) => `of ${of} in my squad`;
+
+/** "6 weeks · 4 lead changes". */
+export const weeksLeadLine = (weeks: number, leadChanges: number) => `${plural(weeks, "week")} · ${plural(leadChanges, "lead change")}`;

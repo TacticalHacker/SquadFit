@@ -79,7 +79,8 @@ export function RaceCard({ period, race }: { period: WrappedResponse["period"]; 
               : runner.displayName;
             return (
               <div key={id} className="flex min-h-0 flex-1 flex-col justify-center">
-                <p className={`truncate text-[11px] leading-3 ${runner.isYou ? "font-semibold text-accent" : "text-muted"}`}>
+                {/* Name and total sit on paper, or the gridlines and finish line would run through them. */}
+                <p className={`relative w-fit max-w-full truncate bg-paper pr-1 text-[11px] leading-3 ${runner.isYou ? "font-semibold text-accent" : "text-muted"}`}>
                   {compact ? `${label} · ${total}` : label}
                 </p>
                 <div className="relative" style={{ height: size, marginBottom: compact ? 0 : 12 }}>
@@ -104,7 +105,7 @@ export function RaceCard({ period, race }: { period: WrappedResponse["period"]; 
                     <RunnerAvatar name={runner.displayName} avatarUrl={runner.avatarUrl} isYou={runner.isYou} size={size} />
                     {compact ? null : (
                       <span
-                        className={`absolute top-full left-1/2 -translate-x-1/2 text-[11px] leading-3 font-semibold ${runner.isYou ? "text-accent" : "text-ink-2"}`}
+                        className={`absolute top-full left-1/2 -translate-x-1/2 bg-paper px-0.5 text-[11px] leading-3 font-semibold ${runner.isYou ? "text-accent" : "text-ink-2"}`}
                       >
                         {total}
                       </span>
