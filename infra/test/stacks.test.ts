@@ -114,11 +114,12 @@ describe("stacks", () => {
     expect(Object.keys(apiT.toJSON().Resources).length).toBeLessThanOrEqual(500);
   });
 
-  it("opens Wrapped early on dev only, and only for the function that serves it (feature 038)", () => {
+  it("never opens Wrapped early: dev is the live app (feature 038)", () => {
+    expect(getStageConfig("dev").wrappedOpensOn).toBeUndefined();
     expect(getStageConfig("prod").wrappedOpensOn).toBeUndefined();
     const functions = Object.entries(apiT.findResources("AWS::Lambda::Function"));
     const overridden = functions.filter(([, fn]) => fn.Properties.Environment?.Variables?.WRAPPED_OPENS_ON !== undefined);
-    expect(overridden.map(([id]) => id)).toEqual([expect.stringContaining("squadraids")]);
+    expect(overridden).toEqual([]);
   });
 
   it("every function logs to the one shared API log group, kept two weeks", () => {

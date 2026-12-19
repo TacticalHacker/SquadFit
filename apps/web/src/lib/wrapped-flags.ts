@@ -6,7 +6,8 @@ import { useSyncExternalStore } from "react";
  * Feature 038: the two Wrapped choices that stay on this phone, per member, and are never sent to the server: whether
  * Wrapped was opened (the /squad card folds to a replay row and the Workouts strip line goes) and roasts on or off.
  */
-const seenKey = (username: string) => `sf:wrapped:seen:v1:${username}`;
+/** v2: Wrapped was live by mistake from 18 Dec, so a v1 "seen" must not hide the launch on 30 Dec. */
+const seenKey = (username: string) => `sf:wrapped:seen:v2:${username}`;
 const roastKey = (username: string) => `sf:wrapped:roast:v1:${username}`;
 const CHANGE = "sf:wrapped-change";
 
