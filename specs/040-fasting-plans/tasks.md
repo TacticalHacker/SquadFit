@@ -1,4 +1,4 @@
-# Tasks: More fasting plans (033)
+# Tasks: More fasting plans (040)
 
 - [X] T001 Domain tests: `fastingRatio`, `hitDayOf`, start-day hits, Daily view (packages/shared/test/fasting.test.ts)
 - [X] T002 Domain: plans, `PlanRatio`, Daily hours, day rule (packages/shared/src/domain/fasting.ts)

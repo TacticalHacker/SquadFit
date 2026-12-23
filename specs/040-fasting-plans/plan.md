@@ -1,6 +1,6 @@
-# Implementation Plan: More fasting plans (033)
+# Implementation Plan: More fasting plans (040)
 
-**Branch**: `033-fasting-plans` | **Spec**: [spec.md](spec.md)
+**Branch**: `040-fasting-plans` | **Spec**: [spec.md](spec.md)
 
 ## Summary
 

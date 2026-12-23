@@ -1,6 +1,6 @@
 # Feature Specification: More fasting plans (13:11 and Daily fast)
 
-**Feature Branch**: `033-fasting-plans`
+**Feature Branch**: `040-fasting-plans`
 
 **Created**: 2026-12-15
 
