@@ -43,12 +43,15 @@ describe("POST /mcp authentication and gating", () => {
     expect(r.status).toBe(200);
     const names = r.json.result.tools.map((t: { name: string }) => t.name).sort();
     expect(names).toEqual([
+      "delete_lab_report",
       "get_daily_activity",
       "get_food_photo",
       "get_full_context",
+      "get_lab_markers",
       "get_user_history",
       "get_weight_log",
       "list_pending_food_photos",
+      "log_lab_report",
       "log_weight",
       "post_daily_coach_note",
       "post_overall_coach_note",

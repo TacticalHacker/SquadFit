@@ -24,6 +24,7 @@ import type { FrozenWeek, LeagueRepo, LeagueWeekItem, TitleAwards } from "../src
 import type { Membership, ProgramRepo } from "../src/lib/program-repo";
 import type { FastEvent, FastingSettingsInput, Program } from "@calci/shared";
 import type { FastingRepo } from "../src/lib/fasting-repo";
+import type { LabReportItem, LabReportRepo } from "../src/lib/lab-report-repo";
 
 export class InMemoryFastingRepo implements FastingRepo {
   readonly events = new Map<string, FastEvent[]>();
@@ -732,6 +733,27 @@ export class InMemoryWeightRepo implements WeightRepo {
   }
 }
 
+/** Feature 039: same conditional rules as the table, scoped to the owner's partition. */
+export class InMemoryLabReportRepo implements LabReportRepo {
+  readonly items = new Map<string, LabReportItem>();
+  async get(userId: string, date: string) {
+    const item = this.items.get(`${userId}#${date}`);
+    return item ? structuredClone(item) : null;
+  }
+  async save(item: LabReportItem, expectedUpdatedAt: string | null) {
+    const current = this.items.get(`${item.userId}#${item.date}`);
+    if (expectedUpdatedAt === null ? current !== undefined : current?.updatedAt !== expectedUpdatedAt) return false;
+    this.items.set(`${item.userId}#${item.date}`, structuredClone(item));
+    return true;
+  }
+  async delete(userId: string, date: string) {
+    this.items.delete(`${userId}#${date}`);
+  }
+  async list(userId: string) {
+    return [...this.items.values()].filter((i) => i.userId === userId).sort((a, b) => a.date.localeCompare(b.date)).map((i) => structuredClone(i));
+  }
+}
+
 export class InMemoryHealthTokenRepo implements HealthTokenRepo {
   readonly byHash = new Map<string, string>();
   readonly byUser = new Map<string, { tokenHash: string; createdAt: string; lastUsedAt: string | null }>();
@@ -979,9 +1001,10 @@ export function makeDeps(now = "2026-11-11T10:00:00.000Z") {
   const league = new InMemoryLeagueRepo();
   const programs = new InMemoryProgramRepo();
   const fasting = new InMemoryFastingRepo();
+  const labReports = new InMemoryLabReportRepo();
   let clock = new Date(now);
-  const deps: Deps = { profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, programs, fasting, now: () => clock };
-  return { deps, profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, programs, fasting, setNow: (iso: string) => (clock = new Date(iso)) };
+  const deps: Deps = { profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, programs, fasting, labReports, now: () => clock };
+  return { deps, profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, programs, fasting, labReports, setNow: (iso: string) => (clock = new Date(iso)) };
 }
 
 export function makeEvent(opts: {

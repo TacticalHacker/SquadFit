@@ -52,6 +52,8 @@ export * from "./domain/activity";
 export * from "./contracts/activity";
 export * from "./domain/bodyweight";
 export * from "./contracts/weight";
+export * from "./domain/biomarkers";
+export * from "./contracts/biomarkers";
 export * from "./domain/raid";
 export * from "./domain/squad-pulse";
 export * from "./contracts/raids";

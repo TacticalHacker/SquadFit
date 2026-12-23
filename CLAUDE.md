@@ -360,3 +360,11 @@ AWS runs only in **ap-south-1** (`AWS_REGION` in `infra/lib/config.ts`): CDK sta
 - Phone-only choices (`lib/wrapped-flags.ts`, never sent): `sf:wrapped:seen:v2:<username>` (not written in preview) and `sf:wrapped:roast:v1:<username>` (off sticks; "Turn roasts on" at the end opts back in).
 - Share image: drawn in the browser (`drawWrapped` / `exportWrapped`), JPEG, prepared before the tap so the phone's share sheet opens. Wording in `plain.ts` (`WRAPPED_COPY`, `RACE_COPY`, `ROAST_COPY`, `WRAPPED_SHARE_COPY`).
 - Never log names, workout days, roasts or entries.
+
+## Lab biomarkers (feature 039)
+
+- Private blood test results, **MCP only** (no web screen, no HTTP route, no new function or infra): `log_lab_report` (`{ date, markers: [{ key, value, unit? }] }`, adds/replaces markers on that date's report, others stay), `get_lab_markers` (`{ markers?, since? }`: reports oldest first + summary), `delete_lab_report` (`{ date, markers? }`). `get_full_context` carries `biomarkers` (summary or null).
+- The marker list is code: `MarkerCatalogue` / `MARKER_CATALOGUE` in `packages/shared/src/domain/biomarkers.ts` (key, label, group `core|safety|optional`, one stored unit plus aliases, plausible range for typos, a coach line). Unknown keys (electrolytes, urine, bilirubin, ESR, …), other units (convert first) and values out of range are refused together, naming the marker, never the value. Add a marker = one catalogue row + `BIOMARKER_KEYS` entry.
+- Items `USER#<sub>/LABREPORT#<date>` (`markers` map of key → `{ value, unit }`, `createdAt`, `updatedAt`), no GSI attributes, written with a conditional put on `updatedAt` (one retry). `LabReportService` (`lib/lab-reports.ts`) is the only read/write path; tools in `lib/mcp/lab-reports.ts`.
+- Ratios (TC/HDL, TG/HDL) are never stored: `LabSummaryBuilder` computes them on read from the newest report holding both values.
+- Owner-only: never in squad, boards, feed, share, public, Wrapped or admin responses. Log lines start `[lab-reports]` with counts and timings in `[ ]`; never log values, marker keys, dates or ids. Tests use made-up numbers only.
