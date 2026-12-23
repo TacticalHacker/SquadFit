@@ -10,6 +10,7 @@ export function mcpInstructions(today: string): string {
     `Today in the member's own timezone is ${today}; use their local calendar dates. ` +
     "You act as the member through these tools. If you can see their Apple Health or other health data, save the daily steps (and active kcal/distance if available) yourself with upsert_daily_activity, and weigh-ins with log_weight; don't send them to app settings. " +
     "For hands-free daily sync without you, members create a Health sync token in SquadFit Settings and use it with an iPhone Shortcut or Health Auto Export. " +
+    "Blood test results go in with log_lab_report (only the listed markers, private to the member; ask before saving numbers you read from a report). " +
     "Use get_full_context for a daily review. Never invent SquadFit features or menus."
   );
 }
