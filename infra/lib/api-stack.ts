@@ -1,9 +1,10 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
-import { CfnStage, HttpApi, HttpMethod } from "aws-cdk-lib/aws-apigatewayv2";
+import { CfnStage, DomainName, HttpApi, HttpMethod } from "aws-cdk-lib/aws-apigatewayv2";
 import { HttpUserPoolAuthorizer } from "aws-cdk-lib/aws-apigatewayv2-authorizers";
 import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
+import { Certificate, CertificateValidation } from "aws-cdk-lib/aws-certificatemanager";
 import type { IUserPool, IUserPoolClient } from "aws-cdk-lib/aws-cognito";
 import type { ITableV2 } from "aws-cdk-lib/aws-dynamodb";
 import { Architecture, Runtime } from "aws-cdk-lib/aws-lambda";
@@ -37,8 +38,18 @@ export class ApiStack extends Stack {
     super(scope, id, { ...props, analyticsReporting: false });
     const { config, table, avatarBucket, userPool, userPoolClient } = props;
 
+    // The first deploy waits here until the certificate's CNAME is in Cloudflare (README, "API custom domain").
+    const domain = config.apiDomain
+      ? new DomainName(this, "ApiDomain", {
+          domainName: config.apiDomain,
+          certificate: new Certificate(this, "ApiCertificate", { domainName: config.apiDomain, validation: CertificateValidation.fromDns() }),
+        })
+      : undefined;
+
     this.api = new HttpApi(this, "HttpApi", {
       apiName: `calci-${config.stage}`,
+      // The execute-api address stays on, so clients connected before the custom domain keep working.
+      ...(domain ? { defaultDomainMapping: { domainName: domain } } : {}),
       // No CORS: only the Next.js server calls this API (spec 001 research R3).
     });
 
@@ -131,6 +142,8 @@ export class ApiStack extends Stack {
     const me = route("me-get", HttpMethod.GET, "/me", { avatars: "read", write: true });
     me.also(HttpMethod.GET, "/me/notifications");
     me.also(HttpMethod.PUT, "/me/notifications/seen");
+    // Feature 043: members manage their own AI key.
+    for (const method of [HttpMethod.GET, HttpMethod.POST, HttpMethod.DELETE]) me.also(method, "/me/ai-key");
     route("me-profile-put", HttpMethod.PUT, "/me/profile", { write: true, avatars: "read" });
     route("me-avatar-put", HttpMethod.PUT, "/me/avatar", { write: true, avatars: "readwrite" });
     route("me-avatar-delete", HttpMethod.DELETE, "/me/avatar", { write: true, avatars: "readwrite" });
@@ -182,7 +195,7 @@ export class ApiStack extends Stack {
     route("own-foods-put", HttpMethod.PUT, "/food/foods/{foodId}", { write: true });
     route("own-foods-delete", HttpMethod.DELETE, "/food/foods/{foodId}", { write: true });
 
-    // AI Coach (feature 004). /mcp has no Cognito authorizer: AI clients send an operator-issued bearer key,
+    // AI Coach (feature 004). /mcp has no Cognito authorizer: AI clients send the member's bearer key,
     // verified in the handler. ANY so the handler can answer OPTIONS (CORS) and 405.
     route("coach-note-get", HttpMethod.GET, "/coach-note");
     route("coach-action-put", HttpMethod.PUT, "/coach-note/{date}/actions/{index}", { write: true });
@@ -258,6 +271,7 @@ export class ApiStack extends Stack {
       for (const r of publicStreak.routes) stage.node.addDependency(r);
     }
 
-    new CfnOutput(this, "ApiUrl", { value: this.api.apiEndpoint });
+    new CfnOutput(this, "ApiUrl", { value: config.apiDomain ? `https://${config.apiDomain}` : this.api.apiEndpoint });
+    if (domain) new CfnOutput(this, "ApiDomainTarget", { value: domain.regionalDomainName });
   }
 }

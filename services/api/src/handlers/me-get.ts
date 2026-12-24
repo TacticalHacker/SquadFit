@@ -6,6 +6,9 @@ import { apiError, ok } from "../lib/http";
 import { leagueBadges } from "../lib/league";
 import { unreadFor } from "../lib/notifications";
 import { toOwnProfile } from "../lib/views";
+import { handle as aiKeyDelete } from "./me-ai-key-delete";
+import { handle as aiKeyGet } from "./me-ai-key-get";
+import { handle as aiKeyPost } from "./me-ai-key-post";
 import { handle as notifications } from "./me-notifications-get";
 import { handle as seen } from "./me-notifications-seen-put";
 
@@ -26,7 +29,7 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
 }
 
 /**
- * Feature 022: this function also serves the notification routes (the Api stack is near CloudFormation's
+ * Features 022 and 043: this function also serves the notification and AI key routes (the Api stack is near CloudFormation's
  * 500-resource limit); each route's logic stays in its own handler file.
  */
 export function route(event: APIGatewayProxyEventV2WithJWTAuthorizer, deps: Deps) {
@@ -35,6 +38,12 @@ export function route(event: APIGatewayProxyEventV2WithJWTAuthorizer, deps: Deps
       return notifications(event, deps);
     case "PUT /me/notifications/seen":
       return seen(event, deps);
+    case "GET /me/ai-key":
+      return aiKeyGet(event, deps);
+    case "POST /me/ai-key":
+      return aiKeyPost(event, deps);
+    case "DELETE /me/ai-key":
+      return aiKeyDelete(event, deps);
     case "GET /me":
       return handle(event, deps);
     default:

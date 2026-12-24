@@ -9,12 +9,15 @@ export interface StageConfig {
   retainData: boolean;
   /** Opens Wrapped before 30 Dec (feature 038). Leave unset: `dev` is the live app, so members would see it. */
   wrappedOpensOn?: string;
+  /** Custom domain of the API and `/mcp`. Its DNS is in Cloudflare (README, "API custom domain"). */
+  apiDomain?: string;
 }
 
 const configs: Record<Stage, StageConfig> = {
   dev: {
     stage: "dev",
     retainData: false,
+    apiDomain: "squadfit-api.roshansidequest.com",
   },
   prod: {
     stage: "prod",

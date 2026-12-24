@@ -68,17 +68,22 @@ SquadFit runs an MCP server, so your own AI assistant can read your logs, fix en
 and post your daily coach note (the Pulse Bar on Workouts). It acts only as you and only edits
 today and the 2 previous days.
 
-**1. Get your key.** Ask the operator to run `pnpm admin ai-key issue <your-username>`. You get an
-`sfk_...` key once; keep it like a password. One key per member: issuing again replaces it, so
-every client using the old key must be updated.
+**1. Get your key.** In the app: Settings → **Connect your AI** → **Create key** (or the operator runs
+`pnpm admin ai-key issue <your-username>`). You get an `sfk_...` key once; keep it like a password.
+One key per member: a new one replaces it, so every client using the old key must be updated.
 
 **2. Connect a client.** `<ApiUrl>` is the Api stack output (e.g.
-`https://xxxx.execute-api.ap-south-1.amazonaws.com`). There are two ways to pass the key:
+`https://squadfit-api.roshansidequest.com`). There are two ways to pass the key:
 
 | Client | Server URL | Key |
 |---|---|---|
 | Claude Code, Cursor, anything that can send headers | `<ApiUrl>/mcp` | Header `Authorization: Bearer sfk_...` |
 | ChatGPT, claude.ai, anything that can't | `<ApiUrl>/mcp/sfk_...` | In the URL, no auth |
+
+### Muse
+
+Settings → **Connect your AI** → **Copy Muse prompt**, paste it into Muse, and enter your key on Muse's
+secure page (never in the chat).
 
 ### Claude Code
 
@@ -136,8 +141,8 @@ Limit: 60 requests a minute per member, shared across all your clients.
 Claude or ChatGPT Project's instructions, then say "daily review". It estimates photo meals, fixes
 gym calories for your body weight, and posts your coach note.
 
-**Lost or leaked key?** The operator runs `pnpm admin ai-key revoke <user>` (stops it now) or
-`ai-key issue` (new key), then you update each client.
+**Lost or leaked key?** Settings → **Connect your AI** → **Revoke** (stops it now) or **Create a new
+key**, then update each client. The operator can do the same with `pnpm admin ai-key revoke|issue <user>`.
 
 ## Streak widget (public link)
 
@@ -193,6 +198,19 @@ The Next.js app runs on AWS Amplify Hosting (SSR, `WEB_COMPUTE`), built by [ampl
 1. Amplify console → **Create new app → GitHub** → authorize → pick `TacticalHacker/calci`, branch `main`. Tick "My app is a monorepo" and enter `apps/web`.
 2. Region `ap-south-1`. Under **Environment variables** add `API_URL`, `COGNITO_REGION=ap-south-1`, `COGNITO_CLIENT_ID` (values from the Api and Auth stack outputs, see the table above) and `AMPLIFY_MONOREPO_APP_ROOT=apps/web`.
 3. Deploy; sign in at the `*.amplifyapp.com` URL.
+
+## API custom domain
+
+The API and `/mcp` are served at `squadfit-api.roshansidequest.com` (`apiDomain` in `infra/lib/config.ts`). DNS is in
+Cloudflare. The `execute-api` address stays on, so older clients keep working. One-time setup:
+
+1. Run `pnpm deploy:dev` from a terminal, not GitHub Actions. It pauses while AWS waits for proof of the domain.
+2. AWS console → **Certificate Manager** (`ap-south-1`) → the pending certificate → copy its CNAME into Cloudflare, set to
+   **DNS only**. The deploy continues within a few minutes. Keep the record: AWS renews the certificate with it.
+3. In Cloudflare add a CNAME `squadfit-api` → the `ApiDomainTarget` output, **DNS only**. The orange cloud's bot
+   protection could block AI clients and the iPhone Shortcut.
+4. Check it: `curl -i https://squadfit-api.roshansidequest.com/public/pulse` answers 200.
+5. In Amplify set `API_URL=https://squadfit-api.roshansidequest.com` and redeploy. Settings and the Muse prompt follow it.
 
 ## Deploy from GitHub Actions
 

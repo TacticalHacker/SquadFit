@@ -87,3 +87,16 @@ export const AvatarUploadSchema = z.object({
   dataBase64: z.string().min(1),
 });
 export type AvatarUpload = z.infer<typeof AvatarUploadSchema>;
+
+/** GET /me/ai-key (feature 043): never the key or its hash. */
+export const AiKeyStatusSchema = z.strictObject({
+  key: z.strictObject({ createdAt: z.iso.datetime() }).nullable(),
+});
+export type AiKeyStatus = z.infer<typeof AiKeyStatusSchema>;
+
+/** POST /me/ai-key: the only response that ever carries the key. */
+export const AiKeyIssuedSchema = z.strictObject({
+  key: z.string().regex(/^sfk_[A-Za-z0-9_-]{43}$/),
+  createdAt: z.iso.datetime(),
+});
+export type AiKeyIssued = z.infer<typeof AiKeyIssuedSchema>;

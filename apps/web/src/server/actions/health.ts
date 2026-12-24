@@ -3,11 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { HealthTokenIssuedSchema, StepSettingsSchema } from "@calci/shared";
+import { AiKeyIssuedSchema, HealthTokenIssuedSchema, StepSettingsSchema } from "@calci/shared";
 import { ApiRequestError, apiFetch, UnauthorizedError } from "../api";
 import type { ActionState } from "./state";
 
-/** Apple Health sync actions (feature 012). The token is returned to the browser once and never stored here. */
+/** Apple Health sync (feature 012) and AI key (feature 043) actions. A token or key is returned to the browser once and never stored here. */
 
 const GENERIC = "Couldn't save. Check your connection and try again.";
 
@@ -36,6 +36,21 @@ export async function issueHealthToken(): Promise<IssueResult> {
 
 export async function revokeHealthToken(): Promise<{ ok: boolean; error?: string }> {
   const r = await call(() => apiFetch("/me/health-token", { method: "DELETE", schema: z.undefined() }));
+  if (!r.ok) return { ok: false, error: r.error };
+  revalidatePath("/settings");
+  return { ok: true };
+}
+
+/** Create or replace the member's AI key; the previous one stops working at once. */
+export async function issueAiKey(): Promise<{ ok: true; key: string } | { ok: false; error: string }> {
+  const r = await call(() => apiFetch("/me/ai-key", { method: "POST", schema: AiKeyIssuedSchema }));
+  if (!r.ok) return { ok: false, error: r.error };
+  revalidatePath("/settings");
+  return { ok: true, key: r.value.key };
+}
+
+export async function revokeAiKey(): Promise<{ ok: true } | { ok: false; error: string }> {
+  const r = await call(() => apiFetch("/me/ai-key", { method: "DELETE", schema: z.undefined() }));
   if (!r.ok) return { ok: false, error: r.error };
   revalidatePath("/settings");
   return { ok: true };

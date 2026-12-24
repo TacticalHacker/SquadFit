@@ -8,8 +8,10 @@ import { cardClass, noticeWarnClass, secondaryButtonClass } from "@/components/f
 import { removeAvatar } from "@/server/actions/profile";
 import { signOut } from "@/server/actions/auth";
 import { getMe, requireProfile } from "@/server/session";
-import { HealthSyncStatusSchema } from "@calci/shared";
+import { AiKeyStatusSchema, HealthSyncStatusSchema } from "@calci/shared";
+import { ConnectAiSection } from "@/components/connect-ai-section";
 import { HealthSyncSection } from "@/components/health-sync-section";
+import { MusePrompt } from "@/lib/muse-prompt";
 import { apiFetch } from "@/server/api";
 import { PasswordForm } from "./password-form";
 import { BrandLoader } from "@/components/brand";
@@ -89,6 +91,27 @@ function shortcutUrl(): string | null {
   }
 }
 
+/** Feature 043: the member's own AI key, the MCP URL and the prompt to paste into Muse. */
+async function ConnectAiSettings() {
+  const { username, profile } = await requireProfile();
+  const { key } = await apiFetch("/me/ai-key", { schema: AiKeyStatusSchema });
+  const mcpUrl = new URL("/mcp", process.env.API_URL).href;
+  return (
+    <section id="ai" aria-labelledby="ai-heading" className="flex flex-col gap-4">
+      <h2 id="ai-heading" className="text-xl font-semibold">
+        Connect your AI
+      </h2>
+      <ConnectAiSection
+        keyCreated={
+          key ? new Intl.DateTimeFormat("en-GB", { timeZone: profile.timezone, day: "numeric", month: "short", year: "numeric" }).format(new Date(key.createdAt)) : null
+        }
+        mcpUrl={mcpUrl}
+        musePrompt={new MusePrompt(username, mcpUrl).text()}
+      />
+    </section>
+  );
+}
+
 async function HealthSection() {
   const { profile } = await requireProfile();
   const status = await apiFetch("/me/health-sync", { schema: HealthSyncStatusSchema });
@@ -140,6 +163,9 @@ export default function SettingsPage() {
       </Suspense>
       <Suspense fallback={null}>
         <FastingSection />
+      </Suspense>
+      <Suspense fallback={null}>
+        <ConnectAiSettings />
       </Suspense>
       <Suspense fallback={null}>
         <HealthSection />

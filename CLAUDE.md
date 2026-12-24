@@ -22,7 +22,7 @@ Features are built only through the Spec Kit skills in `.claude/skills/`:
 | `services/api/src/handlers/*.ts` | One Lambda per file, exporting `handler`. Thin: parse with shared schema → domain → DynamoDB → `json()`. |
 | `packages/shared/src/contracts` | zod request/response schemas (single source of truth for the API). |
 | `packages/shared/src/domain` | Pure, test-first domain logic (scoring, streaks, day boundaries, nudge limits). |
-| `infra/lib` | CDK stacks: `data-stack` (DynamoDB + private avatar bucket), `auth-stack` (Cognito, no self sign-up), `api-stack`. Add a route with `route("<handler-file>", HttpMethod.X, "/path", { write, avatars })` in `api-stack.ts`; routes require a valid Cognito token unless `auth: false`. Serve another route from the same function with `route(...).also(HttpMethod.Y, "/other")` (same integration, auth and one API-scoped permission). **Api stack budget: 405 of CloudFormation's 500 resources** (Dec 2026); a new function costs 6, a route on an existing function 1. All functions log to one CloudWatch group, `/calci/<stage>/api` (one function: Logs Insights `filter @logStream like /<name>/`). |
+| `infra/lib` | CDK stacks: `data-stack` (DynamoDB + private avatar bucket), `auth-stack` (Cognito, no self sign-up), `api-stack`. Add a route with `route("<handler-file>", HttpMethod.X, "/path", { write, avatars })` in `api-stack.ts`; routes require a valid Cognito token unless `auth: false`. Serve another route from the same function with `route(...).also(HttpMethod.Y, "/other")` (same integration, auth and one API-scoped permission). **Api stack budget: 411 of CloudFormation's 500 resources** (Dec 2026); a new function costs 6, a route on an existing function 1. All functions log to one CloudWatch group, `/calci/<stage>/api` (one function: Logs Insights `filter @logStream like /<name>/`). |
 | `infra/scripts/admin.ts` | Operator CLI: `pnpm admin create-user\|reset-password\|list-users`, and `pnpm admin ai-key issue\|revoke <user>` / `ai-key list` for AI client keys. |
 | `apps/web/src/server` | Server-only code: Cognito `fetch` client, cookie helpers, API client (`apiFetch`), session DAL (`getMe`, `requireProfile`), Server Actions. `src/proxy.ts` gates routes and refreshes tokens. |
 
@@ -81,7 +81,7 @@ AWS runs only in **ap-south-1** (`AWS_REGION` in `infra/lib/config.ts`): CDK sta
 
 ## AI Coach / MCP (feature 004)
 
-- `POST /mcp` (`services/api/src/handlers/mcp.ts`) is a stateless MCP server (Streamable HTTP, JSON responses) with **no Cognito authorizer**: the handler checks an operator-issued bearer key (`sfk_...`, only its SHA-256 is stored; helpers in `@calci/shared/ai-credential`, server/CLI only, never import in the web bundle). One key per member; `pnpm admin ai-key issue` rotates.
+- `POST /mcp` (`services/api/src/handlers/mcp.ts`) is a stateless MCP server (Streamable HTTP, JSON responses) with **no Cognito authorizer**: the handler checks the member's bearer key (`sfk_...`, created in Settings since feature 043 or by the operator, only its SHA-256 is stored; helpers in `@calci/shared/ai-credential`, server/CLI only, never import in the web bundle). One key per member; `pnpm admin ai-key issue` rotates.
 - Tools (`services/api/src/lib/mcp/tools.ts`, writes in `writes.ts`): see feature 007 for the current list. They act only as the key's member and never take a user id. No leaderboard tool: the squad boards (feature 010) are for members in the app only.
 - Items: `USER#<sub>/COACH#<date>` (one AI note per day; v2 format since feature 007), `MCPCRED` + `MCPTOKEN#<hash>` (keys), `MCPRATE#...` counters with a table `ttl` (60 requests/min per member).
 - Profile gained an optional `dailyProteinTarget`; the food ledger carries `proteinTarget`.
@@ -384,3 +384,11 @@ AWS runs only in **ap-south-1** (`AWS_REGION` in `infra/lib/config.ts`): CDK sta
 - Owner side is MCP only: `share_streak` (on, or a new link; the URL is shown only in that reply, built from the MCP request's domain as `ToolContext.apiOrigin`), `get_streak_share` (on/created/last used, never the link), `stop_streak_share`. `StreakShareService` / `PublicStreakService` in `lib/streak-share.ts`.
 - `PublicStreakService` caches found links in memory for 5 minutes per warm container (unknown ids are never cached), so a turned-off link can answer for up to 5 minutes. API Gateway throttles the route on the default stage (`RouteSettings`, burst 10, 5/s, all callers together; `PUBLIC_STREAK_THROTTLE` in `api-stack.ts`).
 - Log lines start `[public-streak]` / `[streak-share]` and name a link only by the first 8 hex characters of its hash; never log the id, the full hash, user ids or streak figures.
+
+## Connect your AI (feature 043)
+
+- Settings → **Connect your AI** (`#ai`, `components/connect-ai-section.tsx`): members create, replace and revoke their own `sfk_` key (shown once), and copy the MCP URL and the Muse prompt. Still **one key per member**: a new key disconnects every client using the old one, so replacing and revoking ask for confirmation first.
+- API (Cognito, owner-only): `GET|POST|DELETE /me/ai-key`, served by the `me-get` function (dispatch on `routeKey`), all through `AiKeyService` (`services/api/src/lib/ai-key.ts`) over the same `CredentialRepo` as `pnpm admin ai-key`. The status has only `createdAt`, never the key or its hash.
+- The prompt is `MusePrompt` (`apps/web/src/lib/muse-prompt.ts`), filled with the username and the URL from the web's `API_URL`. Never put the key in it. Copy controls are shared in `components/copy-field.tsx`.
+- Never log the key.
+- Custom domain: `squadfit-api.roshansidequest.com` (`StageConfig.apiDomain`; certificate, domain and mapping in `api-stack.ts`, DNS in Cloudflare, set to DNS only). The `ApiUrl` output is this address, and `ApiDomainTarget` is the CNAME target. Keep the `execute-api` endpoint enabled: connected clients still use it. Setup: README, "API custom domain".
