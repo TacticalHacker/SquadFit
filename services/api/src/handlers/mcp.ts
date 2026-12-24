@@ -67,6 +67,7 @@ async function route(event: APIGatewayProxyEventV2, deps: Deps): Promise<APIGate
       proteinTarget: profile.dailyProteinTarget ?? null,
       bodyWeight: effectiveBodyWeight(profile),
       deps,
+      apiOrigin: `https://${event.requestContext.domainName}`,
     },
     request,
   );

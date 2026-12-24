@@ -25,6 +25,7 @@ import type { Membership, ProgramRepo } from "../src/lib/program-repo";
 import type { FastEvent, FastingSettingsInput, Program } from "@calci/shared";
 import type { FastingRepo } from "../src/lib/fasting-repo";
 import type { LabReportItem, LabReportRepo } from "../src/lib/lab-report-repo";
+import type { StreakShare, StreakShareRepo } from "../src/lib/streak-share-repo";
 
 export class InMemoryFastingRepo implements FastingRepo {
   readonly events = new Map<string, FastEvent[]>();
@@ -1003,6 +1004,38 @@ export class InMemoryProgramRepo implements ProgramRepo {
   }
 }
 
+export class InMemoryStreakShareRepo implements StreakShareRepo {
+  readonly byHash = new Map<string, string>();
+  readonly byUser = new Map<string, StreakShare>();
+  /** Test hook: make the next `touch` fail (the read must still succeed). */
+  failNextTouch = false;
+  async findUserId(hash: string) {
+    return this.byHash.get(hash) ?? null;
+  }
+  async get(userId: string) {
+    return this.byUser.get(userId) ?? null;
+  }
+  async issue(userId: string, hash: string, nowIso: string) {
+    const prev = this.byUser.get(userId);
+    if (prev) this.byHash.delete(prev.shareHash);
+    this.byHash.set(hash, userId);
+    this.byUser.set(userId, { shareHash: hash, createdAt: nowIso, lastUsedAt: null });
+  }
+  async revoke(userId: string) {
+    const prev = this.byUser.get(userId);
+    if (prev) this.byHash.delete(prev.shareHash);
+    this.byUser.delete(userId);
+  }
+  async touch(userId: string, nowIso: string) {
+    if (this.failNextTouch) {
+      this.failNextTouch = false;
+      throw Object.assign(new Error("boom"), { name: "ProvisionedThroughputExceededException" });
+    }
+    const prev = this.byUser.get(userId);
+    if (prev) this.byUser.set(userId, { ...prev, lastUsedAt: nowIso });
+  }
+}
+
 export function makeDeps(now = "2026-11-11T10:00:00.000Z") {
   const profiles = new InMemoryProfileRepo();
   const workouts = new InMemoryWorkoutRepo();
@@ -1025,9 +1058,10 @@ export function makeDeps(now = "2026-11-11T10:00:00.000Z") {
   const programs = new InMemoryProgramRepo();
   const fasting = new InMemoryFastingRepo();
   const labReports = new InMemoryLabReportRepo();
+  const streakShares = new InMemoryStreakShareRepo();
   let clock = new Date(now);
-  const deps: Deps = { profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, programs, fasting, labReports, now: () => clock };
-  return { deps, profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, programs, fasting, labReports, setNow: (iso: string) => (clock = new Date(iso)) };
+  const deps: Deps = { profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, programs, fasting, labReports, streakShares, now: () => clock };
+  return { deps, profiles, workouts, gym, food, coach, credentials, avatars, photos, sharePhotos, waitlist, squad, activity, healthTokens, weights, catalog, users, raids, league, programs, fasting, labReports, streakShares, setNow: (iso: string) => (clock = new Date(iso)) };
 }
 
 export function makeEvent(opts: {

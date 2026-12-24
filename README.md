@@ -128,7 +128,8 @@ A tool list means it works; `Invalid or missing access key` means a wrong or rot
 
 **What the agent can do:** `get_full_context`, `get_user_history`, `upsert_workout_log`,
 `upsert_food_log`, `update_workout_calories`, `post_overall_coach_note`, `update_user_targets`, and
-estimate photo meals (`list_pending_food_photos`, `get_food_photo`, `submit_food_estimate`).
+estimate photo meals (`list_pending_food_photos`, `get_food_photo`, `submit_food_estimate`), and turn
+your public streak link on or off (`share_streak`, `get_streak_share`, `stop_streak_share`; see below).
 Limit: 60 requests a minute per member, shared across all your clients.
 
 **Turn it into a coach:** paste [docs/ai-coach-instructions.md](docs/ai-coach-instructions.md) into a
@@ -137,6 +138,37 @@ gym calories for your body weight, and posts your coach note.
 
 **Lost or leaked key?** The operator runs `pnpm admin ai-key revoke <user>` (stops it now) or
 `ai-key issue` (new key), then you update each client.
+
+## Streak widget (public link)
+
+Your streak on your phone's home screen, without signing in. The link shows **only** your streak in
+workout days and your latest workout date; nothing else from your account.
+
+1. Ask your AI agent: "turn on my SquadFit streak link". It calls `share_streak` and replies with
+   `<ApiUrl>/public/streak/sfs_...`. Copy it now: SquadFit keeps only a hash, so it can't show it again.
+2. Check it:
+
+   ```sh
+   curl -s <ApiUrl>/public/streak/sfs_...
+   # {"streak":9,"lastWorkoutDate":"2026-12-23"}
+   ```
+
+3. Point any widget that reads a URL at it. For example, in Scriptable (iOS):
+
+   ```js
+   const s = await new Request("<ApiUrl>/public/streak/sfs_...").loadJSON();
+   const w = new ListWidget();
+   w.addText(`${s.streak}`).font = Font.boldSystemFont(44);
+   w.addText("day streak");
+   Script.setWidget(w);
+   ```
+
+- **New link:** ask again (`share_streak`); the old link stops working.
+- **Turn it off:** "turn off my streak link" (`stop_streak_share`). Anything holding the old link gets 404
+  within 5 minutes (answers are cached for 5 minutes).
+- **Status:** `get_streak_share` says whether it's on and when a widget last read it.
+- Unknown, malformed or turned-off links all get the same 404. API Gateway throttles the route
+  (5 requests a second, bursts of 10, for everyone together).
 
 ## Spec-driven development
 

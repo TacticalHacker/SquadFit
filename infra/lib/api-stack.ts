@@ -1,7 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
-import { HttpApi, HttpMethod } from "aws-cdk-lib/aws-apigatewayv2";
+import { CfnStage, HttpApi, HttpMethod } from "aws-cdk-lib/aws-apigatewayv2";
 import { HttpUserPoolAuthorizer } from "aws-cdk-lib/aws-apigatewayv2-authorizers";
 import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
 import type { IUserPool, IUserPoolClient } from "aws-cdk-lib/aws-cognito";
@@ -16,6 +16,10 @@ import type { StageConfig } from "./config";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const handlersDir = path.resolve(here, "../../services/api/src/handlers");
 const repoRoot = path.resolve(here, "../..");
+
+/** Feature 042: the public streak route and its gateway throttle (whole route, all callers together). */
+export const PUBLIC_STREAK_PATH = "/public/streak/{shareId}";
+export const PUBLIC_STREAK_THROTTLE = { burst: 10, ratePerSecond: 5 } as const;
 
 export interface ApiStackProps extends StackProps {
   config: StageConfig;
@@ -117,10 +121,10 @@ export class ApiStack extends Stack {
       // One Lambda permission per function for this API (not one per route).
       const integration = new HttpLambdaIntegration(`${name}Integration`, fn, { scopePermissionToRoute: false });
       const withAuth = opts.auth === false ? {} : { authorizer };
-      this.api.addRoutes({ path: routePath, methods: [method], integration, ...withAuth });
+      const routes = this.api.addRoutes({ path: routePath, methods: [method], integration, ...withAuth });
       /** Serve another route from the same function, integration and auth (1 resource: the route). */
       const also = (m: HttpMethod, p: string) => this.api.addRoutes({ path: p, methods: [m], integration, ...withAuth });
-      return { fn, also };
+      return { fn, also, routes };
     };
 
     // Feature 022: the same function serves the notification routes (write: the seen marker).
@@ -241,6 +245,18 @@ export class ApiStack extends Stack {
     // (constitution VI); the waitlist is rate-limited and dedupes by email in the handler.
     route("public-pulse-get", HttpMethod.GET, "/public/pulse", { auth: false });
     route("public-waitlist-post", HttpMethod.POST, "/public/waitlist", { auth: false, write: true });
+    // Feature 042: a member's opt-in public streak for a phone widget (constitution VI 2.14.0). Anonymous but keyed by a
+    // random share id checked in the handler; write only to record "last used". Throttled at the gateway (no extra
+    // resource: a route setting on the default stage), so floods never reach the function or the table.
+    const publicStreak = route("public-streak-get", HttpMethod.GET, PUBLIC_STREAK_PATH, { auth: false, write: true });
+    const stage = this.api.defaultStage?.node.defaultChild as CfnStage | undefined;
+    if (stage) {
+      stage.addPropertyOverride("RouteSettings", {
+        [`GET ${PUBLIC_STREAK_PATH}`]: { ThrottlingBurstLimit: PUBLIC_STREAK_THROTTLE.burst, ThrottlingRateLimit: PUBLIC_STREAK_THROTTLE.ratePerSecond },
+      });
+      // Route settings name a route key, so the stage must be created after the route.
+      for (const r of publicStreak.routes) stage.node.addDependency(r);
+    }
 
     new CfnOutput(this, "ApiUrl", { value: this.api.apiEndpoint });
   }

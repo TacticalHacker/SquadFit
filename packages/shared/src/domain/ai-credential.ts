@@ -44,3 +44,19 @@ export function parseHealthBearer(header: string | undefined): string | null {
   const token = m?.[1];
   return token && HEALTH_TOKEN_PATTERN.test(token) ? token : null;
 }
+
+/**
+ * Feature 042: public streak share ids. The owner turns sharing on through their AI agent; the id is the only thing
+ * in the widget URL (`/public/streak/sfs_...`), so it is 256 random bits, never the user id, and stored only as a
+ * SHA-256 hash (`hashToken`). A different prefix again, so no other credential parses here.
+ */
+const STREAK_SHARE_PATTERN = /^sfs_[A-Za-z0-9_-]{43}$/;
+
+export function generateStreakShareId(): string {
+  return `sfs_${randomBytes(32).toString("base64url")}`;
+}
+
+/** The share id from a path segment, or null when absent or malformed. */
+export function parseStreakShareId(segment: string | undefined): string | null {
+  return segment && STREAK_SHARE_PATTERN.test(segment) ? segment : null;
+}

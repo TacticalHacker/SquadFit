@@ -34,3 +34,21 @@ export type WaitlistRequest = z.infer<typeof WaitlistRequestSchema>;
 
 export const WaitlistResponseSchema = z.object({ status: z.literal("received") });
 export type WaitlistResponse = z.infer<typeof WaitlistResponseSchema>;
+
+/**
+ * Feature 042: the anonymous streak a member chose to share (constitution VI 2.14.0). Exactly these two fields:
+ * the streak in workout days (`streakFigures().currentDays`) and the member's latest workout day, nothing else.
+ */
+export const PublicStreakSchema = z
+  .object({
+    streak: z.number().int().min(0),
+    lastWorkoutDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable(),
+  })
+  .strict();
+export type PublicStreak = z.infer<typeof PublicStreakSchema>;
+
+/** How long the public streak may be cached (by the function and by callers, `Cache-Control: max-age`). */
+export const PUBLIC_STREAK_CACHE_SECONDS = 300;
