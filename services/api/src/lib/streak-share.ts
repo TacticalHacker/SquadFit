@@ -7,7 +7,7 @@ import { streakOf } from "./squad-view";
 import type { StreakShareRepo } from "./streak-share-repo";
 
 /**
- * Feature 040: a member's public streak, for a phone widget. The member turns a share link on (MCP), and anyone holding
+ * Feature 042: a member's public streak, for a phone widget. The member turns a share link on (MCP), and anyone holding
  * the link's random `sfs_` id may read exactly `PublicStreakSchema`: the streak in workout days and the latest workout
  * date. Constitution VI 2.14.0.
  *

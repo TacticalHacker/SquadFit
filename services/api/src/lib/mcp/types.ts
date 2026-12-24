@@ -11,7 +11,7 @@ export interface ToolContext {
   /** Feature 007: stored body weight, or the 75 kg default. */
   bodyWeight: { kg: number; isDefault: boolean };
   deps: Deps;
-  /** Feature 040: this API's origin (`https://<domain>`), to build public links. Absent when unknown. */
+  /** Feature 042: this API's origin (`https://<domain>`), to build public links. Absent when unknown. */
   apiOrigin?: string;
 }
 

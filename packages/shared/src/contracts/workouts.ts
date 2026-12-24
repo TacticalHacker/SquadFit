@@ -3,8 +3,14 @@ import { StreakSchema } from "./squad";
 import { MinutesSchema } from "../domain/calories";
 import { DateSchema } from "../domain/day";
 import { GymEntryViewSchema } from "./gym";
+import { ClassTypeSchema, FOCUS_AREAS, FocusSchema, IntensitySchema } from "../domain/classes";
 
-export const EntryPutSchema = z.object({ minutes: MinutesSchema.optional() });
+/** Feature 041 adds optional `intensity` and `focus` for class activities. */
+export const EntryPutSchema = z.object({
+  minutes: MinutesSchema.optional(),
+  intensity: IntensitySchema.optional(),
+  focus: FocusSchema.optional(),
+});
 export type EntryPut = z.infer<typeof EntryPutSchema>;
 
 const SummarySchema = z.object({ totalMinutes: z.number(), totalCalories: z.number() });
@@ -15,6 +21,7 @@ export const WorkoutRowSchema = z.object({
   removed: z.boolean(),
   defaultMinutes: z.number(),
   defaultCalories: z.number(),
+  classType: ClassTypeSchema.optional(),
   entry: z
     .object({
       minutes: z.number(),
@@ -23,6 +30,8 @@ export const WorkoutRowSchema = z.object({
       rateCalories: z.number(),
       // default: an API deployed before feature 007 omits it (rollout skew).
       aiNote: z.string().nullable().default(null),
+      intensity: IntensitySchema.optional(),
+      focus: z.array(z.enum(FOCUS_AREAS)).optional(),
     })
     .nullable(),
 });
@@ -36,6 +45,7 @@ export const DayViewSchema = z.object({
   gym: z.array(GymEntryViewSchema).default([]),
   gymMinutes: z.number().default(0),
   summary: SummarySchema,
+  intensityWeek: z.object({ minutes: z.number(), goal: z.number() }).optional(),
 });
 
 export const CustomWorkoutSchema = z.object({
@@ -43,6 +53,7 @@ export const CustomWorkoutSchema = z.object({
   name: z.string(),
   defaultMinutes: z.number(),
   defaultCalories: z.number(),
+  classType: ClassTypeSchema.optional(),
 });
 export const CustomWorkoutResponseSchema = z.object({ workout: CustomWorkoutSchema });
 export type CustomWorkoutResponse = z.infer<typeof CustomWorkoutResponseSchema>;

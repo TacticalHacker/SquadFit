@@ -36,7 +36,7 @@ export const WaitlistResponseSchema = z.object({ status: z.literal("received") }
 export type WaitlistResponse = z.infer<typeof WaitlistResponseSchema>;
 
 /**
- * Feature 040: the anonymous streak a member chose to share (constitution VI 2.14.0). Exactly these two fields:
+ * Feature 042: the anonymous streak a member chose to share (constitution VI 2.14.0). Exactly these two fields:
  * the streak in workout days (`streakFigures().currentDays`) and the member's latest workout day, nothing else.
  */
 export const PublicStreakSchema = z

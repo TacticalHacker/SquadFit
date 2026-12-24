@@ -169,3 +169,23 @@ describe("built-in activities are gone (feature 007, FR-022/FR-023)", () => {
     });
   });
 });
+
+describe("PUT entry: classes (feature 041)", () => {
+  it("logs a class at Moderate, then Hard with focus re-rates it from body weight and counts intensity minutes", async () => {
+    const { deps, workouts } = await setup();
+    await workouts.putCustomWorkout("user-1", { ...custom("c-zumba", "Zumba", 45, 366), classType: "zumba" });
+    const ticked = await put(deps, "2026-11-11", "c-zumba");
+    // 75 kg default body weight × 6.5 MET = 488 kcal/h → 45 min = 366 kcal.
+    expect(row(ticked, "c-zumba").entry).toMatchObject({ minutes: 45, calories: 366, intensity: "moderate" });
+    const r = await put(deps, "2026-11-11", "c-zumba", { intensity: "hard", focus: ["lower", "core"] });
+    expect(row(r, "c-zumba").entry).toMatchObject({ minutes: 45, calories: 450, intensity: "hard", focus: ["lower", "core"] });
+    expect(r.body.intensityWeek).toEqual({ minutes: 90, goal: 150 });
+  });
+
+  it("400 for intensity on an activity that is not a class, nothing stored", async () => {
+    const { deps, workouts } = await setup();
+    const r = await put(deps, "2026-11-11", "c-run", { intensity: "hard" });
+    expect(r.status).toBe(400);
+    expect(await workouts.getEntry("user-1", "2026-11-11", "c-run")).toBeNull();
+  });
+});

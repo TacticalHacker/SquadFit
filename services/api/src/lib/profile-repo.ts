@@ -1,6 +1,6 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
-import { DEFAULT_FASTING_SETTINGS, DEFAULT_SQUAD_SETTINGS, DEFAULT_STEP_SETTINGS, type FastingPlan, type FastingSettings, type FastingSettingsInput, type NutritionSharing, type StepSettings, type ProfileInput, type SquadSettings, type SquadSettingsInput } from "@calci/shared";
+import { DailyFastHoursSchema, DEFAULT_FASTING_SETTINGS, DEFAULT_SQUAD_SETTINGS, FastingPlanSchema, DEFAULT_STEP_SETTINGS, type FastingPlan, type FastingSettings, type FastingSettingsInput, type NutritionSharing, type StepSettings, type ProfileInput, type SquadSettings, type SquadSettingsInput } from "@calci/shared";
 
 /** A stored profile. Key layout: see specs/001-user-accounts/data-model.md. */
 export interface ProfileItem {
@@ -31,6 +31,8 @@ export interface ProfileItem {
   /** Fasting tracker; absent = off, 16:8, no usual window time, not shown to the squad, safety note not shown. */
   fastingEnabled?: boolean;
   fastingPlan?: FastingPlan;
+  /** The "daily" plan's fasting hours; absent = 16. */
+  fastingDailyHours?: number;
   fastingWindowOpensAt?: string;
   showFastingToSquad?: boolean;
   fastingNoteSeen?: boolean;
@@ -46,11 +48,12 @@ export function stepSettingsOf(p: Pick<ProfileItem, "dailyStepGoal" | "shareStep
 
 /** A member's fasting tracker settings with defaults applied. */
 export function fastingSettingsOf(
-  p: Pick<ProfileItem, "fastingEnabled" | "fastingPlan" | "fastingWindowOpensAt" | "showFastingToSquad" | "fastingNoteSeen">,
+  p: Pick<ProfileItem, "fastingEnabled" | "fastingPlan" | "fastingDailyHours" | "fastingWindowOpensAt" | "showFastingToSquad" | "fastingNoteSeen">,
 ): FastingSettings {
   return {
     enabled: p.fastingEnabled ?? DEFAULT_FASTING_SETTINGS.enabled,
     plan: p.fastingPlan ?? DEFAULT_FASTING_SETTINGS.plan,
+    dailyHours: p.fastingDailyHours ?? DEFAULT_FASTING_SETTINGS.dailyHours,
     windowOpensAt: p.fastingWindowOpensAt ?? DEFAULT_FASTING_SETTINGS.windowOpensAt,
     showToSquad: p.showFastingToSquad ?? DEFAULT_FASTING_SETTINGS.showToSquad,
     noteSeen: p.fastingNoteSeen ?? DEFAULT_FASTING_SETTINGS.noteSeen,
@@ -123,7 +126,8 @@ function fromItem(item: Record<string, unknown>): ProfileItem {
     ...(typeof item.targetsConfirmedAt === "string" ? { targetsConfirmedAt: item.targetsConfirmedAt } : {}),
     ...(typeof item.targetsPromptDismissed === "boolean" ? { targetsPromptDismissed: item.targetsPromptDismissed } : {}),
     ...(typeof item.fastingEnabled === "boolean" ? { fastingEnabled: item.fastingEnabled } : {}),
-    ...(item.fastingPlan === "14:10" || item.fastingPlan === "16:8" || item.fastingPlan === "18:6" ? { fastingPlan: item.fastingPlan } : {}),
+    ...(FastingPlanSchema.safeParse(item.fastingPlan).success ? { fastingPlan: item.fastingPlan as FastingPlan } : {}),
+    ...(DailyFastHoursSchema.safeParse(item.fastingDailyHours).success ? { fastingDailyHours: item.fastingDailyHours as number } : {}),
     ...(typeof item.fastingWindowOpensAt === "string" ? { fastingWindowOpensAt: item.fastingWindowOpensAt } : {}),
     ...(typeof item.showFastingToSquad === "boolean" ? { showFastingToSquad: item.showFastingToSquad } : {}),
     ...(typeof item.fastingNoteSeen === "boolean" ? { fastingNoteSeen: item.fastingNoteSeen } : {}),
@@ -303,6 +307,7 @@ export class DynamoProfileRepo implements ProfileRepo {
           UpdateExpression:
             "SET fastingEnabled = :e, fastingPlan = :p, showFastingToSquad = :s, updatedAt = :now" +
             (settings.enabled ? ", fastingNoteSeen = :t" : "") +
+            (settings.dailyHours !== undefined ? ", fastingDailyHours = :d" : "") +
             (opens ? ", fastingWindowOpensAt = :o" : " REMOVE fastingWindowOpensAt"),
           ExpressionAttributeValues: {
             ":e": settings.enabled,
@@ -310,6 +315,7 @@ export class DynamoProfileRepo implements ProfileRepo {
             ":s": settings.showToSquad,
             ":now": nowIso,
             ...(settings.enabled ? { ":t": true } : {}),
+            ...(settings.dailyHours !== undefined ? { ":d": settings.dailyHours } : {}),
             ...(opens ? { ":o": opens } : {}),
           },
           ReturnValues: "ALL_NEW",

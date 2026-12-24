@@ -5,7 +5,7 @@ import { apiError } from "../lib/http";
 import { PublicStreakService } from "../lib/streak-share";
 
 /**
- * GET /public/streak/{shareId} (feature 040), no authorizer: the streak a member chose to share, for a phone widget.
+ * GET /public/streak/{shareId} (feature 042), no authorizer: the streak a member chose to share, for a phone widget.
  * Exactly `{ streak, lastWorkoutDate }`. Unknown, malformed and turned-off ids all get the same 404. Any origin may read
  * it (a plain GET, no cookies or credentials), and callers may cache it for 5 minutes. API Gateway throttles the route
  * (`api-stack.ts`).

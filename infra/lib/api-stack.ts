@@ -17,7 +17,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const handlersDir = path.resolve(here, "../../services/api/src/handlers");
 const repoRoot = path.resolve(here, "../..");
 
-/** Feature 040: the public streak route and its gateway throttle (whole route, all callers together). */
+/** Feature 042: the public streak route and its gateway throttle (whole route, all callers together). */
 export const PUBLIC_STREAK_PATH = "/public/streak/{shareId}";
 export const PUBLIC_STREAK_THROTTLE = { burst: 10, ratePerSecond: 5 } as const;
 
@@ -245,7 +245,7 @@ export class ApiStack extends Stack {
     // (constitution VI); the waitlist is rate-limited and dedupes by email in the handler.
     route("public-pulse-get", HttpMethod.GET, "/public/pulse", { auth: false });
     route("public-waitlist-post", HttpMethod.POST, "/public/waitlist", { auth: false, write: true });
-    // Feature 040: a member's opt-in public streak for a phone widget (constitution VI 2.14.0). Anonymous but keyed by a
+    // Feature 042: a member's opt-in public streak for a phone widget (constitution VI 2.14.0). Anonymous but keyed by a
     // random share id checked in the handler; write only to record "last used". Throttled at the gateway (no extra
     // resource: a route setting on the default stage), so floods never reach the function or the table.
     const publicStreak = route("public-streak-get", HttpMethod.GET, PUBLIC_STREAK_PATH, { auth: false, write: true });

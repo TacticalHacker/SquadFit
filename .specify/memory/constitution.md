@@ -1,6 +1,6 @@
 <!--
 Sync Impact Report
-- Version change: 2.13.1 → 2.14.0 (MINOR: principle VI allows an opt-in public streak link, feature 040)
+- Version change: 2.13.1 → 2.14.0 (MINOR: principle VI allows an opt-in public streak link, feature 042)
 - Modified principles: VI. Members-Only Visibility (a member may turn on a link with a random id that serves anonymous requests exactly their own streak in workout days and latest workout date; replaceable and revocable; unknown or revoked ids get the same 404)
 - Templates requiring updates: none ✅
 - Follow-up TODOs: none
@@ -109,7 +109,7 @@ is visible only to signed-in users; anonymous requests get no user data. The sin
 the public landing page, which MAY show exactly two community-wide counts: the number of members
 with a completed profile and the number of workout entries logged in the last 7 days. Nothing
 else (no names, weights, streaks, food or per-member figures) is served to anonymous requests, except a member's own
-opt-in streak link (feature 040): a member may turn on a link carrying a random id (never their user id), which they can
+opt-in streak link (feature 042): a member may turn on a link carrying a random id (never their user id), which they can
 replace or turn off at any time, and requests presenting it get exactly that member's current streak in workout days and
 their latest workout date; never their name, avatar or any other figure, and unknown, malformed or turned-off ids all get
 the same "not found". Each user's own data

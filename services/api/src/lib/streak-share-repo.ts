@@ -2,9 +2,9 @@ import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 
 /**
- * Feature 040: the member's public streak share link. At most one per member; only a SHA-256 hash of the `sfs_` id is
+ * Feature 042: the member's public streak share link. At most one per member; only a SHA-256 hash of the `sfs_` id is
  * stored, so a lost link can't be shown again (the member makes a new one). Key layout:
- * specs/040-public-streak-share/spec.md ("Data").
+ * specs/042-public-streak-share/spec.md ("Data").
  */
 export interface StreakShare {
   shareHash: string;

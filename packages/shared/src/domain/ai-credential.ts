@@ -46,7 +46,7 @@ export function parseHealthBearer(header: string | undefined): string | null {
 }
 
 /**
- * Feature 040: public streak share ids. The owner turns sharing on through their AI agent; the id is the only thing
+ * Feature 042: public streak share ids. The owner turns sharing on through their AI agent; the id is the only thing
  * in the widget URL (`/public/streak/sfs_...`), so it is 256 random bits, never the user id, and stored only as a
  * SHA-256 hash (`hashToken`). A different prefix again, so no other credential parses here.
  */

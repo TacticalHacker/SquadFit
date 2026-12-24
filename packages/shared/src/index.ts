@@ -14,6 +14,7 @@ export * from "./domain/calories";
 export * from "./domain/day";
 export * from "./domain/log-id";
 export * from "./domain/workouts";
+export * from "./domain/classes";
 export * from "./domain/day-view";
 export * from "./contracts/workouts";
 export * from "./domain/equipment";

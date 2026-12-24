@@ -3,12 +3,19 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
+  CLASS_DEFAULT_MINUTES,
+  CLASS_TYPES,
+  ClassTypeSchema,
   CustomWorkoutInputSchema,
+  EntryPutSchema,
   CustomWorkoutResponseSchema,
   DateSchema,
   DayViewSchema,
   MinutesSchema,
+  type ClassType,
   type DayView,
+  type Focus,
+  type Intensity,
 } from "@calci/shared";
 import { z } from "zod";
 import { ApiRequestError, apiFetch, UnauthorizedError } from "../api";
@@ -26,7 +33,8 @@ async function run(fn: () => Promise<DayView>): Promise<ChecklistResult> {
     if (err instanceof ApiRequestError) {
       if (err.code === "PROFILE_REQUIRED") redirect("/setup");
       if (err.code === "DAY_LOCKED") return { ok: false, error: "This day can no longer be edited" };
-      return { ok: false, error: err.fields?.minutes ?? GENERIC };
+      if (err.code === "DUPLICATE_NAME") return { ok: false, error: err.message };
+      return { ok: false, error: err.fields?.minutes ?? err.fields?.intensity ?? GENERIC };
     }
     return { ok: false, error: GENERIC };
   }
@@ -65,6 +73,68 @@ export async function setEntryMinutes(date: string, workoutId: string, minutes: 
   );
 }
 
+// ---- classes (feature 041) ----
+
+/** Intensity and focus (and minutes) of a logged class; calories are re-rated on the server. */
+export async function setEntryClass(
+  date: string,
+  workoutId: string,
+  fields: { minutes: number; intensity: Intensity; focus: Focus[] },
+): Promise<ChecklistResult> {
+  const bad = invalid(date, workoutId);
+  if (bad) return bad;
+  const body = EntryPutSchema.safeParse(fields);
+  if (!body.success) return { ok: false, error: body.error.issues[0]?.message ?? GENERIC };
+  return run(() => apiFetch(entryPath(date, workoutId), { method: "PUT", body: body.data, schema: DayViewSchema }));
+}
+
+/** Creates one of the member's own activities for a class type; the server works out its calories. */
+async function createClass(classType: ClassType, name: string, defaultMinutes: number): Promise<string> {
+  // defaultCalories is required by the shared schema; the server replaces it for classes (MET × body weight).
+  const r = await apiFetch("/workouts/custom", {
+    method: "POST",
+    body: { name, defaultMinutes, defaultCalories: 1, classType },
+    schema: CustomWorkoutResponseSchema,
+  });
+  return r.workout.workoutId;
+}
+
+/** A class chip on the Activities tab: adds the class to the member's activities and returns the day's view. */
+export async function addClassActivity(date: string, classType: ClassType, name: string): Promise<ChecklistResult> {
+  if (!DateSchema.safeParse(date).success || !ClassTypeSchema.safeParse(classType).success) return { ok: false, error: GENERIC };
+  const result = await run(async () => {
+    await createClass(classType, name, CLASS_DEFAULT_MINUTES);
+    return apiFetch(`/workouts?date=${date}`, { schema: DayViewSchema });
+  });
+  if (result.ok) revalidatePath("/workouts", "layout");
+  return result;
+}
+
+/** The voice sheet's Save: an own activity (or a new class), on a day in the edit window. */
+export async function logSpokenActivity(input: {
+  date: string;
+  workoutId: string | null;
+  newClass: { classType: ClassType; name: string } | null;
+  minutes: number;
+  intensity: Intensity | null;
+  focus: Focus[];
+}): Promise<ChecklistResult> {
+  if (!DateSchema.safeParse(input.date).success) return { ok: false, error: GENERIC };
+  if (input.newClass && !(CLASS_TYPES as readonly string[]).includes(input.newClass.classType)) return { ok: false, error: GENERIC };
+  if (!input.newClass && (input.workoutId === null || invalid(input.date, input.workoutId))) return { ok: false, error: GENERIC };
+  const body = EntryPutSchema.safeParse({
+    minutes: input.minutes,
+    ...(input.intensity ? { intensity: input.intensity, focus: input.focus } : {}),
+  });
+  if (!body.success) return { ok: false, error: body.error.issues[0]?.message ?? GENERIC };
+  const result = await run(async () => {
+    const id = input.newClass ? await createClass(input.newClass.classType, input.newClass.name, body.data.minutes ?? CLASS_DEFAULT_MINUTES) : input.workoutId!;
+    return apiFetch(entryPath(input.date, id), { method: "PUT", body: body.data, schema: DayViewSchema });
+  });
+  if (result.ok && input.newClass) revalidatePath("/workouts", "layout");
+  return result;
+}
+
 // ---- custom workouts (forms) ----
 
 const str = (fd: FormData, key: string) => (typeof fd.get(key) === "string" ? (fd.get(key) as string) : "");
@@ -78,6 +148,7 @@ function parseForm(fd: FormData) {
     name: str(fd, "name"),
     defaultMinutes: num(fd, "defaultMinutes"),
     defaultCalories: num(fd, "defaultCalories"),
+    ...(str(fd, "classType") ? { classType: str(fd, "classType") } : {}),
   });
 }
 

@@ -1,4 +1,5 @@
 import { caloriesFor, summarize, type Summary } from "./calories";
+import { INTENSITY_WEEK_GOAL, intensityMinutes, type ClassType, type Focus, type Intensity } from "./classes";
 import { isEditableDay } from "./day";
 import { isGymEntry, toGymEntryView, type ExerciseKind, type GymEntryView, type GymSet, type MuscleGroup } from "./gym";
 
@@ -7,6 +8,8 @@ export interface StoredCustomWorkout {
   name: string;
   defaultMinutes: number;
   defaultCalories: number;
+  /** Feature 041: set when this activity is a class (aerobics, Zumba, …); absent for any other activity. */
+  classType?: ClassType | undefined;
 }
 
 /** A stored entry with its snapshot of the workout rate (FR-010). */
@@ -32,6 +35,9 @@ export interface StoredEntry {
   speedKmh?: number;
   /** Outdoor distance in km (Outdoor Walk); with it, calories follow the pace. */
   distanceKm?: number;
+  /** Feature 041: how hard a class felt and what it worked; absent on entries logged without them. */
+  intensity?: Intensity;
+  focus?: Focus[];
   createdAt?: string;
   updatedAt?: string;
 }
@@ -44,6 +50,9 @@ export interface DayEntry {
   rateCalories: number;
   /** Feature 007: set when the AI adjusted this entry's calories; null otherwise. */
   aiNote: string | null;
+  /** Feature 041: absent when not rated. */
+  intensity?: Intensity;
+  focus?: Focus[];
 }
 
 export interface DayRow {
@@ -53,6 +62,8 @@ export interface DayRow {
   removed: boolean;
   defaultMinutes: number;
   defaultCalories: number;
+  /** Feature 041: the activity's class type; absent for other activities and removed rows. */
+  classType?: ClassType | undefined;
   entry: DayEntry | null;
 }
 
@@ -67,12 +78,15 @@ export interface DayView {
   /** Total gym minutes, for the Strength training hint (FR-025). */
   gymMinutes: number;
   summary: Summary;
+  /** Feature 041: this Monday–Sunday week's intensity minutes (own only); absent when not computed. */
+  intensityWeek?: { minutes: number; goal: number };
 }
 
 export type DayChange =
   | { type: "tick"; workoutId: string }
   | { type: "untick"; workoutId: string }
-  | { type: "setMinutes"; workoutId: string; minutes: number };
+  | { type: "setMinutes"; workoutId: string; minutes: number }
+  | { type: "setClass"; workoutId: string; minutes: number; intensity: Intensity; focus: Focus[] };
 
 function withSummary(view: Omit<DayView, "summary" | "gymMinutes">): DayView {
   const entries = [...view.rows.flatMap((r) => (r.entry ? [r.entry] : [])), ...view.gym];
@@ -85,6 +99,8 @@ export function buildDayView(input: {
   timezone: string;
   customWorkouts: readonly StoredCustomWorkout[];
   entries: readonly StoredEntry[];
+  /** Feature 041: every entry of the viewed date's Monday–Sunday week, for intensity minutes. */
+  weekEntries?: readonly StoredEntry[];
 }): DayView {
   const workoutEntries = input.entries.filter((e) => !isGymEntry(e));
   const gym = input.entries
@@ -94,9 +110,7 @@ export function buildDayView(input: {
   const byId = new Map(workoutEntries.map((e) => [e.workoutId, e]));
   const toEntry = (id: string) => {
     const e = byId.get(id);
-    return e
-      ? { minutes: e.minutes, calories: e.calories, rateMinutes: e.rateMinutes, rateCalories: e.rateCalories, aiNote: e.aiNote ?? null }
-      : null;
+    return e ? dayEntry(e) : null;
   };
   // Own workouts only (feature 007 removed the built-in list).
   const rows: DayRow[] = [];
@@ -108,6 +122,7 @@ export function buildDayView(input: {
       removed: false,
       defaultMinutes: c.defaultMinutes,
       defaultCalories: c.defaultCalories,
+      ...(c.classType ? { classType: c.classType } : {}),
       entry: toEntry(c.workoutId),
     });
   }
@@ -120,7 +135,7 @@ export function buildDayView(input: {
       removed: true,
       defaultMinutes: e.rateMinutes,
       defaultCalories: e.rateCalories,
-      entry: { minutes: e.minutes, calories: e.calories, rateMinutes: e.rateMinutes, rateCalories: e.rateCalories, aiNote: e.aiNote ?? null },
+      entry: dayEntry(e),
     });
   }
   return withSummary({
@@ -130,7 +145,22 @@ export function buildDayView(input: {
     editable: isEditableDay(input.date, input.today),
     rows,
     gym,
+    ...(input.weekEntries
+      ? { intensityWeek: { minutes: intensityMinutes(input.weekEntries.filter((e) => !isGymEntry(e))), goal: INTENSITY_WEEK_GOAL } }
+      : {}),
   });
+}
+
+function dayEntry(e: StoredEntry): DayEntry {
+  return {
+    minutes: e.minutes,
+    calories: e.calories,
+    rateMinutes: e.rateMinutes,
+    rateCalories: e.rateCalories,
+    aiNote: e.aiNote ?? null,
+    ...(e.intensity ? { intensity: e.intensity } : {}),
+    ...(e.focus?.length ? { focus: e.focus } : {}),
+  };
 }
 
 /** Pure change used by the optimistic client; calories on a minutes change come from the entry's own rate. */
@@ -148,6 +178,24 @@ export function applyChange(view: DayView, change: DayChange): DayView {
           rateMinutes: row.defaultMinutes,
           rateCalories: row.defaultCalories,
           aiNote: null,
+          // A class is logged as Moderate until the member says otherwise (feature 041).
+          ...(row.classType ? { intensity: "moderate" as const } : {}),
+        },
+      };
+    }
+    // The new class rate needs the member's body weight, so calories wait for the server's view.
+    if (change.type === "setClass") {
+      if (!row.entry) return row;
+      return {
+        ...row,
+        entry: {
+          minutes: change.minutes,
+          calories: row.entry.calories,
+          rateMinutes: row.entry.rateMinutes,
+          rateCalories: row.entry.rateCalories,
+          aiNote: null,
+          intensity: change.intensity,
+          ...(change.focus.length ? { focus: change.focus } : {}),
         },
       };
     }
@@ -156,7 +204,15 @@ export function applyChange(view: DayView, change: DayChange): DayView {
     return {
       ...row,
       // A member's minutes change replaces any AI adjustment (FR-013).
-      entry: { minutes: change.minutes, calories: caloriesFor(rm, rc, change.minutes), rateMinutes: rm, rateCalories: rc, aiNote: null },
+      entry: {
+        minutes: change.minutes,
+        calories: caloriesFor(rm, rc, change.minutes),
+        rateMinutes: rm,
+        rateCalories: rc,
+        aiNote: null,
+        ...(row.entry?.intensity ? { intensity: row.entry.intensity } : {}),
+        ...(row.entry?.focus ? { focus: row.entry.focus } : {}),
+      },
     };
   });
   return withSummary({ ...view, rows });

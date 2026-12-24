@@ -35,7 +35,7 @@ async function get(made: Awaited<ReturnType<typeof setup>>, shareId: string | un
   return { status: res.statusCode, headers: res.headers ?? {}, raw: res.body ?? "", body: res.body ? JSON.parse(res.body) : undefined };
 }
 
-describe("GET /public/streak/{shareId} (feature 040)", () => {
+describe("GET /public/streak/{shareId} (feature 042)", () => {
   it("returns exactly the owner's streak in workout days and latest workout date, cacheable and open to any origin", async () => {
     const made = await setup();
     const { shareId } = await made.owner.turnOn("user-1");

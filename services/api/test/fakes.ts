@@ -1,6 +1,6 @@
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyStructuredResultV2 } from "aws-lambda";
 import { exerciseNameKey, notificationTtl, type CatalogExercise, type ReactionRecord, type StoredNotification } from "@calci/shared";
-import type { ActivitySource, ActivityValues, GymLastIndex, OverallNoteInput, ProfileInput, ReactionType, SquadSettingsInput, SquadStats, StepSettings } from "@calci/shared";
+import type { ActivitySource, ClassType, Focus, Intensity, ActivityValues, GymLastIndex, OverallNoteInput, ProfileInput, ReactionType, SquadSettingsInput, SquadStats, StepSettings } from "@calci/shared";
 import { toActivityItem, type ActivityItem, type ActivityRepo } from "../src/lib/activity-repo";
 import type { WeightItem, WeightRepo } from "../src/lib/weight-repo";
 import type { HealthTokenRepo } from "../src/lib/health-token-repo";
@@ -58,6 +58,7 @@ export class InMemoryProfileRepo implements ProfileRepo {
       ...(existing?.targetsPromptDismissed !== undefined ? { targetsPromptDismissed: existing.targetsPromptDismissed } : {}),
       ...(existing?.fastingEnabled !== undefined ? { fastingEnabled: existing.fastingEnabled } : {}),
       ...(existing?.fastingPlan !== undefined ? { fastingPlan: existing.fastingPlan } : {}),
+      ...(existing?.fastingDailyHours !== undefined ? { fastingDailyHours: existing.fastingDailyHours } : {}),
       ...(existing?.fastingWindowOpensAt !== undefined ? { fastingWindowOpensAt: existing.fastingWindowOpensAt } : {}),
       ...(existing?.showFastingToSquad !== undefined ? { showFastingToSquad: existing.showFastingToSquad } : {}),
       ...(existing?.fastingNoteSeen !== undefined ? { fastingNoteSeen: existing.fastingNoteSeen } : {}),
@@ -136,6 +137,7 @@ export class InMemoryProfileRepo implements ProfileRepo {
       ...rest,
       fastingEnabled: settings.enabled,
       fastingPlan: settings.plan,
+      ...(settings.dailyHours !== undefined ? { fastingDailyHours: settings.dailyHours } : {}),
       showFastingToSquad: settings.showToSquad,
       ...(settings.windowOpensAt ? { fastingWindowOpensAt: settings.windowOpensAt } : {}),
       ...(settings.enabled ? { fastingNoteSeen: true } : {}),
@@ -208,6 +210,21 @@ export class InMemoryWorkoutRepo implements WorkoutRepo {
     this.entries.set(key, { ...rest, minutes, calories, updatedAt: nowIso });
     return true;
   }
+  async updateEntryClass(
+    userId: string,
+    date: string,
+    workoutId: string,
+    fields: { minutes: number; calories: number; rateMinutes: number; rateCalories: number; intensity: Intensity; focus: Focus[] },
+    nowIso: string,
+  ) {
+    const key = this.entryKey(userId, date, workoutId);
+    const e = this.entries.get(key);
+    if (!e) return false;
+    const { aiNote: _cleared, focus: _focus, ...rest } = e;
+    const { focus, ...other } = fields;
+    this.entries.set(key, { ...rest, ...other, ...(focus.length ? { focus } : {}), updatedAt: nowIso });
+    return true;
+  }
   /** Test hook: runs between the agent's read and its conditional write (simulates a concurrent member edit). */
   beforeAiWrite: (() => Promise<void>) | null = null;
   async setAiAdjustment(
@@ -248,10 +265,16 @@ export class InMemoryWorkoutRepo implements WorkoutRepo {
   async putCustomWorkout(userId: string, item: CustomWorkoutItem) {
     this.customs.set(this.k(userId, item.workoutId), item);
   }
-  async updateCustomWorkout(userId: string, workoutId: string, fields: { name: string; defaultMinutes: number; defaultCalories: number }, nowIso: string) {
+  async updateCustomWorkout(
+    userId: string,
+    workoutId: string,
+    fields: { name: string; defaultMinutes: number; defaultCalories: number; classType?: ClassType },
+    nowIso: string,
+  ) {
     const w = this.customs.get(this.k(userId, workoutId));
     if (!w || w.removedAt) return false;
-    this.customs.set(this.k(userId, workoutId), { ...w, ...fields, updatedAt: nowIso });
+    const { classType: _old, ...rest } = w;
+    this.customs.set(this.k(userId, workoutId), { ...rest, ...fields, updatedAt: nowIso });
     return true;
   }
   async markCustomRemoved(userId: string, workoutId: string, nowIso: string) {

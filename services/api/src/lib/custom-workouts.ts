@@ -1,4 +1,4 @@
-import { CustomWorkoutInputSchema, isNameTaken, type CustomWorkoutInput } from "@calci/shared";
+import { CustomWorkoutInputSchema, MAX_CALORIES, classCalories, effectiveBodyWeight, isNameTaken, type CustomWorkoutInput } from "@calci/shared";
 import type { Deps } from "./deps";
 import { apiError, parseBody, type Parsed } from "./http";
 
@@ -21,6 +21,13 @@ export async function parseCustomInput(
         name: "You already have a workout with that name",
       }),
     };
+  }
+  // Feature 041: a class's default calories come from its Moderate MET at the member's body weight, so the add button,
+  // a tick and an intensity change all agree.
+  if (parsed.data.classType) {
+    const kg = effectiveBodyWeight((await deps.profiles.get(userId)) ?? {}).kg;
+    const defaultCalories = Math.min(MAX_CALORIES, classCalories(parsed.data.classType, "moderate", kg, parsed.data.defaultMinutes));
+    return { ok: true, data: { ...parsed.data, defaultCalories } };
   }
   return parsed;
 }

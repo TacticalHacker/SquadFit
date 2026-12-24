@@ -105,17 +105,17 @@ describe("stacks", () => {
       // /mcp is guarded by an operator-issued bearer key checked in the handler (feature 004, research R2).
       // /public/* serve the landing page: two counts and the rate-limited waitlist (feature 009).
       // /integrations/activity is guarded by the member's Health sync token, checked in the handler (feature 012).
-      // GET /public/streak/{shareId} serves only a member's opt-in streak, keyed by a random share id checked in the handler (feature 040).
+      // GET /public/streak/{shareId} serves only a member's opt-in streak, keyed by a random share id checked in the handler (feature 042).
       if (["ANY /mcp", "ANY /mcp/{key}", "GET /public/pulse", "POST /public/waitlist", "GET /public/streak/{shareId}", "POST /integrations/activity"].includes(props.RouteKey)) expect(props.AuthorizationType).toBe("NONE");
       else expect(props.AuthorizationType, props.RouteKey).toBe("JWT");
     }
   });
 
-  it("stays within CloudFormation's 500-resource limit (405: 398 after the Dec 2026 cleanup, +1 for feature 038, +6 for feature 040)", () => {
+  it("stays within CloudFormation's 500-resource limit (405: 398 after the Dec 2026 cleanup, +1 for feature 038, +6 for feature 042)", () => {
     expect(Object.keys(apiT.toJSON().Resources).length).toBeLessThanOrEqual(500);
   });
 
-  it("throttles the public streak route at the gateway, after the route exists (feature 040)", () => {
+  it("throttles the public streak route at the gateway, after the route exists (feature 042)", () => {
     const stages = Object.values(apiT.findResources("AWS::ApiGatewayV2::Stage"));
     expect(stages).toHaveLength(1);
     const stage = stages[0]!;

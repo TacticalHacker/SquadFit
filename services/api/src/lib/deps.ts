@@ -54,7 +54,7 @@ export interface Deps {
   fasting: FastingRepo;
   /** Feature 039: lab reports (owner-only; read and written only through `LabReportService`, MCP only). */
   labReports: LabReportRepo;
-  /** Feature 040: the member's public streak share link (hash only). */
+  /** Feature 042: the member's public streak share link (hash only). */
   streakShares: StreakShareRepo;
   /** Feature 038, dev stage only: opens SquadFit Wrapped before 30 Dec (`WRAPPED_OPENS_ON`). */
   wrappedOpensOn?: string;

@@ -7,7 +7,7 @@ import {
   QueryCommand,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
-import type { GymLastIndex, StoredCustomWorkout, StoredEntry } from "@calci/shared";
+import type { Focus, GymLastIndex, Intensity, StoredCustomWorkout, StoredEntry } from "@calci/shared";
 
 /** Key layout: see specs/002-workout-tracker/data-model.md. */
 export interface EntryItem extends StoredEntry {
@@ -43,6 +43,17 @@ export interface WorkoutRepo {
   getEntry(userId: string, date: string, workoutId: string): Promise<EntryItem | null>;
   /** Creates the entry unless one exists. Returns true if it created it. */
   putEntryIfAbsent(userId: string, entry: EntryItem): Promise<boolean>;
+  /**
+   * Feature 041: a class entry's minutes, intensity, focus and the rate that intensity gives. Like a minutes change,
+   * it replaces any AI adjustment. Empty focus removes it. Returns false if the entry does not exist.
+   */
+  updateEntryClass(
+    userId: string,
+    date: string,
+    workoutId: string,
+    fields: { minutes: number; calories: number; rateMinutes: number; rateCalories: number; intensity: Intensity; focus: Focus[] },
+    nowIso: string,
+  ): Promise<boolean>;
   /** Returns false if the entry does not exist. */
   updateEntryMinutes(
     userId: string,
@@ -78,7 +89,7 @@ export interface WorkoutRepo {
   updateCustomWorkout(
     userId: string,
     workoutId: string,
-    fields: Pick<StoredCustomWorkout, "name" | "defaultMinutes" | "defaultCalories">,
+    fields: Pick<StoredCustomWorkout, "name" | "defaultMinutes" | "defaultCalories" | "classType">,
     nowIso: string,
   ): Promise<boolean>;
   /** Soft remove. Returns false if it does not exist. Idempotent. */
@@ -108,6 +119,8 @@ export function toEntry(i: Record<string, unknown>): EntryItem {
     updatedAt: i.updatedAt as string,
     ...(typeof i.aiNote === "string" ? { aiNote: i.aiNote } : {}),
     ...(typeof i.jumpConfirmedAt === "string" ? { jumpConfirmedAt: i.jumpConfirmedAt } : {}),
+    ...(typeof i.intensity === "string" ? { intensity: i.intensity as Intensity } : {}),
+    ...(Array.isArray(i.focus) && i.focus.length > 0 ? { focus: i.focus as Focus[] } : {}),
     ...gymFields(i),
   };
 }
@@ -118,6 +131,7 @@ function toWorkout(i: Record<string, unknown>): CustomWorkoutItem {
     name: i.name as string,
     defaultMinutes: i.defaultMinutes as number,
     defaultCalories: i.defaultCalories as number,
+    ...(typeof i.classType === "string" ? { classType: i.classType as NonNullable<StoredCustomWorkout["classType"]> } : {}),
     createdAt: i.createdAt as string,
     updatedAt: i.updatedAt as string,
     ...(typeof i.removedAt === "string" ? { removedAt: i.removedAt } : {}),
@@ -212,6 +226,40 @@ export class DynamoWorkoutRepo implements WorkoutRepo {
     }
   }
 
+  async updateEntryClass(
+    userId: string,
+    date: string,
+    workoutId: string,
+    fields: { minutes: number; calories: number; rateMinutes: number; rateCalories: number; intensity: Intensity; focus: Focus[] },
+    nowIso: string,
+  ) {
+    const hasFocus = fields.focus.length > 0;
+    try {
+      await this.doc.send(
+        new UpdateCommand({
+          TableName: this.tableName,
+          Key: { pk: pk(userId), sk: entrySk(date, workoutId) },
+          ConditionExpression: "attribute_exists(pk)",
+          // A member's change replaces any AI adjustment (feature 007, FR-013).
+          UpdateExpression: `SET minutes = :m, calories = :c, rateMinutes = :rm, rateCalories = :rc, intensity = :i, updatedAt = :now${hasFocus ? ", focus = :f" : ""} REMOVE aiNote${hasFocus ? "" : ", focus"}`,
+          ExpressionAttributeValues: {
+            ":m": fields.minutes,
+            ":c": fields.calories,
+            ":rm": fields.rateMinutes,
+            ":rc": fields.rateCalories,
+            ":i": fields.intensity,
+            ":now": nowIso,
+            ...(hasFocus ? { ":f": fields.focus } : {}),
+          },
+        }),
+      );
+      return true;
+    } catch (err) {
+      if (isConditionFailure(err)) return false;
+      throw err;
+    }
+  }
+
   async setAiAdjustment(
     userId: string,
     date: string,
@@ -289,7 +337,7 @@ export class DynamoWorkoutRepo implements WorkoutRepo {
   async updateCustomWorkout(
     userId: string,
     workoutId: string,
-    fields: Pick<StoredCustomWorkout, "name" | "defaultMinutes" | "defaultCalories">,
+    fields: Pick<StoredCustomWorkout, "name" | "defaultMinutes" | "defaultCalories" | "classType">,
     nowIso: string,
   ) {
     try {
@@ -298,13 +346,15 @@ export class DynamoWorkoutRepo implements WorkoutRepo {
           TableName: this.tableName,
           Key: { pk: pk(userId), sk: workoutSk(workoutId) },
           ConditionExpression: "attribute_exists(pk) AND attribute_not_exists(removedAt)",
-          UpdateExpression: "SET #n = :n, defaultMinutes = :m, defaultCalories = :c, updatedAt = :now",
+          // Feature 041: an absent class type removes it, so the edit form decides it like the other fields.
+          UpdateExpression: `SET #n = :n, defaultMinutes = :m, defaultCalories = :c, updatedAt = :now${fields.classType ? ", classType = :t" : " REMOVE classType"}`,
           ExpressionAttributeNames: { "#n": "name" },
           ExpressionAttributeValues: {
             ":n": fields.name,
             ":m": fields.defaultMinutes,
             ":c": fields.defaultCalories,
             ":now": nowIso,
+            ...(fields.classType ? { ":t": fields.classType } : {}),
           },
         }),
       );

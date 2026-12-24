@@ -6,7 +6,7 @@ import { makeDeps, seedProfile } from "./fakes";
 import { callTool, seedKey, toolText } from "./mcp-helpers";
 import { stats, streakEvent } from "./streak-share-helpers";
 
-describe("MCP streak share tools (feature 040)", () => {
+describe("MCP streak share tools (feature 042)", () => {
   it("turns the link on for the key's member, shows it once, reports status and turns it off", async () => {
     const { deps, profiles, squad, streakShares } = makeDeps("2026-12-24T03:00:00.000Z");
     await seedProfile(profiles);

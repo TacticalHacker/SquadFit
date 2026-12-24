@@ -4,7 +4,7 @@ import type { z } from "zod";
 import type { Tool, ToolContext, ToolResult } from "./types";
 
 /**
- * Feature 040: the member turns their public streak link on, replaces it or turns it off through their AI agent.
+ * Feature 042: the member turns their public streak link on, replaces it or turns it off through their AI agent.
  * Tools never take a user id. The link is shown only in the reply that makes it (only its hash is stored).
  */
 

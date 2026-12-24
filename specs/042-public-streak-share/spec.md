@@ -1,4 +1,4 @@
-# Feature 040: Public streak link for a phone widget
+# Feature 042: Public streak link for a phone widget
 
 **Asked by**: Roshan, 24 Dec 2026 ("a squadfit widget which just shows my streak … one open API exposed"); he chose the open API over reading the MCP from a widget.
 
