@@ -1,0 +1,62 @@
+name: Deploy - SquadFit
+
+# Manual only: someone with write access must click "Run workflow" (Actions tab) and pick `main`.
+# One-time setup: README, "Deploy from GitHub Actions".
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # required for AWS OIDC
+
+concurrency: ${{ github.workflow }}
+
+jobs:
+  DEPLOY:
+    name: Deploy - SquadFit
+    runs-on: ubuntu-latest
+    # Only deploy from main, even if the workflow is dispatched on another ref.
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install packages
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck, lint and test
+        run: pnpm check
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          # A secret, not a variable: this repo is public, and so are its logs.
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/winscope-deploy-agent
+          aws-region: ap-south-1
+      - name: Deploy backend
+        # There is no terminal to answer CDK's permission-change prompt.
+        run: pnpm deploy:dev --require-approval never
+      # Builds `main` after the backend is live. Does not wait, to save GitHub minutes:
+      # a failed build shows only in the Amplify console.
+      - name: Start Amplify build
+        run: |
+          aws amplify start-job --app-id ddkuowslnz8t7 --branch-name main --job-type RELEASE \
+            --query 'jobSummary.jobId' --output text
+      # Runs even when an earlier step failed, so the run page always shows what happened.
+      - name: Deployment summary
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ "$JOB_STATUS" = "success" ]; then RESULT="✅ Succeeded"; else RESULT="❌ $JOB_STATUS"; fi
+          {
+            echo "## SquadFit deployment"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Backend deploy and Amplify build start | $RESULT |"
+            echo "| Commit | \`${GITHUB_SHA::7}\` on \`${GITHUB_REF_NAME}\` |"
+            echo "| Triggered by | @${GITHUB_ACTOR} |"
+            echo ""
+            echo "> **The frontend build is started, not waited for.** Check the Amplify console for the result."
+          } >> "$GITHUB_STEP_SUMMARY"

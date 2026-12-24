@@ -193,3 +193,46 @@ The Next.js app runs on AWS Amplify Hosting (SSR, `WEB_COMPUTE`), built by [ampl
 1. Amplify console → **Create new app → GitHub** → authorize → pick `TacticalHacker/calci`, branch `main`. Tick "My app is a monorepo" and enter `apps/web`.
 2. Region `ap-south-1`. Under **Environment variables** add `API_URL`, `COGNITO_REGION=ap-south-1`, `COGNITO_CLIENT_ID` (values from the Api and Auth stack outputs, see the table above) and `AMPLIFY_MONOREPO_APP_ROOT=apps/web`.
 3. Deploy; sign in at the `*.amplifyapp.com` URL.
+
+## Deploy from GitHub Actions
+
+Actions tab → **Deploy - SquadFit** → **Run workflow** on `main` ([deploy.yml](.github/workflows/deploy.yml)). It runs
+`pnpm check`, deploys the three CDK stacks, then starts an Amplify build of `main`. It does not wait for that build:
+check the Amplify console. If the backend fails, the frontend is not started. Migrations and backfills
+(`pnpm admin ...`) are not included.
+
+It uses the same AWS role as Winscope, `winscope-deploy-agent` (same account). One-time setup, with admin credentials:
+
+```sh
+export AWS_REGION=ap-south-1
+ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+gh secret set AWS_ACCOUNT_ID --repo TacticalHacker/SquadFit --body "$ACCOUNT"
+
+# Let this repo's main branch use the role; Winscope's own access stays as it is. Safe to re-run.
+# The numeric ids are part of this repo's OIDC subject; the plain owner/repo form is refused.
+TRUST=$(aws iam get-role --role-name winscope-deploy-agent --query Role.AssumeRolePolicyDocument --output json |
+  jq --arg account "$ACCOUNT" '.Statement |= (map(select(.Sid != "SquadFit")) + [{
+    Sid: "SquadFit",
+    Effect: "Allow",
+    Principal: { Federated: "arn:aws:iam::\($account):oidc-provider/token.actions.githubusercontent.com" },
+    Action: "sts:AssumeRoleWithWebIdentity",
+    Condition: { StringEquals: {
+      "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+      "token.actions.githubusercontent.com:sub": "repo:TacticalHacker@35533398/SquadFit@1454043234:ref:refs/heads/main"
+    } }
+  }])') &&
+aws iam update-assume-role-policy --role-name winscope-deploy-agent --policy-document "$TRUST"
+
+# The role can already deploy CDK; this adds SquadFit's Amplify build.
+aws iam put-role-policy --role-name winscope-deploy-agent --policy-name squadfit-amplify --policy-document '{
+  "Version": "2012-10-17",
+  "Statement": [{ "Effect": "Allow", "Action": "amplify:StartJob",
+    "Resource": [
+      "arn:aws:amplify:ap-south-1:'"$ACCOUNT"':apps/ddkuowslnz8t7/branches/main",
+      "arn:aws:amplify:ap-south-1:'"$ACCOUNT"':apps/ddkuowslnz8t7/branches/main/jobs/*"
+    ] }]
+}'
+
+# Stop Amplify building on every push to main, so the frontend only ships after the backend.
+aws amplify update-branch --app-id ddkuowslnz8t7 --branch-name main --no-enable-auto-build
+```
