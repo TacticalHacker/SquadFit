@@ -1,5 +1,6 @@
 import { formatSetShort, isOneArm, variantOf, type SetVariant } from "@calci/shared";
 import type { Club, NotificationView, PointType, RaceCaption, RaceGap, ReactionType, ShareRowDto, SquadFeedItem, TitleId, WrappedRoast, WrappedWeek } from "@calci/shared";
+import type { ClassType, Focus, Intensity } from "@calci/shared";
 
 /**
  * Feature 013: every squad-area phrase in one place, written for someone who has never been to a gym. Always with
@@ -1138,3 +1139,59 @@ export const squadPlaceLine = (of: number) => `of ${of} in my squad`;
 
 /** "6 weeks · 4 lead changes". */
 export const weeksLeadLine = (weeks: number, leadChanges: number) => `${plural(weeks, "week")} · ${plural(leadChanges, "lead change")}`;
+
+// ---------------------------------------------------------------- class workouts (feature 041)
+
+export const CLASS_NAME: Record<ClassType, string> = {
+  aerobics: "Aerobics",
+  zumba: "Zumba",
+  power_yoga: "Power yoga",
+  crossfit: "CrossFit",
+  other: "Other class",
+};
+export const INTENSITY_LABEL: Record<Intensity, string> = { easy: "Easy", moderate: "Moderate", hard: "Hard" };
+export const FOCUS_LABEL: Record<Focus, string> = { upper: "Upper", lower: "Lower", core: "Core", full: "Full body" };
+
+export const CLASS_COPY = {
+  addClass: "Add a class",
+  otherClass: "Other class",
+  intensity: "How hard did it feel?",
+  focus: "What did it work?",
+  classType: "Class type",
+  notAClass: "Not a class",
+  classHint: "Classes work out calories from your body weight and how hard it felt.",
+  taken: (name: string) => `You already have ${name}. Make it a class in My workouts.`,
+} as const;
+
+/** "Hard · Lower, Core"; "Moderate" with no focus. */
+export const classSummaryLine = (intensity: Intensity | undefined, focus: readonly Focus[] | undefined) =>
+  [intensity ? INTENSITY_LABEL[intensity] : null, focus?.length ? focus.map((f) => FOCUS_LABEL[f]).join(", ") : null]
+    .filter(Boolean)
+    .join(" · ") || "Tap to add how hard it felt";
+
+/** "90 of 150 intensity minutes this week". Hard minutes count twice. */
+export const intensityWeekLine = (m: number, goal: number) => `${nf.format(m)} of ${nf.format(goal)} intensity minutes this week`;
+export const INTENSITY_WEEK_TIP = "Moderate minutes count once and hard minutes count twice. 150 a week is the WHO's guide.";
+
+export const VOICE_COPY = {
+  open: "Log by voice",
+  title: "Say it",
+  hint: "Try “45 minutes of Zumba, hard, legs”.",
+  talk: "Tap to talk",
+  listening: "Listening… tap to stop",
+  typeLabel: "What did you do?",
+  typeHint: "Type it, or use your keyboard’s mic.",
+  micOff: "The mic is off for this site. You can type instead.",
+  noSpeech: "Didn’t hear anything. Try again, or type it.",
+  activity: "Activity",
+  pickActivity: "Pick an activity",
+  minutes: "Minutes",
+  adds: (name: string) => `Adds ${name} to your activities.`,
+  dayLocked: "That day can’t be changed any more, so this goes on today.",
+  readBack: "Read back what I log",
+  save: "Save",
+} as const;
+
+/** What the read-back says after a save: "Zumba, 45 minutes, hard. Saved." */
+export const voiceSavedLine = (name: string, mins: number, intensity: Intensity | null) =>
+  `${name}, ${mins} minutes${intensity ? `, ${INTENSITY_LABEL[intensity].toLowerCase()}` : ""}. Saved.`;

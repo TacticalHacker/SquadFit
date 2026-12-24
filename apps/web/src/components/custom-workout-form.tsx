@@ -3,6 +3,8 @@
 import { useActionState, useTransition } from "react";
 import { createCustomWorkout, removeCustomWorkout, updateCustomWorkout } from "@/server/actions/workouts";
 import type { ActionState } from "@/server/actions/state";
+import { CLASS_TYPES, type ClassType } from "@calci/shared";
+import { CLASS_COPY, CLASS_NAME } from "@/lib/plain";
 import { Field, FormMessage, buttonClass, cardClass, describedBy, inputClass, secondaryButtonClass } from "./form-bits";
 
 interface Initial {
@@ -10,6 +12,7 @@ interface Initial {
   name: string;
   defaultMinutes: number;
   defaultCalories: number;
+  classType?: ClassType | undefined;
 }
 
 const empty: ActionState = {};
@@ -75,6 +78,22 @@ export function CustomWorkoutForm({ workout }: { workout?: Initial }) {
         </Field>
       </div>
       <FormMessage error={state.error && !state.fields ? state.error : undefined} message={state.message} />
+      <Field id={`${p}-class`} label={CLASS_COPY.classType} hint={CLASS_COPY.classHint}>
+        <select
+          id={`${p}-class`}
+          name="classType"
+          defaultValue={workout?.classType ?? ""}
+          className={inputClass}
+          aria-describedby={describedBy(`${p}-class`, undefined, CLASS_COPY.classHint)}
+        >
+          <option value="">{CLASS_COPY.notAClass}</option>
+          {CLASS_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {CLASS_NAME[t]}
+            </option>
+          ))}
+        </select>
+      </Field>
       <div className="flex gap-2">
         <button type="submit" className={buttonClass} disabled={pending}>
           {workout ? "Save" : "Add workout"}
