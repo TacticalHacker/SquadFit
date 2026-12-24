@@ -201,11 +201,12 @@ Actions tab → **Deploy - SquadFit** → **Run workflow** on `main` ([deploy.ym
 check the Amplify console. If the backend fails, the frontend is not started. Migrations and backfills
 (`pnpm admin ...`) are not included.
 
-It uses the same AWS role as Winscope, `winscope-deploy-agent` (same account). One-time setup, with admin credentials:
+It uses the same AWS role as Winscope, `winscope-deploy-agent` (same account). One-time setup, with admin credentials (save the block as a script and run it with `bash -e`, so it stops at the first error):
 
 ```sh
 export AWS_REGION=ap-south-1
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+: "${ACCOUNT:?not signed in to AWS; set AWS_PROFILE and start again}"
 gh secret set AWS_ACCOUNT_ID --repo TacticalHacker/SquadFit --body "$ACCOUNT"
 
 # Let this repo's main branch use the role; Winscope's own access stays as it is. Safe to re-run.
