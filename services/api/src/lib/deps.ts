@@ -21,6 +21,7 @@ import { DynamoLeagueRepo, type LeagueRepo } from "./league-repo";
 import { DynamoProgramRepo, type ProgramRepo } from "./program-repo";
 import { DynamoFastingRepo, type FastingRepo } from "./fasting-repo";
 import { DynamoLabReportRepo, type LabReportRepo } from "./lab-report-repo";
+import { DynamoStreakShareRepo, type StreakShareRepo } from "./streak-share-repo";
 
 export interface Deps {
   profiles: ProfileRepo;
@@ -53,6 +54,8 @@ export interface Deps {
   fasting: FastingRepo;
   /** Feature 039: lab reports (owner-only; read and written only through `LabReportService`, MCP only). */
   labReports: LabReportRepo;
+  /** Feature 040: the member's public streak share link (hash only). */
+  streakShares: StreakShareRepo;
   /** Feature 038, dev stage only: opens SquadFit Wrapped before 30 Dec (`WRAPPED_OPENS_ON`). */
   wrappedOpensOn?: string;
   now: () => Date;
@@ -86,6 +89,7 @@ export function getDeps(): Deps {
     programs: new DynamoProgramRepo(requireEnv("TABLE_NAME")),
     fasting: new DynamoFastingRepo(requireEnv("TABLE_NAME")),
     labReports: new DynamoLabReportRepo(requireEnv("TABLE_NAME")),
+    streakShares: new DynamoStreakShareRepo(requireEnv("TABLE_NAME")),
     // Lazy: every other function has no USER_POOL_ID and never touches it.
     users: { create: (u, p) => new CognitoUserDirectory(requireEnv("USER_POOL_ID")).create(u, p) },
     now: () => new Date(),

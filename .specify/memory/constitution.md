@@ -1,10 +1,11 @@
 <!--
 Sync Impact Report
-- Version change: 2.13.0 → 2.13.1 (PATCH: Technology Constraints names the actual web host)
-- Modified sections: Technology Constraints (frontend is deployed on AWS Amplify Hosting via `amplify.yml`, not Vercel)
-- Modified principles: none
+- Version change: 2.13.1 → 2.14.0 (MINOR: principle VI allows an opt-in public streak link, feature 040)
+- Modified principles: VI. Members-Only Visibility (a member may turn on a link with a random id that serves anonymous requests exactly their own streak in workout days and latest workout date; replaceable and revocable; unknown or revoked ids get the same 404)
 - Templates requiring updates: none ✅
 - Follow-up TODOs: none
+- Previous: 2.13.0 → 2.13.1 (PATCH: Technology Constraints names the actual web host)
+- Modified sections: Technology Constraints (frontend is deployed on AWS Amplify Hosting via `amplify.yml`, not Vercel)
 - Previous: 2.12.0 → 2.13.0 (MINOR: principle VI allows an opt-in "fasting today" marker)
 - Modified principles: VI. Members-Only Visibility (fasting data is private; a member may opt in to a yes/no "fasting today" marker on their avatar on the Squad page, only while visible on the leaderboard; never hours, start times, streaks or ranks)
 - Templates requiring updates: none ✅
@@ -107,7 +108,11 @@ squad id so further squads can be added later. Community data (names, avatars, s
 is visible only to signed-in users; anonymous requests get no user data. The single exception is
 the public landing page, which MAY show exactly two community-wide counts: the number of members
 with a completed profile and the number of workout entries logged in the last 7 days. Nothing
-else (no names, weights, streaks, food or per-member figures) is served to anonymous requests. Each user's own data
+else (no names, weights, streaks, food or per-member figures) is served to anonymous requests, except a member's own
+opt-in streak link (feature 040): a member may turn on a link carrying a random id (never their user id), which they can
+replace or turn off at any time, and requests presenting it get exactly that member's current streak in workout days and
+their latest workout date; never their name, avatar or any other figure, and unknown, malformed or turned-off ids all get
+the same "not found". Each user's own data
 (food entries, calorie target, body weight, credentials) is visible only to them unless a spec explicitly
 publishes a derived figure; body weight may be shown to other members only as an e1RM ÷ body weight
 ratio or as kg change since the member's first weigh-in in a chart period (never absolute weight), and only for
@@ -166,4 +171,4 @@ principle or section is added; PATCH: wording only), and propagates the change t
 `.specify/templates/*`. Reviewers check plans against the "Constitution Check" gate. Runtime
 guidance for agents lives in `CLAUDE.md`.
 
-**Version**: 2.13.1 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-11
+**Version**: 2.14.0 | **Ratified**: 2026-11-11 | **Last Amended**: 2026-12-24
