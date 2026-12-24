@@ -28,7 +28,7 @@ describe("fasting tracker", () => {
     expect((await view(c)).body.fasting).toBeNull();
     const r = await put(c, on);
     expect(r.status).toBe(200);
-    expect(r.body.profile.fasting).toEqual({ enabled: true, plan: "16:8", windowOpensAt: "12:30", showToSquad: false, noteSeen: true });
+    expect(r.body.profile.fasting).toEqual({ enabled: true, plan: "16:8", dailyHours: 16, windowOpensAt: "12:30", showToSquad: false, noteSeen: true });
     expect((await view(c)).body.fasting).toMatchObject({ phase: "unknown", plan: "16:8" });
   });
 
@@ -70,5 +70,28 @@ describe("fasting tracker", () => {
     };
     expect(await marker(true)).toBe(true);
     expect(await marker(false)).toBe(false);
+  });
+
+  it("saves 13:11 and a Daily fast with the member's own hours; hours outside 12–20 are refused", async () => {
+    const c = await setup();
+    let r = await put(c, { fasting: { ...on.fasting, plan: "13:11" } });
+    expect(r.body.profile.fasting).toMatchObject({ plan: "13:11", dailyHours: 16 });
+    r = await put(c, { fasting: { ...on.fasting, plan: "daily", dailyHours: 18 } });
+    expect(r.body.profile.fasting).toMatchObject({ plan: "daily", dailyHours: 18 });
+    // Absent hours keep the saved ones (older clients send none).
+    r = await put(c, { fasting: { ...on.fasting, plan: "16:8" } });
+    expect(r.body.profile.fasting).toMatchObject({ plan: "16:8", dailyHours: 18 });
+    expect((await put(c, { fasting: { ...on.fasting, plan: "daily", dailyHours: 21 } })).status).toBe(400);
+    expect((await put(c, { fasting: { ...on.fasting, plan: "daily", dailyHours: 11 } })).status).toBe(400);
+  });
+
+  it("a Daily fast counts for the day it started, even when it ends the next day", async () => {
+    const c = await setup();
+    await put(c, { fasting: { enabled: true, plan: "daily", dailyHours: 18, windowOpensAt: null, showToSquad: false } });
+    await eat(c, "2026-12-09"); // 20:00 on 9 Dec starts the fast
+    c.setNow(at("2026-12-10", "14:10"));
+    expect((await view(c)).body.fasting).toMatchObject({ plan: "daily", fastHours: 18, eatHours: 6, phase: "fasting", startAt: at("2026-12-09", "20:00") });
+    const r = await eat(c, "2026-12-10"); // 18 h 10 m: ends it
+    expect(r.body.fasting).toMatchObject({ phase: "window", last7Hit: 1 });
   });
 });

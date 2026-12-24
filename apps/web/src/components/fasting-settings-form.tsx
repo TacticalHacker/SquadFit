@@ -1,11 +1,12 @@
 "use client";
 
+import { Minus, Plus } from "lucide-react";
 import { useActionState, useState } from "react";
-import { FASTING_PLANS, type FastingSettings } from "@calci/shared";
+import { DAILY_FAST_MIN_HOURS, FASTING_CAP_HOURS, FASTING_PLANS, type FastingSettings } from "@calci/shared";
 import { saveFastingSettings } from "@/server/actions/fasting";
 import type { ActionState } from "@/server/actions/state";
-import { FASTING_COPY } from "@/lib/plain";
-import { FormMessage, buttonClass, inputClass, noticeWarnClass, segmentClass, segmentGroupClass } from "./form-bits";
+import { FASTING_COPY, fastingPlanLabel } from "@/lib/plain";
+import { FormMessage, buttonClass, iconButtonClass, inputClass, noticeWarnClass, segmentClass, segmentGroupClass } from "./form-bits";
 
 const initialState: ActionState = {};
 
@@ -14,6 +15,8 @@ export function FastingSettingsForm({ initial }: { initial: FastingSettings }) {
   const [state, action, pending] = useActionState(saveFastingSettings, initialState);
   const [enabled, setEnabled] = useState(initial.enabled);
   const [plan, setPlan] = useState(initial.plan);
+  const [dailyHours, setDailyHours] = useState(initial.dailyHours);
+  const stepDaily = (dir: 1 | -1) => setDailyHours((h) => Math.min(FASTING_CAP_HOURS, Math.max(DAILY_FAST_MIN_HOURS, h + dir)));
 
   return (
     <form action={action} className="flex flex-col gap-5">
@@ -41,16 +44,35 @@ export function FastingSettingsForm({ initial }: { initial: FastingSettings }) {
       <div className={enabled ? "flex flex-col gap-5" : "hidden"}>
         <fieldset className="flex flex-col gap-1.5">
           <legend className="text-sm font-medium text-ink">{FASTING_COPY.plan}</legend>
-          <div className={`grid-cols-3 ${segmentGroupClass}`}>
+          <div className={`grid-cols-5 ${segmentGroupClass}`}>
             {FASTING_PLANS.map((p) => (
               <label key={p} className={`cursor-pointer text-center ${segmentClass(plan === p)}`}>
                 <input type="radio" name="plan" value={p} checked={plan === p} onChange={() => setPlan(p)} className="sr-only" />
-                {p}
+                {fastingPlanLabel(p)}
               </label>
             ))}
           </div>
-          <p className="text-sm text-muted">{FASTING_COPY.planHint}</p>
+          <p className="text-sm text-muted">{plan === "daily" ? FASTING_COPY.dailyHint : FASTING_COPY.planHint}</p>
         </fieldset>
+
+        {/* Kept in the form for every plan so the Daily fast hours survive switching plans. */}
+        <input type="hidden" name="dailyHours" value={dailyHours} />
+        {plan === "daily" ? (
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-medium text-ink">{FASTING_COPY.dailyHours}</span>
+            <div className="ml-auto flex items-center gap-2">
+              <button type="button" onClick={() => stepDaily(-1)} disabled={dailyHours <= DAILY_FAST_MIN_HOURS} aria-label={FASTING_COPY.dailyShorter} className={iconButtonClass}>
+                <Minus aria-hidden size={18} strokeWidth={1.75} />
+              </button>
+              <span className="min-w-12 text-center text-lg font-semibold tabular-nums" aria-live="polite">
+                {dailyHours} h
+              </span>
+              <button type="button" onClick={() => stepDaily(1)} disabled={dailyHours >= FASTING_CAP_HOURS} aria-label={FASTING_COPY.dailyLonger} className={iconButtonClass}>
+                <Plus aria-hidden size={18} strokeWidth={1.75} />
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-medium text-ink">{FASTING_COPY.opensAt}</span>

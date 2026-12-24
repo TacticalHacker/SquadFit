@@ -10,10 +10,12 @@ const GENERIC = "Couldn't save. Try again.";
 
 /** Fasting tracker settings (Settings → Fasting). Saved through PUT /me/targets `{ fasting }`. */
 export async function saveFastingSettings(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const daily = Number(formData.get("dailyHours"));
   const opens = typeof formData.get("windowOpensAt") === "string" ? (formData.get("windowOpensAt") as string).trim() : "";
   const parsed = FastingSettingsInputSchema.safeParse({
     enabled: formData.get("enabled") === "on",
     plan: formData.get("plan"),
+    ...(Number.isInteger(daily) && daily > 0 ? { dailyHours: daily } : {}),
     windowOpensAt: opens === "" ? null : opens,
     showToSquad: formData.get("showToSquad") === "on",
   });

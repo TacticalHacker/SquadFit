@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { ChevronRight, Timer } from "lucide-react";
 import { addDays, fastingDisplay, localDate, zonedInstant, type FastingView } from "@calci/shared";
-import { FASTING_COPY, fastDuration, fastingLast7Line, fastingRecapLine, proteinTipLine } from "@/lib/plain";
+import { FASTING_COPY, fastDuration, fastingLast7Line, fastingPlanLabel, fastingRecapLine, proteinTipLine } from "@/lib/plain";
 import { fastNow } from "@/server/actions/fasting";
 import { BottomSheet, SheetClose } from "./bottom-sheet";
 import { buttonClass, cardClass, inputClass, linkClass, noticeErrorClass, secondaryButtonClass } from "./form-bits";
@@ -114,7 +114,7 @@ export function FastingCard({ view, timezone }: { view: FastingView; timezone: s
           header={
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-semibold">
-                {FASTING_COPY.sheetTitle} · {view.plan}
+                {FASTING_COPY.sheetTitle} · {fastingPlanLabel(view.plan, view.fastHours)}
               </h2>
               <SheetClose />
             </div>

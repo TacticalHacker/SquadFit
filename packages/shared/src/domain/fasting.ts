@@ -7,9 +7,20 @@ import { zonedInstant } from "./raid";
  * Never earns points, streaks, titles or feed cards, and never appears on shared images.
  */
 
-export const FASTING_PLANS = ["14:10", "16:8", "18:6"] as const;
+export const FASTING_PLANS = ["13:11", "14:10", "16:8", "18:6", "daily"] as const;
 export const FastingPlanSchema = z.enum(FASTING_PLANS);
 export type FastingPlan = z.infer<typeof FastingPlanSchema>;
+
+/** "fasting hours:eating hours". Every plan resolves to one (`fastingRatio`); "daily" uses the member's own hours. */
+export type PlanRatio = `${number}:${number}`;
+
+/**
+ * "Daily fast": one fast a day of the member's own length. Capped at FASTING_CAP_HOURS, since longer fasts are never
+ * celebrated. A Daily fast counts for the day it **started**, even when it ends the next day (`hitDay`).
+ */
+export const DAILY_FAST_MIN_HOURS = 12;
+export const DailyFastHoursSchema = z.number().int().min(DAILY_FAST_MIN_HOURS).max(20);
+export const DEFAULT_DAILY_FAST_HOURS = 16;
 
 /** At 20 h the card asks the member to eat and stops counting; longer fasts are never celebrated. */
 export const FASTING_CAP_HOURS = 20;
@@ -24,7 +35,7 @@ export const FAST_FREE_DRINK_KCAL = 20;
 
 const HOUR_MS = 3_600_000;
 
-export function planHours(plan: FastingPlan): { fast: number; eat: number } {
+export function planHours(plan: PlanRatio): { fast: number; eat: number } {
   const [fast, eat] = plan.split(":").map(Number) as [number, number];
   return { fast, eat };
 }
@@ -34,6 +45,8 @@ export const WindowTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "U
 export const FastingSettingsSchema = z.object({
   enabled: z.boolean(),
   plan: FastingPlanSchema,
+  /** Fasting hours of the "daily" plan (12–20); ignored by the fixed plans. Absent (older API) = 16. */
+  dailyHours: DailyFastHoursSchema.default(DEFAULT_DAILY_FAST_HOURS),
   /** Usual time the eating window opens ("HH:mm", member's timezone); null = when the fasting hours are up. */
   windowOpensAt: WindowTimeSchema.nullable(),
   /** "Show squad I'm fasting today": a small marker on the Squad page, never hours or streaks. */
@@ -43,7 +56,18 @@ export const FastingSettingsSchema = z.object({
 });
 export type FastingSettings = z.infer<typeof FastingSettingsSchema>;
 
-export const DEFAULT_FASTING_SETTINGS: FastingSettings = { enabled: false, plan: "16:8", windowOpensAt: null, showToSquad: false, noteSeen: false };
+export const DEFAULT_FASTING_SETTINGS: FastingSettings = { enabled: false, plan: "16:8", dailyHours: DEFAULT_DAILY_FAST_HOURS, windowOpensAt: null, showToSquad: false, noteSeen: false };
+
+/** The fasting:eating hours a plan stands for; "daily" = the member's own hours and the rest of the day to eat. */
+export function fastingRatio(s: { plan: FastingPlan; dailyHours?: number }): PlanRatio {
+  if (s.plan !== "daily") return s.plan;
+  const fast = s.dailyHours ?? DEFAULT_DAILY_FAST_HOURS;
+  return `${fast}:${24 - fast}`;
+}
+
+/** Which local day a fast counts for: the day it ended, or for "daily" the day it started. */
+export type HitDay = "end" | "start";
+export const hitDayOf = (plan: FastingPlan): HitDay => (plan === "daily" ? "start" : "end");
 
 // ---------------------------------------------------------------- meals
 
@@ -118,7 +142,7 @@ export interface FastTimeline {
 export interface WalkInput {
   meals: readonly string[];
   events: readonly FastEvent[];
-  plan: FastingPlan;
+  plan: PlanRatio;
   windowOpensAt: string | null;
   timezone: string;
   now: Date;
@@ -128,7 +152,7 @@ const ms = (iso: string) => Date.parse(iso);
 const iso = (t: number) => new Date(t).toISOString();
 
 /** When an eating window opened at `openAt` closes: the usual window when the meal falls inside it, else open + eat hours. */
-export function windowCloseAt(openAt: string, plan: FastingPlan, windowOpensAt: string | null, timezone: string): string {
+export function windowCloseAt(openAt: string, plan: PlanRatio, windowOpensAt: string | null, timezone: string): string {
   const eat = planHours(plan).eat * HOUR_MS;
   const natural = ms(openAt) + eat;
   if (!windowOpensAt) return iso(natural);
@@ -137,7 +161,7 @@ export function windowCloseAt(openAt: string, plan: FastingPlan, windowOpensAt: 
 }
 
 /** When the window opens for a fast that started at `startAt`: the usual time nearest to start + fast hours, else that moment. */
-export function windowOpensFor(startAt: string, plan: FastingPlan, windowOpensAt: string | null, timezone: string): string {
+export function windowOpensFor(startAt: string, plan: PlanRatio, windowOpensAt: string | null, timezone: string): string {
   const natural = ms(startAt) + planHours(plan).fast * HOUR_MS;
   if (!windowOpensAt) return iso(natural);
   const day = localDate(new Date(natural), timezone);
@@ -201,10 +225,13 @@ export function walkFasts(input: WalkInput): FastTimeline {
   return { fasts, current, window, lastMealAt: lastMeal === null ? null : iso(lastMeal) };
 }
 
-/** Local dates on which a fast that reached the plan ended ("window hit"). */
-export function windowHitDates(fasts: readonly Fast[], plan: FastingPlan, timezone: string): Set<string> {
+/**
+ * Local dates of the fasts that reached the plan ("window hit"): the day each ended, or with `by: "start"` (Daily fast)
+ * the day each started. A Set, so a day counts once.
+ */
+export function windowHitDates(fasts: readonly Fast[], plan: PlanRatio, timezone: string, by: HitDay = "end"): Set<string> {
   const need = planHours(plan).fast * HOUR_MS;
-  return new Set(fasts.filter((f) => ms(f.endAt) - ms(f.startAt) >= need).map((f) => localDate(new Date(f.endAt), timezone)));
+  return new Set(fasts.filter((f) => ms(f.endAt) - ms(f.startAt) >= need).map((f) => localDate(new Date(by === "start" ? f.startAt : f.endAt), timezone)));
 }
 
 export function countHits(hits: ReadonlySet<string>, from: string, to: string): number {
@@ -214,9 +241,9 @@ export function countHits(hits: ReadonlySet<string>, from: string, to: string): 
 }
 
 /** Fasted today, for the opt-in squad marker: a fast that reached the plan ended today, or the running one reached it. */
-export function fastedToday(t: FastTimeline, plan: FastingPlan, now: Date, timezone: string): boolean {
+export function fastedToday(t: FastTimeline, plan: PlanRatio, now: Date, timezone: string, by: HitDay = "end"): boolean {
   const today = localDate(now, timezone);
-  if (windowHitDates(t.fasts, plan, timezone).has(today)) return true;
+  if (windowHitDates(t.fasts, plan, timezone, by).has(today)) return true;
   return t.current !== null && now.getTime() - ms(t.current.startAt) >= planHours(plan).fast * HOUR_MS && now.getTime() - ms(t.current.startAt) < FAST_STALE_HOURS * HOUR_MS;
 }
 
@@ -269,7 +296,7 @@ export const FastingViewSchema = z.strictObject({
   /** Open window: when it closes. */
   closesAt: z.iso.datetime().nullable(),
   lastMealAt: z.iso.datetime().nullable(),
-  /** Days in the last 7 (today included) on which a fast that reached the plan ended. */
+  /** Days in the last 7 (today included) on which a fast that reached the plan ended (Daily fast: started). */
   last7Hit: z.number().int().min(0).max(7),
   /** Monday only: the same count for last week (Mon–Sun), for the recap line. */
   lastWeekHit: z.number().int().min(0).max(7).nullable(),
@@ -280,7 +307,7 @@ export const FastingViewSchema = z.strictObject({
 export type FastingView = z.infer<typeof FastingViewSchema>;
 
 export interface FastingViewInput {
-  settings: Pick<FastingSettings, "plan" | "windowOpensAt">;
+  settings: Pick<FastingSettings, "plan" | "windowOpensAt"> & { dailyHours?: number };
   /** Food entries from today − 8 to today. */
   entries: readonly MealLike[];
   events: readonly FastEvent[];
@@ -292,11 +319,12 @@ export interface FastingViewInput {
 
 export function buildFastingView(input: FastingViewInput): FastingView {
   const { settings, timezone, now } = input;
-  const { plan, windowOpensAt } = settings;
-  const { fast, eat } = planHours(plan);
+  const { windowOpensAt } = settings;
+  const ratio = fastingRatio(settings);
+  const { fast, eat } = planHours(ratio);
   const today = localDate(now, timezone);
-  const t = walkFasts({ meals: mealTimes(input.entries, timezone), events: input.events, plan, windowOpensAt, timezone, now });
-  const hits = windowHitDates(t.fasts, plan, timezone);
+  const t = walkFasts({ meals: mealTimes(input.entries, timezone), events: input.events, plan: ratio, windowOpensAt, timezone, now });
+  const hits = windowHitDates(t.fasts, ratio, timezone, hitDayOf(settings.plan));
   const isMonday = new Date(`${today}T00:00:00Z`).getUTCDay() === 1;
 
   const days = [1, 2, 3].map((k) => {
@@ -309,13 +337,13 @@ export function buildFastingView(input: FastingViewInput): FastingView {
   const stale = t.current !== null && now.getTime() - ms(t.current.startAt) >= FAST_STALE_HOURS * HOUR_MS;
   const phase = t.window ? "window" : t.current && !stale ? "fasting" : "unknown";
   return {
-    plan,
+    plan: settings.plan,
     fastHours: fast,
     eatHours: eat,
     phase,
     startAt: phase === "fasting" ? t.current!.startAt : null,
     source: phase === "fasting" ? t.current!.source : null,
-    opensAt: phase === "fasting" ? windowOpensFor(t.current!.startAt, plan, windowOpensAt, timezone) : null,
+    opensAt: phase === "fasting" ? windowOpensFor(t.current!.startAt, ratio, windowOpensAt, timezone) : null,
     closesAt: phase === "window" ? t.window!.closeAt : null,
     lastMealAt: t.lastMealAt,
     last7Hit: countHits(hits, addDays(today, -6), today),
