@@ -1,12 +1,14 @@
-import { buildDayView, type DayView } from "@calci/shared";
+import { addDays, buildDayView, weekStart, type DayView } from "@calci/shared";
 import type { DayContext } from "./day-context";
 import type { Deps } from "./deps";
 
-/** One day's view for a user: standard + custom workouts and that day's entries. */
+/** One day's view for a user: own workouts, that day's entries and (feature 041) the week's intensity minutes. */
 export async function loadDayView(userId: string, ctx: DayContext, date: string, deps: Deps): Promise<DayView> {
-  const [customWorkouts, entries] = await Promise.all([
+  const monday = weekStart(date);
+  const [customWorkouts, weekEntries] = await Promise.all([
     deps.workouts.listCustomWorkouts(userId),
-    deps.workouts.listEntriesForDay(userId, date),
+    deps.workouts.listEntriesInRange(userId, monday, addDays(monday, 6)),
   ]);
-  return buildDayView({ date, today: ctx.today, timezone: ctx.timezone, customWorkouts, entries });
+  const entries = weekEntries.filter((e) => e.date === date);
+  return buildDayView({ date, today: ctx.today, timezone: ctx.timezone, customWorkouts, entries, weekEntries });
 }
