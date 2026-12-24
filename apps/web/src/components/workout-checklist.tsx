@@ -2,16 +2,24 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
-import { MAX_MINUTES, MIN_MINUTES, applyChange, type DayChange, type DayRow, type DayView } from "@calci/shared";
+import { CLASS_TYPES, MAX_MINUTES, MIN_MINUTES, applyChange, type ClassType, type DayChange, type DayRow, type DayView, type Focus, type Intensity } from "@calci/shared";
 import { hasDayChanged } from "@/lib/rollover";
-import { Activity, ChevronRight, Dumbbell, Flame, Minus, Plus } from "lucide-react";
+import { send } from "@/lib/send";
+import { Activity, ChevronRight, Dumbbell, Flame, Mic, Minus, Plus } from "lucide-react";
+import { CLASS_COPY, CLASS_NAME, INTENSITY_WEEK_TIP, VOICE_COPY, classSummaryLine, intensityWeekLine } from "@/lib/plain";
 import { MINUTE_CHIPS } from "@/lib/workout-style";
-import { setEntryMinutes, tickWorkout, untickWorkout, type ChecklistResult } from "@/server/actions/workouts";
+import { addClassActivity, setEntryClass, setEntryMinutes, tickWorkout, untickWorkout, type ChecklistResult } from "@/server/actions/workouts";
 import { AiBadge } from "./ai-badge";
-import { cardClass, chipClass, dangerLinkClass, iconButtonClass, linkClass, noticeErrorClass, noticeWarnClass } from "./form-bits";
+import { cardClass, chipClass, chromeButtonClass, dangerLinkClass, iconButtonClass, linkClass, noticeErrorClass, noticeWarnClass } from "./form-bits";
 import { gymEntrySummary } from "./exercise-list";
+import { InfoTip } from "./info-tip";
 import { ProgressRing } from "./progress-ring";
+import { ClassFields } from "./class-fields";
+
+// The voice sheet loads only when opened (feature 041).
+const VoiceLogSheet = dynamic(() => import("./voice-log-sheet").then((m) => m.VoiceLogSheet), { ssr: false });
 
 const CHECK_EVERY_MS = 60_000;
 const COMMIT_DELAY_MS = 600;
@@ -24,6 +32,8 @@ export function WorkoutChecklist({ initialView }: { initialView: DayView }) {
   const [seen, setSeen] = useState(initialView);
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [adding, startAdding] = useTransition();
   const [, startTransition] = useTransition();
   const [optimistic, applyOptimistic] = useOptimistic(view, applyChange);
 
@@ -72,6 +82,23 @@ export function WorkoutChecklist({ initialView }: { initialView: DayView }) {
   const gymHref = (id: string) =>
     `/workouts/gym?${date === optimistic.today ? "" : `date=${date}&`}open=${encodeURIComponent(id)}`;
 
+  // Feature 041: class chips for the class types the member doesn't have yet ("Other" lives in My workouts).
+  const missingClasses = CLASS_TYPES.filter((t) => t !== "other" && !optimistic.rows.some((r) => r.classType === t));
+  const addClass = (classType: ClassType) =>
+    startAdding(async () => {
+      setError(null);
+      const result = await send(() => addClassActivity(date, classType, CLASS_NAME[classType]));
+      if (result.ok) setView(result.view);
+      else setError(result.error === "You already have a workout with that name" ? CLASS_COPY.taken(CLASS_NAME[classType]) : result.error);
+    });
+  const voiceSaved = (next: DayView) => {
+    if (next.date === view.date) setView(next);
+    router.push(next.date === next.today ? "/workouts" : `/workouts?date=${next.date}`);
+    router.refresh();
+  };
+  const hasClasses = optimistic.rows.some((r) => r.classType);
+  const week = optimistic.intensityWeek;
+
   const add = (row: DayRow) => {
     setOpenId(row.workoutId);
     submit({ type: "tick", workoutId: row.workoutId }, () => tickWorkout(date, row.workoutId));
@@ -86,6 +113,13 @@ export function WorkoutChecklist({ initialView }: { initialView: DayView }) {
       ) : null}
 
       <ProgressRing summary={optimistic.summary} />
+
+      {week && (hasClasses || week.minutes > 0) ? (
+        <p className="flex items-center justify-center gap-1 text-sm text-muted">
+          {intensityWeekLine(week.minutes, week.goal)}
+          <InfoTip title="Intensity minutes" text={INTENSITY_WEEK_TIP} />
+        </p>
+      ) : null}
 
       <div role="alert">
         {error ? <p className={noticeErrorClass}>{error}</p> : null}
@@ -108,6 +142,9 @@ export function WorkoutChecklist({ initialView }: { initialView: DayView }) {
                 open={openId === row.workoutId}
                 readOnly={readOnly}
                 onToggle={() => setOpenId(openId === row.workoutId ? null : row.workoutId)}
+                onClass={(fields) =>
+                  submit({ type: "setClass", workoutId: row.workoutId, ...fields }, () => send(() => setEntryClass(date, row.workoutId, fields)))
+                }
                 onMinutes={(minutes) =>
                   submit({ type: "setMinutes", workoutId: row.workoutId, minutes }, () =>
                     setEntryMinutes(date, row.workoutId, minutes),
@@ -145,9 +182,14 @@ export function WorkoutChecklist({ initialView }: { initialView: DayView }) {
 
       {!readOnly ? (
         <section aria-labelledby="add-h">
-          <h2 id="add-h" className="eyebrow mb-2">
-            Add activity
-          </h2>
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <h2 id="add-h" className="eyebrow">
+              Add activity
+            </h2>
+            <button type="button" onClick={() => setVoiceOpen(true)} aria-label={VOICE_COPY.open} className={`-mr-3 ${chromeButtonClass}`}>
+              <Mic aria-hidden size={20} strokeWidth={1.75} />
+            </button>
+          </div>
           {available.length === 0 ? (
             <p className="rounded-lg border border-dashed border-line-strong px-4 py-6 text-center text-sm text-muted">
               No activities yet. Add the ones you do, like padel or a morning run.{" "}
@@ -179,8 +221,23 @@ export function WorkoutChecklist({ initialView }: { initialView: DayView }) {
               );
             })}
           </ul>
+          <div className="mt-4 flex flex-col gap-2">
+            <h3 className="text-sm font-medium text-ink">{CLASS_COPY.addClass}</h3>
+            <div className="flex flex-wrap gap-2">
+              {missingClasses.map((t) => (
+                <button key={t} type="button" disabled={adding} onClick={() => addClass(t)} className={chipClass(false, true)}>
+                  <Plus aria-hidden size={16} strokeWidth={1.75} className="mr-1" />
+                  {CLASS_NAME[t]}
+                </button>
+              ))}
+              <Link href="/workouts/mine" className={chipClass(false, true)}>
+                {CLASS_COPY.otherClass}
+              </Link>
+            </div>
+          </div>
         </section>
       ) : null}
+      {voiceOpen ? <VoiceLogSheet view={optimistic} onSaved={voiceSaved} onClose={() => setVoiceOpen(false)} /> : null}
     </div>
   );
 }
@@ -198,6 +255,7 @@ function LoggedCard({
   open,
   readOnly,
   onToggle,
+  onClass,
   onMinutes,
   onRemove,
 }: {
@@ -205,6 +263,7 @@ function LoggedCard({
   open: boolean;
   readOnly: boolean;
   onToggle: () => void;
+  onClass: (fields: { minutes: number; intensity: Intensity; focus: Focus[] }) => void;
   onMinutes: (minutes: number) => void;
   onRemove: () => void;
 }) {
@@ -244,7 +303,7 @@ function LoggedCard({
             {row.name}
             {row.removed ? <span className="ml-2 rounded-full border border-line px-2 py-0.5 text-xs font-normal text-muted">removed</span> : null}
           </span>
-          <span className="block text-xs text-muted">Tap to adjust</span>
+          <span className="block text-xs text-muted">{row.classType ? classSummaryLine(entry.intensity, entry.focus) : "Tap to adjust"}</span>
         </span>
         <span className="text-right">
           <span className="block font-mono text-base font-medium">{minutes} min</span>
@@ -288,6 +347,16 @@ function LoggedCard({
             <p className="flex items-center justify-center gap-1.5 text-sm text-muted">
               <Flame aria-hidden size={16} strokeWidth={1.75} />≈ {calories} kcal burned
             </p>
+            {row.classType ? (
+              <ClassFields
+                intensity={entry.intensity ?? "moderate"}
+                focus={entry.focus ?? []}
+                disabled={readOnly}
+                tabbable={open}
+                onIntensity={(intensity) => onClass({ minutes, intensity, focus: entry.focus ?? [] })}
+                onFocus={(focus) => onClass({ minutes, intensity: entry.intensity ?? "moderate", focus })}
+              />
+            ) : null}
             <div className="flex flex-wrap justify-center gap-2">
               {MINUTE_CHIPS.map((m) => (
                 <button

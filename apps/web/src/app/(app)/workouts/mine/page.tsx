@@ -38,6 +38,7 @@ async function Mine() {
                     name: w.name,
                     defaultMinutes: w.defaultMinutes,
                     defaultCalories: w.defaultCalories,
+                    classType: w.classType,
                   }}
                 />
               </li>
