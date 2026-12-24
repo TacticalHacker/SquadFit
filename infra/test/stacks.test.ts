@@ -93,7 +93,7 @@ describe("stacks", () => {
       "GET /me/share/{date}", "PUT /squad/posts/{date}", "DELETE /squad/posts/{date}",
       "GET /me/weight", "POST /me/weight", "DELETE /me/weight/{date}/{entryId}",
       "GET /squad/program", "PUT /me/program", "GET /admin/programs", "POST /admin/programs", "PUT /admin/programs/{programId}",
-      "GET /squad/wrapped"]) {
+      "GET /squad/wrapped", "GET /me/ai-key", "POST /me/ai-key", "DELETE /me/ai-key"]) {
       apiT.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: key });
     }
   });
@@ -102,7 +102,7 @@ describe("stacks", () => {
     const routes = apiT.findResources("AWS::ApiGatewayV2::Route");
     for (const route of Object.values(routes)) {
       const props = route.Properties as { RouteKey: string; AuthorizationType?: string };
-      // /mcp is guarded by an operator-issued bearer key checked in the handler (feature 004, research R2).
+      // /mcp is guarded by the member's bearer key checked in the handler (feature 004, research R2).
       // /public/* serve the landing page: two counts and the rate-limited waitlist (feature 009).
       // /integrations/activity is guarded by the member's Health sync token, checked in the handler (feature 012).
       // GET /public/streak/{shareId} serves only a member's opt-in streak, keyed by a random share id checked in the handler (feature 042).
@@ -111,7 +111,16 @@ describe("stacks", () => {
     }
   });
 
-  it("stays within CloudFormation's 500-resource limit (405: 398 after the Dec 2026 cleanup, +1 for feature 038, +6 for feature 042)", () => {
+  it("serves the API on the custom domain and keeps the execute-api address on", () => {
+    apiT.hasResourceProperties("AWS::ApiGatewayV2::DomainName", { DomainName: "squadfit-api.roshansidequest.com" });
+    apiT.hasResourceProperties("AWS::CertificateManager::Certificate", { DomainName: "squadfit-api.roshansidequest.com", ValidationMethod: "DNS" });
+    apiT.resourceCountIs("AWS::ApiGatewayV2::ApiMapping", 1);
+    const [http] = Object.values(apiT.findResources("AWS::ApiGatewayV2::Api"));
+    expect(http?.Properties.DisableExecuteApiEndpoint).not.toBe(true);
+    apiT.hasOutput("ApiUrl", { Value: "https://squadfit-api.roshansidequest.com" });
+  });
+
+  it("stays within CloudFormation's 500-resource limit (411: 398 after the Dec 2026 cleanup, +1 for feature 038, +6 for feature 042, +6 for feature 043)", () => {
     expect(Object.keys(apiT.toJSON().Resources).length).toBeLessThanOrEqual(500);
   });
 

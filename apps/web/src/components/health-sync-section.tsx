@@ -1,17 +1,17 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { Check, Copy, KeyRound } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import type { StepSettings } from "@calci/shared";
 import { issueHealthToken, revokeHealthToken, saveStepSettings } from "@/server/actions/health";
 import type { ActionState } from "@/server/actions/state";
+import { CopyField } from "./copy-field";
 import {
   Field,
   FormMessage,
   buttonClass,
   dangerLinkClass,
   describedBy,
-  iconButtonClass,
   inputClass,
   noticeErrorClass,
   noticeWarnClass,
@@ -23,39 +23,6 @@ export interface HealthSyncView {
   token: { created: string; lastUsed: string | null } | null;
   lastSync: { when: string; source: string } | null;
   steps: StepSettings;
-}
-
-function CopyButton({ value, label }: { value: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      type="button"
-      aria-label={copied ? "Copied" : label}
-      className={iconButtonClass}
-      onClick={() => {
-        void navigator.clipboard?.writeText(value).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        });
-      }}
-    >
-      {copied ? <Check size={18} strokeWidth={1.75} aria-hidden /> : <Copy size={18} strokeWidth={1.75} aria-hidden />}
-    </button>
-  );
-}
-
-function CopyField({ id, label, value }: { id: string; label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-ink">
-        {label}
-      </label>
-      <div className="flex gap-2">
-        <input id={id} readOnly value={value} className={`${inputClass} font-mono text-sm`} onFocus={(e) => e.currentTarget.select()} />
-        <CopyButton value={value} label={`Copy ${label.toLowerCase()}`} />
-      </div>
-    </div>
-  );
 }
 
 const initialState: ActionState = {};

@@ -20,7 +20,7 @@ const withCors = (r: APIGatewayProxyStructuredResultV2): APIGatewayProxyStructur
   headers: { ...CORS, ...r.headers },
 });
 
-/** POST /mcp: stateless MCP over HTTP. Identity comes only from the operator-issued key (spec FR-001/FR-002). */
+/** POST /mcp: stateless MCP over HTTP. Identity comes only from the member's key (spec FR-001/FR-002). */
 export async function handle(event: APIGatewayProxyEventV2, deps: Deps): Promise<APIGatewayProxyStructuredResultV2> {
   return withCors(await route(event, deps));
 }
