@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ClassTypeSchema } from "./classes";
 import { MAX_CALORIES, MAX_MINUTES, MIN_CALORIES, MIN_MINUTES } from "./calories";
 
 /*
@@ -25,6 +26,8 @@ export const CustomWorkoutInputSchema = z.object({
     .int("Default calories must be a whole number from 1 to 5,000")
     .min(MIN_CALORIES, "Default calories must be a whole number from 1 to 5,000")
     .max(MAX_CALORIES, "Default calories must be a whole number from 1 to 5,000"),
+  /** Feature 041: makes this activity a class (intensity and focus when logged). Absent = not a class. */
+  classType: ClassTypeSchema.optional(),
 });
 export type CustomWorkoutInput = z.infer<typeof CustomWorkoutInputSchema>;
 
