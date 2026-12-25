@@ -397,5 +397,5 @@ AWS runs only in **ap-south-1** (`AWS_REGION` in `infra/lib/config.ts`): CDK sta
 
 - `/settings/lab-results` (link at the top of Settings, view only): `LabResultsView` in `components/lab-results.tsx`, markers grouped by `LAB_SECTION_OF` in `plain.ts` (a new catalogue key needs a section and a one-sentence plain `LAB_NOTE`: what it is, never a verdict; the typecheck enforces both). Rows with 2+ readings are `<details>` with a chart (`LabTrendLine`, `lib/lab-trend.ts`) and every reading; no client JavaScript.
 - `GET /me/lab-results` (Cognito, owner-only, takes no member id) is served by the `me-get` function and returns feature 039's `LabSummary` through the strict `LabResultsSchema`. Nothing new is stored.
-- Show values with `labValue` (3 decimals), never `num` (it rounds 0.94 to 0.9). Changes are neutral: no high/low labels or good/bad colours, since no reference ranges are stored.
+- Show values with `labValue` (3 decimals), never `num` (it rounds 0.94 to 0.9). Each row shows the usual adult range (`LAB_NORMAL`, both sexes where they differ, since the profile has no sex) as text only: the app never compares the value with it, so no high/low labels or good/bad colours.
 - Rollout: API before web. Never log values, marker names or dates.

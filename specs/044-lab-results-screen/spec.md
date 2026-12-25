@@ -15,7 +15,7 @@
 Offered to the member as recommended defaults; they answered with the design request and no objection, so the defaults stand.
 
 - Q: Can tests be added on the screen? → A: No, view only. Reports still come in through the member's connected AI (feature 039).
-- Q: Does the screen mark values high or low? → A: No. SquadFit stores no reference ranges, and they differ by lab, sex and age.
+- Q: Does the screen mark values high or low? → A: No. Usual adult ranges are shown as text (FR-009), but values are never judged: ranges differ by lab, sex and age.
 - Q: Where does it live? → A: Its own page, opened from Settings.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -63,7 +63,8 @@ After a second test, the member sees the change since the previous reading on ea
 - **FR-002**: The page MUST show, for every marker with a reading, the latest value and unit exactly as stored.
 - **FR-003**: With two or more readings, a marker MUST show the change since the previous one, a trend line and, when opened, every reading.
 - **FR-004**: Results MUST be readable only by their owner; no squad, feed, share, public, Wrapped or admin view may include them.
-- **FR-005**: The page MUST NOT label values as high, low, good or bad, and MUST point to the ranges on the member's own report.
+- **FR-005**: The page MUST NOT label values as high, low, good or bad, and MUST say that the range on the member's own report comes first.
+- **FR-009**: Every marker MUST show its usual adult range, for men and women separately where they differ; a ratio with no agreed range says so. (Added after the member asked for normal values.)
 - **FR-006**: The page MUST work at 360 px wide, with a keyboard and with a screen reader.
 - **FR-008**: Every marker and ratio MUST show a short, always visible note saying in everyday words what it is, for someone with no medical background; the note describes the marker, never the member's value.
 - **FR-007**: Values, marker names and dates MUST never be logged.

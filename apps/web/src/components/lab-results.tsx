@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import type { LabResults } from "@calci/shared";
 import { LabTrendLine } from "@/lib/lab-trend";
-import { LAB_COPY, LAB_NOTE, LAB_SECTIONS, LAB_SECTION_OF, labChange, labTests, labValue, shortDate, type LabSection } from "@/lib/plain";
+import { LAB_COPY, LAB_NORMAL, LAB_NOTE, LAB_SECTIONS, LAB_SECTION_OF, labChange, labTests, labValue, shortDate, type LabSection } from "@/lib/plain";
 import { linkClass, secondaryButtonClass } from "./form-bits";
 
 /**
@@ -43,14 +43,17 @@ function TrendLine({ line, allDots = false }: { line: LabTrendLine; allDots?: bo
 }
 
 /** Name and value on one line, then what it means across the full width. */
-function RowText({ label, note, value, unit, older }: { label: string; note: string; value: number; unit?: string; older: string | null }) {
+function RowText({ id, label, value, unit, older }: { id: keyof typeof LAB_NOTE; label: string; value: number; unit?: string; older: string | null }) {
   return (
     <>
       <span className="flex items-baseline justify-between gap-4">
         <span className="min-w-0 font-medium text-ink">{label}</span>
         <Value value={value} {...(unit ? { unit } : {})} />
       </span>
-      <span className="mt-0.5 block max-w-prose text-pretty text-sm leading-relaxed text-ink-2">{note}</span>
+      <span className="mt-0.5 block max-w-prose text-pretty text-sm leading-relaxed text-ink-2">{LAB_NOTE[id]}</span>
+      <span className="mt-1 block text-sm text-muted">
+        {LAB_COPY.normal} <span className="font-medium text-ink">{LAB_NORMAL[id]}</span>
+      </span>
       {older ? <span className="mt-1 block text-sm text-muted">{older}</span> : null}
     </>
   );
@@ -58,7 +61,7 @@ function RowText({ label, note, value, unit, older }: { label: string; note: str
 
 function MarkerRow({ marker, lastDate }: { marker: Marker; lastDate: string | null }) {
   const { key, label, unit, latest, previous, change, points } = marker;
-  const text = <RowText label={label} note={LAB_NOTE[key]} value={latest.value} unit={unit} older={latest.date === lastDate ? null : LAB_COPY.from(latest.date)} />;
+  const text = <RowText id={key} label={label} value={latest.value} unit={unit} older={latest.date === lastDate ? null : LAB_COPY.from(latest.date)} />;
   if (!previous || change === null) return <li className="py-4">{text}</li>;
   const line = new LabTrendLine(points);
   return (
@@ -102,7 +105,7 @@ function RatioRow({ id, ratio, lastDate }: { id: "tcHdl" | "tgHdl"; ratio: LabRe
   if (!ratio) return null;
   return (
     <li className="py-4">
-      <RowText label={LAB_COPY[id]} note={LAB_NOTE[id]} value={ratio.value} older={ratio.date === lastDate ? null : LAB_COPY.from(ratio.date)} />
+      <RowText id={id} label={LAB_COPY[id]} value={ratio.value} older={ratio.date === lastDate ? null : LAB_COPY.from(ratio.date)} />
     </li>
   );
 }

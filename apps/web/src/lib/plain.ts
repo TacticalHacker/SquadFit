@@ -1228,7 +1228,8 @@ export const LAB_COPY = {
   oneTest: "After your next test, each result will show how it changed.",
   tcHdl: "Total cholesterol ÷ HDL",
   tgHdl: "Triglycerides ÷ HDL",
-  ranges: "SquadFit shows your numbers as they are. For what's normal, use the ranges printed on your lab report or ask your doctor.",
+  normal: "Normal:",
+  ranges: "Normal ranges here are a general guide for adults. Labs differ, so go by the range printed on your own report, and ask your doctor about anything outside it.",
   add: "To add or correct a test, give the report to your connected AI.",
   connect: "Connect your AI",
   emptyTitle: "No lab results yet",
@@ -1297,4 +1298,35 @@ export const LAB_NOTE: Record<BiomarkerKey | "tcHdl" | "tgHdl", string> = {
   vitamin_b12: "Helps make red blood cells and keeps your nerves healthy.",
   ferritin: "How much iron your body has stored.",
   total_testosterone: "A hormone that supports muscle, bone and energy.",
+};
+
+/**
+ * Usual adult ranges in the marker's stored unit, shown next to the value and never compared with it. Sources: MedlinePlus
+ * (lipids), ADA (blood sugar), AHA (hs-CRP), ACP/NBME/StatPearls tables and common lab ranges for the rest. Labs differ.
+ */
+export const LAB_NORMAL: Record<BiomarkerKey | "tcHdl" | "tgHdl", string> = {
+  total_cholesterol: "under 200",
+  ldl: "under 100",
+  hdl: "men 40 or more, women 50 or more",
+  non_hdl: "under 130",
+  triglycerides: "under 150",
+  tcHdl: "no standard range",
+  tgHdl: "no standard range",
+  hba1c: "under 5.7",
+  fasting_glucose: "70 to 99",
+  fasting_insulin: "about 2.6 to 25",
+  creatinine: "0.4 to 1.4",
+  blood_urea: "10 to 45",
+  uric_acid: "men 3.5 to 7, women 2.6 to 6",
+  alt_sgpt: "5 to 40",
+  ast_sgot: "5 to 40",
+  tsh: "0.27 to 4.2",
+  t4_total: "5.1 to 14.1",
+  free_t3: "2 to 4.4",
+  free_t4: "0.8 to 1.8",
+  hs_crp: "under 1 is low, 1 to 3 is average",
+  vitamin_d: "20 to 50",
+  vitamin_b12: "200 to 800",
+  ferritin: "men 20 to 250, women 10 to 120",
+  total_testosterone: "men 300 to 1,000, women 18 to 54",
 };
