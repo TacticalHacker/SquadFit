@@ -1,5 +1,5 @@
 import { formatSetShort, isOneArm, variantOf, type SetVariant } from "@calci/shared";
-import type { Club, NotificationView, PointType, RaceCaption, RaceGap, ReactionType, ShareRowDto, SquadFeedItem, TitleId, WrappedRoast, WrappedWeek } from "@calci/shared";
+import type { BiomarkerKey, Club, NotificationView, PointType, RaceCaption, RaceGap, ReactionType, ShareRowDto, SquadFeedItem, TitleId, WrappedRoast, WrappedWeek } from "@calci/shared";
 import type { ClassType, Focus, Intensity } from "@calci/shared";
 
 /**
@@ -1206,3 +1206,95 @@ export const VOICE_COPY = {
 /** What the read-back says after a save: "Zumba, 45 minutes, hard. Saved." */
 export const voiceSavedLine = (name: string, mins: number, intensity: Intensity | null) =>
   `${name}, ${mins} minutes${intensity ? `, ${INTENSITY_LABEL[intensity].toLowerCase()}` : ""}. Saved.`;
+
+// ---------------------------------------------------------------- lab results (feature 044)
+
+/** Lab values keep every stored decimal (0.94 must never read 0.9). */
+const labNf = new Intl.NumberFormat("en", { maximumFractionDigits: 3 });
+export const labValue = (n: number) => labNf.format(n);
+/** "−12 since Aug 19" (with the year when it differs from the latest reading's); neutral on purpose: up is neither good nor bad. */
+export function labChange(change: number, previousDate: string, latestDate: string): string {
+  const sameYear = previousDate.slice(0, 4) === latestDate.slice(0, 4);
+  const day = sameYear ? new Intl.DateTimeFormat("en", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${previousDate}T00:00:00Z`)) : shortDate(previousDate);
+  return change === 0 ? `Same as ${day}` : `${change > 0 ? "+" : "−"}${labValue(Math.abs(change))} since ${day}`;
+}
+export const labTests = (n: number, firstDate: string) => (n === 1 ? "1 test saved" : `${nf.format(n)} tests since ${shortDate(firstDate)}`);
+
+export const LAB_COPY = {
+  title: "Lab results",
+  private: "Only you can see this",
+  latest: "Latest test",
+  from: (date: string) => `From ${shortDate(date)}`,
+  oneTest: "After your next test, each result will show how it changed.",
+  tcHdl: "Total cholesterol ÷ HDL",
+  tgHdl: "Triglycerides ÷ HDL",
+  ranges: "SquadFit shows your numbers as they are. For what's normal, use the ranges printed on your lab report or ask your doctor.",
+  add: "To add or correct a test, give the report to your connected AI.",
+  connect: "Connect your AI",
+  emptyTitle: "No lab results yet",
+  empty: "Give a blood test report to your connected AI and ask it to save the results to SquadFit. They will show up here.",
+} as const;
+
+export const LAB_SECTIONS = {
+  lipids: "Cholesterol and fats",
+  sugar: "Blood sugar",
+  kidneys: "Kidneys and uric acid",
+  liver: "Liver",
+  thyroid: "Thyroid",
+  other: "Vitamins, iron and more",
+} as const;
+export type LabSection = keyof typeof LAB_SECTIONS;
+
+/** Every marker needs a section: a new catalogue key fails the typecheck until it has one. */
+export const LAB_SECTION_OF: Record<BiomarkerKey, LabSection> = {
+  total_cholesterol: "lipids",
+  ldl: "lipids",
+  hdl: "lipids",
+  non_hdl: "lipids",
+  triglycerides: "lipids",
+  hba1c: "sugar",
+  fasting_glucose: "sugar",
+  fasting_insulin: "sugar",
+  creatinine: "kidneys",
+  blood_urea: "kidneys",
+  uric_acid: "kidneys",
+  alt_sgpt: "liver",
+  ast_sgot: "liver",
+  tsh: "thyroid",
+  t4_total: "thyroid",
+  free_t3: "thyroid",
+  free_t4: "thyroid",
+  hs_crp: "other",
+  vitamin_d: "other",
+  vitamin_b12: "other",
+  ferritin: "other",
+  total_testosterone: "other",
+};
+
+/** One plain sentence per marker for someone who has never read a lab report: what it is, never a verdict on the value. */
+export const LAB_NOTE: Record<BiomarkerKey | "tcHdl" | "tgHdl", string> = {
+  total_cholesterol: "All the cholesterol in your blood added together.",
+  ldl: "Often called “bad” cholesterol. Too much can build up in your arteries.",
+  hdl: "Often called “good” cholesterol. It helps carry extra cholesterol away.",
+  non_hdl: "All your cholesterol except the “good” HDL.",
+  triglycerides: "Fat in your blood that your body uses for energy.",
+  tcHdl: "All your cholesterol compared with the “good” kind.",
+  tgHdl: "Fat in your blood compared with “good” cholesterol.",
+  hba1c: "Your average blood sugar over the past 2 to 3 months.",
+  fasting_glucose: "Your blood sugar after a night without food.",
+  fasting_insulin: "The hormone that moves sugar out of your blood, measured before you eat.",
+  creatinine: "Waste from your muscles that your kidneys clear. More muscle can raise it.",
+  blood_urea: "Waste from the protein you eat, cleared by your kidneys.",
+  uric_acid: "Waste from some foods and old cells. Too much can lead to gout.",
+  alt_sgpt: "Shows how your liver is doing. Hard lifting can raise it for a few days.",
+  ast_sgot: "Found in your liver and muscles. Hard lifting can raise it for a few days.",
+  tsh: "The signal that tells your thyroid how much hormone to make.",
+  t4_total: "The main thyroid hormone. It helps set how fast your body uses energy.",
+  free_t3: "The active thyroid hormone, ready for your body to use.",
+  free_t4: "The part of thyroid hormone T4 that your body can use right away.",
+  hs_crp: "A sign of inflammation. A cold or hard training can raise it.",
+  vitamin_d: "Keeps bones and muscles strong. Your skin makes it from sunlight.",
+  vitamin_b12: "Helps make red blood cells and keeps your nerves healthy.",
+  ferritin: "How much iron your body has stored.",
+  total_testosterone: "A hormone that supports muscle, bone and energy.",
+};

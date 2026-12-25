@@ -22,7 +22,7 @@ Features are built only through the Spec Kit skills in `.claude/skills/`:
 | `services/api/src/handlers/*.ts` | One Lambda per file, exporting `handler`. Thin: parse with shared schema → domain → DynamoDB → `json()`. |
 | `packages/shared/src/contracts` | zod request/response schemas (single source of truth for the API). |
 | `packages/shared/src/domain` | Pure, test-first domain logic (scoring, streaks, day boundaries, nudge limits). |
-| `infra/lib` | CDK stacks: `data-stack` (DynamoDB + private avatar bucket), `auth-stack` (Cognito, no self sign-up), `api-stack`. Add a route with `route("<handler-file>", HttpMethod.X, "/path", { write, avatars })` in `api-stack.ts`; routes require a valid Cognito token unless `auth: false`. Serve another route from the same function with `route(...).also(HttpMethod.Y, "/other")` (same integration, auth and one API-scoped permission). **Api stack budget: 411 of CloudFormation's 500 resources** (Dec 2026); a new function costs 6, a route on an existing function 1. All functions log to one CloudWatch group, `/calci/<stage>/api` (one function: Logs Insights `filter @logStream like /<name>/`). |
+| `infra/lib` | CDK stacks: `data-stack` (DynamoDB + private avatar bucket), `auth-stack` (Cognito, no self sign-up), `api-stack`. Add a route with `route("<handler-file>", HttpMethod.X, "/path", { write, avatars })` in `api-stack.ts`; routes require a valid Cognito token unless `auth: false`. Serve another route from the same function with `route(...).also(HttpMethod.Y, "/other")` (same integration, auth and one API-scoped permission). **Api stack budget: 412 of CloudFormation's 500 resources** (Dec 2026); a new function costs 6, a route on an existing function 1. All functions log to one CloudWatch group, `/calci/<stage>/api` (one function: Logs Insights `filter @logStream like /<name>/`). |
 | `infra/scripts/admin.ts` | Operator CLI: `pnpm admin create-user\|reset-password\|list-users`, and `pnpm admin ai-key issue\|revoke <user>` / `ai-key list` for AI client keys. |
 | `apps/web/src/server` | Server-only code: Cognito `fetch` client, cookie helpers, API client (`apiFetch`), session DAL (`getMe`, `requireProfile`), Server Actions. `src/proxy.ts` gates routes and refreshes tokens. |
 
@@ -363,7 +363,7 @@ AWS runs only in **ap-south-1** (`AWS_REGION` in `infra/lib/config.ts`): CDK sta
 
 ## Lab biomarkers (feature 039)
 
-- Private blood test results, **MCP only** (no web screen, no HTTP route, no new function or infra): `log_lab_report` (`{ date, markers: [{ key, value, unit? }] }`, adds/replaces markers on that date's report, others stay), `get_lab_markers` (`{ markers?, since? }`: reports oldest first + summary), `delete_lab_report` (`{ date, markers? }`). `get_full_context` carries `biomarkers` (summary or null).
+- Private blood test results, written through **MCP only** (the member reads them on the feature 044 screen): `log_lab_report` (`{ date, markers: [{ key, value, unit? }] }`, adds/replaces markers on that date's report, others stay), `get_lab_markers` (`{ markers?, since? }`: reports oldest first + summary), `delete_lab_report` (`{ date, markers? }`). `get_full_context` carries `biomarkers` (summary or null).
 - The marker list is code: `MarkerCatalogue` / `MARKER_CATALOGUE` in `packages/shared/src/domain/biomarkers.ts` (key, label, group `core|safety|optional`, one stored unit plus aliases, plausible range for typos, a coach line). Unknown keys (electrolytes, urine, bilirubin, ESR, …), other units (convert first) and values out of range are refused together, naming the marker, never the value. Add a marker = one catalogue row + `BIOMARKER_KEYS` entry.
 - Items `USER#<sub>/LABREPORT#<date>` (`markers` map of key → `{ value, unit }`, `createdAt`, `updatedAt`), no GSI attributes, written with a conditional put on `updatedAt` (one retry). `LabReportService` (`lib/lab-reports.ts`) is the only read/write path; tools in `lib/mcp/lab-reports.ts`.
 - Ratios (TC/HDL, TG/HDL) are never stored: `LabSummaryBuilder` computes them on read from the newest report holding both values.
@@ -392,3 +392,10 @@ AWS runs only in **ap-south-1** (`AWS_REGION` in `infra/lib/config.ts`): CDK sta
 - The prompt is `MusePrompt` (`apps/web/src/lib/muse-prompt.ts`), filled with the username and the URL from the web's `API_URL`. Never put the key in it. Copy controls are shared in `components/copy-field.tsx`.
 - Never log the key.
 - Custom domain: `squadfit-api.roshansidequest.com` (`StageConfig.apiDomain`; certificate, domain and mapping in `api-stack.ts`, DNS in Cloudflare, set to DNS only). The `ApiUrl` output is this address, and `ApiDomainTarget` is the CNAME target. Keep the `execute-api` endpoint enabled: connected clients still use it. Setup: README, "API custom domain".
+
+## Lab results screen (feature 044)
+
+- `/settings/lab-results` (link at the top of Settings, view only): `LabResultsView` in `components/lab-results.tsx`, markers grouped by `LAB_SECTION_OF` in `plain.ts` (a new catalogue key needs a section and a one-sentence plain `LAB_NOTE`: what it is, never a verdict; the typecheck enforces both). Rows with 2+ readings are `<details>` with a chart (`LabTrendLine`, `lib/lab-trend.ts`) and every reading; no client JavaScript.
+- `GET /me/lab-results` (Cognito, owner-only, takes no member id) is served by the `me-get` function and returns feature 039's `LabSummary` through the strict `LabResultsSchema`. Nothing new is stored.
+- Show values with `labValue` (3 decimals), never `num` (it rounds 0.94 to 0.9). Changes are neutral: no high/low labels or good/bad colours, since no reference ranges are stored.
+- Rollout: API before web. Never log values, marker names or dates.

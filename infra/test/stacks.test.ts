@@ -93,7 +93,7 @@ describe("stacks", () => {
       "GET /me/share/{date}", "PUT /squad/posts/{date}", "DELETE /squad/posts/{date}",
       "GET /me/weight", "POST /me/weight", "DELETE /me/weight/{date}/{entryId}",
       "GET /squad/program", "PUT /me/program", "GET /admin/programs", "POST /admin/programs", "PUT /admin/programs/{programId}",
-      "GET /squad/wrapped", "GET /me/ai-key", "POST /me/ai-key", "DELETE /me/ai-key"]) {
+      "GET /squad/wrapped", "GET /me/ai-key", "POST /me/ai-key", "DELETE /me/ai-key", "GET /me/lab-results"]) {
       apiT.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: key });
     }
   });
@@ -120,7 +120,7 @@ describe("stacks", () => {
     apiT.hasOutput("ApiUrl", { Value: "https://squadfit-api.roshansidequest.com" });
   });
 
-  it("stays within CloudFormation's 500-resource limit (411: 398 after the Dec 2026 cleanup, +1 for feature 038, +6 for feature 042, +6 for feature 043)", () => {
+  it("stays within CloudFormation's 500-resource limit (412: 398 after the Dec 2026 cleanup, +1 for feature 038, +6 for feature 042, +6 for feature 043, +1 for feature 044)", () => {
     expect(Object.keys(apiT.toJSON().Resources).length).toBeLessThanOrEqual(500);
   });
 

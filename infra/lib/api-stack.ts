@@ -144,6 +144,8 @@ export class ApiStack extends Stack {
     me.also(HttpMethod.PUT, "/me/notifications/seen");
     // Feature 043: members manage their own AI key.
     for (const method of [HttpMethod.GET, HttpMethod.POST, HttpMethod.DELETE]) me.also(method, "/me/ai-key");
+    // Feature 044: the member's own lab results.
+    me.also(HttpMethod.GET, "/me/lab-results");
     route("me-profile-put", HttpMethod.PUT, "/me/profile", { write: true, avatars: "read" });
     route("me-avatar-put", HttpMethod.PUT, "/me/avatar", { write: true, avatars: "readwrite" });
     route("me-avatar-delete", HttpMethod.DELETE, "/me/avatar", { write: true, avatars: "readwrite" });

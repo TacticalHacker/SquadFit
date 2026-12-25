@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronRight, Shield } from "lucide-react";
+import { ChevronRight, Shield, TestTube } from "lucide-react";
 import { ProfileForm } from "@/components/profile-form";
 import { SquadSettingsForm } from "@/components/squad-settings-form";
 import { FastingSettingsForm } from "@/components/fasting-settings-form";
@@ -15,6 +15,7 @@ import { MusePrompt } from "@/lib/muse-prompt";
 import { apiFetch } from "@/server/api";
 import { PasswordForm } from "./password-form";
 import { BrandLoader } from "@/components/brand";
+import { LAB_COPY } from "@/lib/plain";
 
 export const metadata = { title: "Settings · SquadFit" };
 
@@ -148,6 +149,20 @@ async function AdminLink() {
   );
 }
 
+/** Feature 044: the member's own blood test results. */
+function LabResultsLink() {
+  return (
+    <Link href="/settings/lab-results" className={`flex min-h-12 items-center gap-3 px-4 py-3 text-ink hover:bg-surface-2 active:bg-line ${cardClass}`}>
+      <TestTube aria-hidden size={18} strokeWidth={1.75} className="text-accent" />
+      <span className="flex-1">
+        <span className="block font-medium">{LAB_COPY.title}</span>
+        <span className="block text-sm text-muted">{LAB_COPY.private}</span>
+      </span>
+      <ChevronRight aria-hidden size={18} strokeWidth={1.75} className="text-faint" />
+    </Link>
+  );
+}
+
 export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-10">
@@ -155,6 +170,7 @@ export default function SettingsPage() {
       <Suspense fallback={null}>
         <AdminLink />
       </Suspense>
+      <LabResultsLink />
       <Suspense fallback={<BrandLoader compact />}>
         <ProfileSection />
       </Suspense>
