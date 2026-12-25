@@ -52,7 +52,7 @@ export interface Deps {
   programs: ProgramRepo;
   /** Fasting tracker: manual start/end overrides (fasts are derived on read). */
   fasting: FastingRepo;
-  /** Feature 039: lab reports (owner-only; read and written only through `LabReportService`, MCP only). */
+  /** Feature 039: lab reports (owner-only; read and written only through `LabReportService`). */
   labReports: LabReportRepo;
   /** Feature 042: the member's public streak share link (hash only). */
   streakShares: StreakShareRepo;

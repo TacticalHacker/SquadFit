@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { DateSchema } from "../domain/day";
-import { BIOMARKER_KEYS, MAX_MARKERS_PER_REPORT } from "../domain/biomarkers";
+import { BIOMARKER_GROUPS, BIOMARKER_KEYS, MAX_MARKERS_PER_REPORT } from "../domain/biomarkers";
 
 /**
- * Feature 039 input shapes (MCP only; see specs/039-lab-biomarkers/contracts/mcp.md). Owner-only: these never appear
+ * Feature 039 input shapes (MCP only; see specs/039-lab-biomarkers/contracts/mcp.md) and the feature 044 response. Owner-only: these never appear
  * in squad, public, feed or share responses. Plausible ranges and units are checked by `MarkerCatalogue.validate`.
  */
 
@@ -35,3 +35,27 @@ export const LabDeleteInputShape = {
 };
 export const LabDeleteInputSchema = z.strictObject(LabDeleteInputShape);
 export type LabDeleteInput = z.infer<typeof LabDeleteInputSchema>;
+
+const MarkerPointSchema = z.strictObject({ date: DateSchema, value: z.number() });
+const RatioSchema = z.strictObject({ value: z.number(), date: DateSchema }).nullable();
+
+/** GET /me/lab-results (feature 044): the caller's own `LabSummary`, never anyone else's. */
+export const LabResultsSchema = z.strictObject({
+  reportCount: z.number().int().nonnegative(),
+  firstDate: DateSchema.nullable(),
+  lastDate: DateSchema.nullable(),
+  markers: z.array(
+    z.strictObject({
+      key: BiomarkerKeySchema,
+      label: z.string(),
+      group: z.enum(BIOMARKER_GROUPS),
+      unit: z.string(),
+      latest: MarkerPointSchema,
+      previous: MarkerPointSchema.nullable(),
+      change: z.number().nullable(),
+      points: z.array(MarkerPointSchema).min(1),
+    }),
+  ),
+  ratios: z.strictObject({ tcHdl: RatioSchema, tgHdl: RatioSchema }),
+});
+export type LabResults = z.infer<typeof LabResultsSchema>;

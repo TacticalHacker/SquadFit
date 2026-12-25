@@ -15,7 +15,7 @@ import { describeIssues, fail, stripUnknown, type Tool, type ToolContext, type T
 
 /**
  * Feature 039: the member's own lab reports for their AI agent. Tools never take a user id; values are never logged.
- * Not exposed anywhere else: no squad, board, feed, share or public route reads lab reports.
+ * The only other reader is the owner's own `GET /me/lab-results` (feature 044): no squad, board, feed, share or public route.
  */
 
 /** Builds the service for one call from the call's dependencies. */

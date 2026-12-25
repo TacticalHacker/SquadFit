@@ -9,6 +9,7 @@ import { toOwnProfile } from "../lib/views";
 import { handle as aiKeyDelete } from "./me-ai-key-delete";
 import { handle as aiKeyGet } from "./me-ai-key-get";
 import { handle as aiKeyPost } from "./me-ai-key-post";
+import { handle as labResults } from "./me-lab-results-get";
 import { handle as notifications } from "./me-notifications-get";
 import { handle as seen } from "./me-notifications-seen-put";
 
@@ -29,7 +30,7 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
 }
 
 /**
- * Features 022 and 043: this function also serves the notification and AI key routes (the Api stack is near CloudFormation's
+ * Features 022, 043 and 044: this function also serves the notification, AI key and lab results routes (the Api stack is near CloudFormation's
  * 500-resource limit); each route's logic stays in its own handler file.
  */
 export function route(event: APIGatewayProxyEventV2WithJWTAuthorizer, deps: Deps) {
@@ -44,6 +45,8 @@ export function route(event: APIGatewayProxyEventV2WithJWTAuthorizer, deps: Deps
       return aiKeyPost(event, deps);
     case "DELETE /me/ai-key":
       return aiKeyDelete(event, deps);
+    case "GET /me/lab-results":
+      return labResults(event, deps);
     case "GET /me":
       return handle(event, deps);
     default:
