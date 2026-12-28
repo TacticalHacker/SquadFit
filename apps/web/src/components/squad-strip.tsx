@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useId, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { ChevronDown } from "lucide-react";
 import type { PulseMember, PulseRaid, SquadPulse } from "@calci/shared";
 import { PULSE_COPY, WRAPPED_COPY, raidGainLabel, raidTodayLine, raidTonnesLine, stripSummaryLine, trainedTodayLine, trainingNowLine, stripLeagueLine, pulseProgramLine } from "@/lib/plain";
 import { onSaved } from "@/lib/saved-event";
+import { MemberColors } from "@/lib/member-color";
 import { useWrappedSeen } from "@/lib/wrapped-flags";
 import { answerTrainingPrompt, loadSquadPulse } from "@/server/actions/squad";
 import { Avatar } from "./avatar";
+import { MemberColorsProvider, useMemberColors } from "./member-colors";
 import { chromeButtonClass, linkClass, secondaryButtonClass } from "./form-bits";
 import { RaidSplitBar } from "./raid-split-bar";
 
@@ -174,24 +176,28 @@ function SquadDetails({
   gainKg: number | null;
   onAnswered: () => void;
 }) {
+  // Feature 045: the open strip colours each friend (avatar ring, raid bar) from the members it already has.
+  const colors = useMemo(() => new MemberColors(pulse.members.map((m) => m.userId)), [pulse.members]);
   return (
-    <div id={id} className="flex flex-col gap-2">
-      {showMembers ? <Members members={pulse.members} /> : null}
-      {pulse.league ? (
-        // Feature 026: "#2 this week · 12 behind Amit", or the join line before scoring; opens the league.
-        <Link href="/squad#league" className="inline-flex min-h-8 items-center self-start text-xs font-medium text-ink-2 tabular-nums hover:text-ink">
-          {stripLeagueLine(pulse.league)}
-        </Link>
-      ) : null}
-      {pulse.program ? (
-        // Feature 027: "Day 12 of 30 · one more meal and today counts", or the upcoming teaser; opens the program card.
-        <Link href="/squad#program" className="inline-flex min-h-8 items-center self-start text-xs font-medium text-ink-2 tabular-nums hover:text-ink">
-          {pulseProgramLine(pulse.program)}
-        </Link>
-      ) : null}
-      {pulse.you.askTrainingNow ? <TrainingPrompt onAnswered={onAnswered} /> : null}
-      {pulse.raid ? <RaidPace raid={pulse.raid} gainKg={gainKg} /> : null}
-    </div>
+    <MemberColorsProvider value={colors}>
+      <div id={id} className="flex flex-col gap-2">
+        {showMembers ? <Members members={pulse.members} /> : null}
+        {pulse.league ? (
+          // Feature 026: "#2 this week · 12 behind Amit", or the join line before scoring; opens the league.
+          <Link href="/squad#league" className="inline-flex min-h-8 items-center self-start text-xs font-medium text-ink-2 tabular-nums hover:text-ink">
+            {stripLeagueLine(pulse.league)}
+          </Link>
+        ) : null}
+        {pulse.program ? (
+          // Feature 027: "Day 12 of 30 · one more meal and today counts", or the upcoming teaser; opens the program card.
+          <Link href="/squad#program" className="inline-flex min-h-8 items-center self-start text-xs font-medium text-ink-2 tabular-nums hover:text-ink">
+            {pulseProgramLine(pulse.program)}
+          </Link>
+        ) : null}
+        {pulse.you.askTrainingNow ? <TrainingPrompt onAnswered={onAnswered} /> : null}
+        {pulse.raid ? <RaidPace raid={pulse.raid} gainKg={gainKg} /> : null}
+      </div>
+    </MemberColorsProvider>
   );
 }
 
@@ -201,6 +207,7 @@ function Members({ members }: { members: readonly PulseMember[] }) {
   const trained = members.filter((m) => m.trainedToday).length;
   const now = members.filter((m) => m.trainingNow && !m.isYou);
   const nowLine = trainingNowLine(now.map((m) => m.displayName));
+  const colors = useMemberColors();
 
   return (
     <div className="flex flex-col gap-1">
@@ -213,11 +220,11 @@ function Members({ members }: { members: readonly PulseMember[] }) {
                 aria-label={memberLabel(m)}
                 className="relative grid min-h-11 min-w-11 place-items-center rounded-full"
               >
-                {/* Trained: a full-strength turmeric ring. Not yet: no ring, faded and grey. */}
+                {/* Trained: a full-strength ring in the friend's own colour (feature 045; accent without one). Not yet: no ring, faded and grey. */}
                 {m.trainedToday || m.trainingNow ? (
                   <span
                     aria-hidden
-                    className={`absolute inset-[3px] rounded-full border-[2.5px] border-accent ${m.trainingNow ? "training-ring" : ""}`}
+                    className={`absolute inset-[3px] rounded-full border-[2.5px] ${colors.borderClass(m.userId) ?? "border-accent"} ${m.trainingNow ? "training-ring" : ""}`}
                   />
                 ) : null}
                 <span className={m.trainedToday || m.trainingNow ? "" : "opacity-45 grayscale"}>

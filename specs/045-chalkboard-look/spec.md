@@ -72,7 +72,8 @@ on its box.
 ### User Story 4 - Know who's who at a glance (Priority: P2)
 
 Each squad friend has their own colour, the same everywhere they appear (avatar ring, raid bar segment, squad
-strip). It is worked out from their member id on the phone, so nothing new is stored or sent.
+strip). It is worked out on the phone from the members the page already has (sorted by id, six colours), so nothing
+new is stored or sent. Part 5 colours the open Workouts squad strip; the Squad page follows in part 7.
 
 **Acceptance Scenarios**:
 
@@ -93,7 +94,7 @@ ember with the number in the condensed face, logged exercises with chalk ticks.
   points, privacy or any API. No new data is stored.
 - **FR-002**: Colours only through tokens in `globals.css`. The chalk tokens apply when the app shell is on the page
   (`:root:has(.theme-chalk)`), so `/wrapped` and the public pages keep the Training Log tokens.
-- **FR-003**: New tokens `--ember`, `--ember-soft`, `--ember-fill`, `--on-ember-fill` (streaks and PRs only) and member colours `--member-1..8`.
+- **FR-003**: New tokens `--ember`, `--ember-soft`, `--ember-fill`, `--on-ember-fill` (streaks and PRs only) and member colours `--member-1..6`.
   Lime (`--accent-fill`) marks only what is tappable or selected. `--success` is chalk.
 - **FR-004**: Barlow Condensed (600, 700, 800) is loaded only by the app shell; body text stays IBM Plex Sans.
 - **FR-005**: Tap targets at least 44 px; text at least 4.5:1 against its background in both modes.

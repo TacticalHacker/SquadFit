@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useState, type ReactNode } from "react";
 import type { RaidSegment, RaidSplit } from "@calci/shared";
 import { raidOthers, raidSegment } from "@/lib/plain";
 import { Avatar } from "./avatar";
+import { useMemberColors } from "./member-colors";
 
 const SHADES = ["bg-raid-1", "bg-raid-2", "bg-raid-3"] as const;
 /** Workouts strip (compact): you in turmeric, everyone else in neutral shades. */
@@ -41,6 +42,8 @@ export function RaidSplitBar({
   compact?: boolean;
 }) {
   const segments = byKg(split.segments);
+  // Feature 045: each friend's own colour where the page provides them; you stay lime. Without a provider: as before.
+  const colors = useMemberColors();
   const { othersKg } = split;
   const scale = Math.max(totalKg, targetKg);
   const [open, setOpen] = useState<string | null>(null);
@@ -71,7 +74,7 @@ export function RaidSplitBar({
             <div
               key={p.seg.userId}
               aria-hidden
-              className={`absolute inset-y-0 transition-[width] duration-500 ${p.seg.isYou ? "bg-accent-fill" : OTHER_SHADES[p.index % OTHER_SHADES.length]}`}
+              className={`absolute inset-y-0 transition-[width] duration-500 ${p.seg.isYou ? "bg-accent-fill" : (colors.fillClass(p.seg.userId) ?? OTHER_SHADES[p.index % OTHER_SHADES.length])}`}
               style={{ left: `${p.left}%`, width: `max(${MIN_SEGMENT}, calc(${p.width}% - 2px))` }}
             />
           ))}
@@ -94,7 +97,7 @@ export function RaidSplitBar({
               className="absolute inset-y-0 flex touch-manipulation gap-0.5"
               style={{ left: `${p.left}%`, width: `max(${MIN_SEGMENT}, calc(${p.width}% - 2px))` }}
             >
-              <Plates count={plateCount(p.width, barPx)} className={`${p.shade} ${p.seg.isYou ? "border-ink border-[1.5px]" : "border-line-strong"}`} />
+              <Plates count={plateCount(p.width, barPx)} className={`${(p.seg.isYou ? null : colors.fillClass(p.seg.userId)) ?? p.shade} ${p.seg.isYou ? "border-ink border-[1.5px]" : "border-line-strong"}`} />
             </button>
           ))}
           {others ? (
