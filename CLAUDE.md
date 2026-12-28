@@ -343,7 +343,7 @@ AWS runs only in **ap-south-1** (`AWS_REGION` in `infra/lib/config.ts`): CDK sta
 - The full raid card draws a barbell (`Barbell`, `RaidBarbell` in `raid-split-bar.tsx`): plates in the split's order (most kg first), about one per 14 px. The same split rules apply, and the Workouts strip keeps the thin `compact` bar.
 - Feed session cards lead with their first PR; every PR is still listed when the card opens.
 - Gym list: the day's logged and drafted exercises are on the Today card (feature 045; a "Today" muscle tab did this before). The set sheet has an "Add set" button under the rows.
-- Food: "Add food" and "Add photo" open in a `BottomSheet` (`inSheet` on both panels); empty meals are one line.
+- Food: "Add food" and "Add photo" open in a `BottomSheet` (`inSheet` on both panels); empty meals are one line. Feature 045 (in the mockups' card style; there is no Food mockup): the ledger is calories left in big condensed numbers over one thick bar, then tiles for eaten / burned / net and for protein (filling toward its target), carbs and fat; **Add food** is the screen's one big lime button; each meal is one card with a condensed heading, and an empty meal is just that line ("Nothing logged").
 
 ## Fasting tracker
 

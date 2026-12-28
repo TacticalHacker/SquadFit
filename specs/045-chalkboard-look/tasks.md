@@ -16,9 +16,9 @@ Each part is its own PR, stacked on the one before. None is merged before Wrappe
 - [x] T008a PR 7, Squad page: friend colours (`RosterColorsProvider`), condensed headings, ranks and points, ember leader. The Wrapped card stays first and unchanged.
 - [x] T008b PR 8, tabs: Workouts, Food, Squad, You (`/you` opens your own profile; its own PR).
 - [x] T009 Fix the three phone bugs (jammed ••• and ✕, double avatars on the squad strip, page stuck after nested sheets): PR 49.
-- [ ] T010 Match the mockup layouts, one PR per screen, each with a preview rendered from the app's own code:
+- [x] T010 Match the mockup layouts, one PR per screen, each with a preview rendered from the app's own code:
   - [x] T010a Set logger: header, Last time / Best tiles, weight and reps cards, set tiles, 76 px Log button, PR hint and banner.
   - [x] T010b Workouts: date heading, streak pill, day tiles, Today card, resume button, stat tiles.
   - [x] T010c Squad: heading, week switch, squad goal bar, leaderboard rows, feed cards.
   - [x] T010d You: heading, streak card, week rings, PR list.
-  - [ ] T010e Food.
+  - [x] T010e Food: calories-left card, tiles, Add food button, one card per meal.

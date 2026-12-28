@@ -147,6 +147,12 @@ ember with the number in the condensed face, logged exercises with chalk ticks.
 - "Your squad colour" isn't shown: the profile page doesn't load the squad roster.
 - The Wrapped "Remind me" card is left out: there's no reminder feature, and Wrapped stays as it is.
 
+### Food: no mockup screen
+
+- Food follows the mockups' card style (big condensed numbers, tiles, one lime button, one card per meal). Every part
+  of the page stays: fasting card, targets prompt, pending photo note, the add sheets, entry editing, macro rings,
+  My foods and the fasting link.
+
 ## Out of scope (in the mockups, not in the app)
 
 - Leaderboard volume (kg) column and a month view: constitution VI forbids per-member kg outside a raid, and the

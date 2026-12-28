@@ -29,7 +29,7 @@ import { FoodAddPanel } from "./food-add-panel";
 import { Camera, Minus, Plus } from "lucide-react";
 import { FoodLedgerCard } from "./food-ledger";
 import { FastingCard } from "./fasting-card";
-import { badgeClass, buttonClass, cardClass, dangerLinkClass, iconButtonClass, inputClass, noticeErrorClass, noticeWarnClass, secondaryButtonClass } from "./form-bits";
+import { badgeClass, buttonClass, dangerLinkClass, iconButtonClass, inputClass, noticeErrorClass, noticeWarnClass } from "./form-bits";
 import { PhotoAddPanel } from "./photo-add-panel";
 import { PhotoEntryRow } from "./photo-entry";
 import { MealCard, MealItemsSheet } from "./meal-card";
@@ -174,21 +174,22 @@ export function FoodScreen({
       </div>
 
       {!readOnly ? (
+        // Feature 045: the one big lime button of the screen, like Workouts' carry-on button.
         <div className="grid grid-cols-[1fr_auto] gap-2">
           <button
             type="button"
             onClick={() => openPanel(null)}
-            className={`min-h-12 text-base ${buttonClass}`}
+            className="flex min-h-16 touch-manipulation items-center justify-center gap-2 rounded-card bg-accent-fill px-5 font-display text-2xl font-extrabold tracking-wide text-on-accent-fill uppercase transition-colors duration-150 active:bg-accent-fill-hover active:duration-0"
           >
-            <Plus aria-hidden size={18} strokeWidth={1.75} />
+            <Plus aria-hidden size={24} strokeWidth={2.5} />
             Add food
           </button>
           <button
             type="button"
             onClick={() => openPanel(null, "photo")}
-            className={`min-h-12 px-5 text-base ${secondaryButtonClass}`}
+            className="flex min-h-16 touch-manipulation items-center justify-center gap-2 rounded-card bg-surface px-5 text-base font-semibold text-ink transition-colors duration-150 active:bg-press active:duration-0"
           >
-            <Camera aria-hidden size={18} strokeWidth={1.75} className="text-muted" />
+            <Camera aria-hidden size={20} strokeWidth={1.75} className="text-muted" />
             Add photo
           </button>
         </div>
@@ -225,13 +226,14 @@ export function FoodScreen({
       ) : null}
 
       {optimistic.meals.map((group) => (
-        <section key={group.meal} aria-labelledby={`meal-${group.meal}`}>
-          <div className="mb-1 flex items-center justify-between">
-            <h2 id={`meal-${group.meal}`} className="eyebrow">
+        // Feature 045: each meal is one card with a condensed heading; an empty meal is just its heading line.
+        <section key={group.meal} aria-labelledby={`meal-${group.meal}`} className="flex flex-col rounded-card bg-surface px-4 py-1">
+          <div className="flex min-h-12 items-center justify-between gap-2">
+            <h2 id={`meal-${group.meal}`} className="font-display text-xl font-extrabold uppercase">
               {MEAL_LABEL[group.meal]}
             </h2>
-            <span className="flex items-center gap-1 text-sm text-muted">
-              {group.subtotal} kcal
+            <span className="-mr-2 flex items-center gap-1 text-sm text-muted">
+              {group.entries.length === 0 ? <span>Nothing logged</span> : <span><span className="num text-lg text-ink">{group.subtotal}</span> kcal</span>}
               {!readOnly ? (
                 <button
                   type="button"
@@ -246,10 +248,8 @@ export function FoodScreen({
               ) : null}
             </span>
           </div>
-          {group.entries.length === 0 ? (
-            <p className="border-b border-line pb-2 text-sm text-muted">Nothing logged</p>
-          ) : (
-            <ul className={`divide-y divide-line overflow-hidden ${cardClass}`}>
+          {group.entries.length === 0 ? null : (
+            <ul className="-mx-4 divide-y divide-line border-t border-line">
               {group.entries.map((entry) =>
                 entry.photo ? (
                   <PhotoEntryRow
