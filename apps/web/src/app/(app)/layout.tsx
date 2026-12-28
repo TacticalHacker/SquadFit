@@ -132,7 +132,7 @@ async function Shell({ children }: { children: ReactNode }) {
             </span>
           </div>
           <nav aria-label="Main" className="hidden sm:block">
-            <NavLinks />
+            <NavLinks youId={userId || null} />
           </nav>
           <span className="-mr-1.5 ml-auto hidden items-center gap-1 sm:flex">
             <NotificationsLink unread={unreadNotifications} />
@@ -142,7 +142,7 @@ async function Shell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <div className={contentClass}>{children}</div>
-      <BottomNav />
+      <BottomNav youId={userId || null} />
     </LeagueBadgesProvider>
   );
 }

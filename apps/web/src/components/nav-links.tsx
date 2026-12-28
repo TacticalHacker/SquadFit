@@ -3,46 +3,69 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { Dumbbell, Users, Utensils, type LucideIcon } from "lucide-react";
+import { Dumbbell, UserRound, Users, Utensils, type LucideIcon } from "lucide-react";
 
-const LINKS: readonly { href: string; match: string; label: string; icon: LucideIcon }[] = [
+type Tab = "workouts" | "food" | "squad" | "you";
+
+const LINKS: readonly { tab: Tab; href: string; label: string; icon: LucideIcon }[] = [
   // Opens the Gym tab by default; stays highlighted on every /workouts page.
-  { href: "/workouts/gym", match: "/workouts", label: "Workouts", icon: Dumbbell },
-  { href: "/food", match: "/food", label: "Food", icon: Utensils },
-  { href: "/squad", match: "/squad", label: "Squad", icon: Users },
+  { tab: "workouts", href: "/workouts/gym", label: "Workouts", icon: Dumbbell },
+  { tab: "food", href: "/food", label: "Food", icon: Utensils },
+  { tab: "squad", href: "/squad", label: "Squad", icon: Users },
+  // Feature 045: your own profile (via /you) and Settings.
+  { tab: "you", href: "/you", label: "You", icon: UserRound },
 ];
 
-const isActive = (pathname: string, match: string) => pathname === match || pathname.startsWith(`${match}/`);
+const under = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
+
+/**
+ * Which tab a path belongs to. Your own profile (`/squad/<your id>`) and Settings are You; every other /squad page is
+ * Squad. `youId` is null while the session loads, so your profile then reads as Squad until it arrives.
+ */
+class TabMatcher {
+  constructor(private readonly youId: string | null) {}
+
+  activeTab(pathname: string): Tab | null {
+    if (under(pathname, "/workouts")) return "workouts";
+    if (under(pathname, "/food")) return "food";
+    if (under(pathname, "/you") || under(pathname, "/settings")) return "you";
+    if (this.youId && under(pathname, `/squad/${this.youId}`)) return "you";
+    if (under(pathname, "/squad")) return "squad";
+    return null;
+  }
+}
 
 /**
  * The path isn't known while a dynamic route is prerendered (the loading header draws these tabs then),
  * so both navs show with no tab active until it is.
  */
-function WithPathname({ tabs: Tabs }: { tabs: (props: { pathname: string }) => React.ReactNode }) {
-  return <Tabs pathname={usePathname()} />;
+type TabsProps = { active: Tab | null };
+
+function WithPathname({ tabs: Tabs, matcher }: { tabs: (props: TabsProps) => React.ReactNode; matcher: TabMatcher }) {
+  return <Tabs active={matcher.activeTab(usePathname())} />;
 }
 
-const withPathname = (tabs: (props: { pathname: string }) => React.ReactNode) => (
-  <Suspense fallback={tabs({ pathname: "" })}>
-    <WithPathname tabs={tabs} />
+const withPathname = (tabs: (props: TabsProps) => React.ReactNode, youId: string | null) => (
+  <Suspense fallback={tabs({ active: null })}>
+    <WithPathname tabs={tabs} matcher={new TabMatcher(youId)} />
   </Suspense>
 );
 
-/** Tab-style links in the header (wider screens). */
-export function NavLinks() {
-  return withPathname(HeaderTabs);
+/** Tab-style links in the header (wider screens). `youId`: your user id, so your own profile lights up You. */
+export function NavLinks({ youId = null }: { youId?: string | null }) {
+  return withPathname(HeaderTabs, youId);
 }
 
-/** Phones: the same three tabs fixed at the bottom, in thumb reach. */
-export function BottomNav() {
-  return withPathname(BottomTabs);
+/** Phones: the same four tabs fixed at the bottom, in thumb reach. */
+export function BottomNav({ youId = null }: { youId?: string | null }) {
+  return withPathname(BottomTabs, youId);
 }
 
-function HeaderTabs({ pathname }: { pathname: string }) {
+function HeaderTabs({ active: current }: TabsProps) {
   return (
     <ul className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1">
       {LINKS.map((l) => {
-        const active = isActive(pathname, l.match);
+        const active = current === l.tab;
         return (
           <li key={l.href} className="shrink-0">
             <Link
@@ -61,12 +84,12 @@ function HeaderTabs({ pathname }: { pathname: string }) {
   );
 }
 
-function BottomTabs({ pathname }: { pathname: string }) {
+function BottomTabs({ active: current }: TabsProps) {
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] sm:hidden">
-      <ul className="mx-auto grid max-w-2xl grid-cols-3">
-        {LINKS.map(({ href, match, label, icon: Icon }) => {
-          const active = isActive(pathname, match);
+      <ul className="mx-auto grid max-w-2xl grid-cols-4">
+        {LINKS.map(({ tab, href, label, icon: Icon }) => {
+          const active = current === tab;
           return (
             <li key={href}>
               <Link

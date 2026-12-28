@@ -337,7 +337,7 @@ AWS runs only in **ap-south-1** (`AWS_REGION` in `infra/lib/config.ts`): CDK sta
 
 ## Squad and logging UI refresh
 
-- Phones get a fixed bottom tab bar (`BottomNav` in `components/nav-links.tsx`); the header tabs show from `sm` up. The app layout pads the bottom for it, and the `Toast` sits above it. Bottom sheets are `<dialog>`s, so they cover it.
+- Phones get a fixed bottom tab bar (`BottomNav` in `components/nav-links.tsx`); the header tabs show from `sm` up. Feature 045 (part 8): four tabs, Workouts, Food, Squad and **You**. You links to `/you` (`app/(app)/you/page.tsx`, redirects to your own `/squad/<id>`, or `/settings` without an id) and is the active tab on your own profile and on Settings (`TabMatcher`, given `youId` by the app layout); every other `/squad` page is Squad. The header's bell, settings and avatar stay. The app layout pads the bottom for it, and the `Toast` sits above it. Bottom sheets are `<dialog>`s, so they cover it.
 - `/squad` order: prompts/hidden notice → `SquadToday` (who trained today, from `GET /squad/pulse`; no new route) → `LeagueBoard` with points bars and the `RivalCard` inside it (`embedded`) → `ProgramCard` → `RaidCard` → feed → weight card → `TitleRace`. The page `<h1>` is screen-reader only.
 - The full raid card draws a barbell (`Barbell`, `RaidBarbell` in `raid-split-bar.tsx`): plates in the split's order (most kg first), about one per 14 px. The same split rules apply, and the Workouts strip keeps the thin `compact` bar.
 - Feed session cards lead with their first PR; every PR is still listed when the card opens.

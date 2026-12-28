@@ -23,7 +23,8 @@ on the new UI".
   Dec 30 deploy, because deploys run from `main`.
 - Q: Logged sets were green; lime is now the tap colour. → A (default, Roshan didn't pick): logged sets are **chalk**
   (white on dark, graphite on light), so lime only ever means "tap this".
-- Q: Tabs? → A (default): keep **Workouts, Food, Squad** for now. Today / Squad / You is part 8, later.
+- Q: Tabs? → A: Roshan, Dec 28: "Add You tab". Part 8 makes them **Workouts, Food, Squad, You**; You opens your own
+  profile (streak, PRs, history) and covers Settings. Food keeps its tab.
 - Q: The PR moment breaks "no scale animations". → A (default): allowed for this one moment only: a short chalk
   burst on the PR set, none at all with reduced motion.
 - Q: Mockup parts the app doesn't have? → A: Not built (see "Out of scope"). Every feature the touched screens
@@ -109,7 +110,7 @@ ember with the number in the condensed face, logged exercises with chalk ticks.
 - A squad goal counted in workouts, a squad name, a named day ("Push day") with a planned set count: none exist.
 - A Wrapped "Remind me" on a You page: no such feature, and it would touch Wrapped.
 - A theme toggle: the app follows the phone setting.
-- Tabs Today / Squad / You and the Squad page redesign: parts 7 and 8, after Wrapped.
+- A Today tab that merges Workouts and Food: Food keeps its own tab (part 8 adds You instead).
 
 ## Success Criteria
 
