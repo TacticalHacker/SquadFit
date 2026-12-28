@@ -284,6 +284,7 @@ AWS runs only in **ap-south-1** (`AWS_REGION` in `infra/lib/config.ts`): CDK sta
 - Gym tab order (list first, Product Principle 1): DayNav (compact streak pill; hidden when the API sends no streak) → DayStrip (hidden when `/workouts/summary` fails) → SquadStrip (folded line) → `GymScreen` (Gym | Activities tabs passed in as `tabs`, today's stats, Repeat icon, Share icon) → muscle map (hidden until a set is logged, then a chip row with an expand chevron; choice kept per day at `sf:musclemap:v1:<date>`) → sticky slim search + underline muscle tabs → list (logged first) → the draft-review line → PulseBar. No Recent row (dropped by the spec).
 - "Repeat last session" is a circular-arrow icon left of Share, shown only on today with no logs; it opens a confirm sheet (exercise list + **Add**). Session choice is browser-only (`lib/gym-repeat.ts` `pickRepeatSession`, from each exercise's `last`). Add writes unticked **drafts** (`saveDraft`), so nothing reaches the server, the raid or boards until a set is ticked and saved.
 - `PulseRaid.pace` (0–1, `raidPace`) draws the pace tick on the strip's raid bar.
+- Chalk look (feature 045): the DayNav date is `font-display`; a live streak pill is ember (`bg-ember-soft text-ember`, the day count in `num`; at risk stays `warning`, ended stays neutral); DayStrip day numbers are `num` and a goal-met day's dot is `bg-ember-fill` (the selected day keeps the lime dot); the gym tab's day totals are `num`; exercise names are semibold and a done exercise's summary is chalk (`text-success`).
 
 ## Unticked sets (feature 025)
 

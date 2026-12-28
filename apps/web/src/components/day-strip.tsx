@@ -35,7 +35,7 @@ export function DayStrip({
               >
                 <span className="text-[0.6875rem] uppercase tracking-[0.06em] text-muted">{weekday.format(at)}</span>
                 <span
-                  className={`text-base font-semibold leading-none ${
+                  className={`num text-xl ${
                     isToday && !isCurrent ? "underline decoration-accent-fill decoration-2 underline-offset-4" : ""
                   }`}
                 >
@@ -44,7 +44,8 @@ export function DayStrip({
                 <span
                   aria-hidden="true"
                   className={`size-1.5 rounded-full ${
-                    isCurrent && active ? "bg-accent-fill" : goal ? "bg-ink-2" : active ? "bg-faint" : "border border-line-strong"
+                    // Feature 045: a goal-met day is ember (it counts toward the streak); the selected day keeps the lime dot.
+                    isCurrent && active ? "bg-accent-fill" : goal ? "bg-ember-fill" : active ? "bg-faint" : "border border-line-strong"
                   }`}
                 />
               </Link>

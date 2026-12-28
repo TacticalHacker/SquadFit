@@ -31,7 +31,8 @@ export function DayNav({
         <ChevronLeft aria-hidden size={20} strokeWidth={1.75} />
       </Link>
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-lg font-semibold sm:text-2xl">{label}</h1>
+        {/* Feature 045: the date in the condensed face, like a heading chalked on the board. */}
+        <h1 className="truncate font-display text-[1.375rem] leading-7 font-bold tracking-normal sm:text-3xl">{label}</h1>
         {isToday ? null : (
           <Link href={basePath} className={`text-xs ${linkClass}`}>
             Back to today
@@ -50,28 +51,33 @@ export function DayNav({
 
 /**
  * "9-day streak · 2/4" (below 360 px: "9d · 2/4"); copper "9 days · 2 more by Sun" when at risk;
- * "Streak ended at 8 days" until the next log. Borderless, surface-1 fill.
+ * "Streak ended at 8 days" until the next log. Borderless. Feature 045: a live streak is ember (ember-soft fill) with the
+ * day count in the condensed face; at risk stays the warning tone, an ended one neutral.
  */
 function StreakPill({ streak }: { streak: Streak | null }) {
   // null = the API sent no streak (not deployed yet, or no profile): unknown, so claim nothing.
   if (!streak) return null;
   const alive = streak.currentDays > 0;
   const needed = Math.max(0, streak.target - streak.weekDays);
-  const tone = streak.atRisk ? "bg-warning/10 text-warning" : alive ? "bg-surface-1 text-ink" : "bg-surface-1 text-muted";
+  const tone = streak.atRisk ? "bg-warning/10 text-warning" : alive ? "bg-ember-soft text-ember" : "bg-surface-1 text-muted";
   const week = streak.atRisk ? moreBySun(needed) : weekFraction(streak.weekDays, streak.target);
   return (
     <p
       className={`flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium tabular-nums sm:text-sm ${tone}`}
       title={`Workout days in a row of weeks with at least ${streak.target} workout days. This week: ${streak.weekDays} of ${streak.target}.`}
     >
-      <Flame aria-hidden size={16} strokeWidth={1.75} className={streak.atRisk ? "" : alive ? "text-accent" : ""} />
+      <Flame aria-hidden size={16} strokeWidth={1.75} />
       {alive ? (
         streak.atRisk ? (
           <span>{streakDaysValue(streak.currentDays)}</span>
         ) : (
           <>
-            <span className="min-[360px]:hidden">{streak.currentDays}d</span>
-            <span className="max-[359px]:hidden">{streak.currentDays}-day streak</span>
+            <span className="min-[360px]:hidden">
+              <span className="num text-base">{streak.currentDays}</span>d
+            </span>
+            <span className="max-[359px]:hidden">
+              <span className="num text-base">{streak.currentDays}</span>-day streak
+            </span>
           </>
         )
       ) : (

@@ -11,6 +11,6 @@ Each part is its own PR, stacked on the one before. None is merged before Wrappe
 - [x] T004 PR 4, PR moment: ember PR badge, `ChalkBurst` on the logged PR set (`prefers-reduced-motion`: none).
 - [x] T005 PR 5, member colours: `memberColor(userId)` (`apps/web/src/lib/member-color.ts`), avatar ring, raid bar and squad
   strip; hidden members stay "Others".
-- [ ] T006 PR 6, Workouts list: ember streak pill, condensed totals, chalk ticks on logged rows.
+- [x] T006 PR 6, Workouts list: ember streak pill, condensed totals, chalk ticks on logged rows.
 - [ ] T007 Check on a phone at 360 and 402 px, light and dark (Roshan, on `pnpm dev`).
 - [ ] T008 Later: Squad page (part 7) and tabs (part 8), after Wrapped.

@@ -269,8 +269,9 @@ export function GymScreen({
         <div className="flex items-center gap-2">
           {tabs}
           <p className="ml-auto min-w-0 truncate text-xs text-muted">
-            {isToday ? "Today" : "This day"} <span className="font-semibold text-ink">{view.summary.totalMinutes}m</span> ·{" "}
-            <span className="font-semibold text-ink">{view.summary.totalCalories}</span> kcal
+            {/* Feature 045: the day's totals in the condensed face. */}
+            {isToday ? "Today" : "This day"} <span className="num text-lg text-ink">{view.summary.totalMinutes}m</span> ·{" "}
+            <span className="num text-lg text-ink">{view.summary.totalCalories}</span> kcal
           </p>
           {repeat && !repeatPending ? (
             <button

@@ -65,13 +65,14 @@ export function ExerciseList({
                 className="flex min-h-14 min-w-0 flex-1 touch-manipulation items-center gap-3 rounded-md px-2 py-2 text-left transition-colors duration-150 hover:bg-press active:bg-press active:duration-0"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{e.name}</span>
+                  <span className="block truncate font-semibold">{e.name}</span>
                   <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
                     {showGroup ? <span>{MUSCLE_GROUP_LABELS[e.group]}</span> : null}
                     {!e.isBuiltIn ? <span>Yours</span> : null}
                     {unticked > 0 ? (
                       <span className="font-medium text-warning">{notTickedLabel(unticked)}</span>
                     ) : done ? (
+                      // Feature 045: `success` is chalk now, so a done exercise reads as chalked off (no green).
                       <span className="inline-flex items-center gap-1 font-medium text-success">
                         <Check aria-hidden size={14} strokeWidth={1.75} />
                         {gymEntrySummary(logged)} · {logged.calories} kcal
