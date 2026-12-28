@@ -137,6 +137,16 @@ ember with the number in the condensed face, logged exercises with chalk ticks.
   and reactions on every feed item stay.
 - The per-row points bars are gone (the goal bar is the one bar in the mockup).
 
+### You: kept from the app, not in the mockup
+
+- The You tab is your own profile, so friends' profiles get the same layout with their name as the heading.
+- Weight lifted this week, club badges, crowns and titles, raids and programs cleared, the sharing settings link, the
+  12-week heatmap, the steps chart, your weight card and the activity timeline follow the three cards.
+- The rings show this week's workout days and, when you share steps, average steps. Protein isn't on profiles (it
+  belongs to Food and to nutrition sharing), so there is no protein ring.
+- "Your squad colour" isn't shown: the profile page doesn't load the squad roster.
+- The Wrapped "Remind me" card is left out: there's no reminder feature, and Wrapped stays as it is.
+
 ## Out of scope (in the mockups, not in the app)
 
 - Leaderboard volume (kg) column and a month view: constitution VI forbids per-member kg outside a raid, and the

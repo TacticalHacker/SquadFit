@@ -459,6 +459,24 @@ export const SQUAD_PAGE_COPY = {
   workoutDays: (n: number) => `${n} workout ${n === 1 ? "day" : "days"}`,
 } as const;
 
+/** Feature 045 (You mockup): the profile's streak card, week rings and PR list. */
+export const PROFILE_COPY = {
+  you: "You",
+  since: (date: string) => `Member since ${date}`,
+  streakTitle: "Workout-day streak",
+  best: (n: number) => `Best is ${plural(n, "day")}.`,
+  keepGoing: (needed: number) => `${plural(needed, "more workout day", "more workout days")} this week keeps it going.`,
+  weekDone: "This week's target is done.",
+  ended: (n: number) => `Your streak ended at ${plural(n, "day")}. A workout starts a new one.`,
+  none: "A workout starts your streak.",
+  weekOf: (days: number, target: number) => `${days} of ${target} days this week`,
+  thisWeek: "This week",
+  workoutDays: "Workout days",
+  stepsADay: (goal: number) => `Steps a day, last 7 days · goal ${nf.format(goal)}`,
+  prs: "PRs",
+  noPrs: "No lifts logged yet.",
+} as const;
+
 // ---------------------------------------------------------------- squad on Workouts (feature 023)
 
 export const PULSE_COPY = {

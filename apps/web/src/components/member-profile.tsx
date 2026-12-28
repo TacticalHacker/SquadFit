@@ -1,20 +1,7 @@
-import { withVariant } from "@calci/shared";
 import Link from "next/link";
 import { CalendarCheck, Crown, Settings, Trophy } from "lucide-react";
 import type { MemberProfile as Profile } from "@calci/shared";
-import {
-  INFO,
-  crownsLine,
-  estMax,
-  heaviestLift,
-  kg,
-  profileProgramLine,
-  programsClearedLabel,
-  raidsClearedLabel,
-  streakDaysValue,
-  weekCompare,
-  workoutsThisWeek,
-} from "@/lib/plain";
+import { INFO, PROFILE_COPY, crownsLine, kg, profileProgramLine, programsClearedLabel, raidsClearedLabel, weekCompare } from "@/lib/plain";
 import { Avatar } from "./avatar";
 import { ClubBadge } from "./club-badge";
 import { InfoTip } from "./info-tip";
@@ -22,35 +9,31 @@ import { cardClass, linkClass } from "./form-bits";
 import { Heatmap } from "./heatmap";
 import { TitleChips } from "./league-board";
 import { StepsChart } from "./steps-chart";
+import { PrList, StreakHero, WeekRings } from "./profile-cards";
 
 const shortDate = (d: string) =>
   new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
 
-const Stat = ({ label, value }: { label: string; value: string }) => (
-  <div className="flex flex-col">
-    <dt className="text-xs text-muted">{label}</dt>
-    <dd className="text-lg font-semibold tabular-nums text-ink">{value}</dd>
-  </div>
-);
-
-/** Header, PR board and heatmap of one member (feature 011). The timeline is rendered by the page. */
+/** Header, streak, week rings, PR list and heatmap of one member (feature 011; layout from the You mockup, feature 045). The timeline is rendered by the page. */
 export function MemberProfileView({ profile }: { profile: Profile }) {
   const { member } = profile;
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex flex-col gap-4">
-        <div className="flex items-center gap-3">
-          <Avatar displayName={member.displayName} avatarUrl={member.avatarUrl} userId={member.userId} size={56} />
-          <div className="min-w-0">
-            <h1 className="truncate text-3xl font-semibold tracking-[-0.02em]">{member.displayName}</h1>
-            <p className="text-sm text-muted">Member since {shortDate(profile.memberSince)}</p>
-          </div>
+      {/* Feature 045 (You mockup): a small line over a big condensed heading ("YOU" on your own profile), then the
+          streak card and this week's rings. */}
+      <header className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <p className="truncate text-[0.8125rem] font-semibold tracking-wider text-muted uppercase">
+            {profile.isYou ? `${member.displayName} · ${PROFILE_COPY.since(shortDate(profile.memberSince))}` : PROFILE_COPY.since(shortDate(profile.memberSince))}
+          </p>
+          <h1 className="truncate font-display text-[2.625rem] leading-none font-extrabold uppercase">{profile.isYou ? PROFILE_COPY.you : member.displayName}</h1>
         </div>
-        <dl className="grid grid-cols-2 gap-4">
-          <Stat label="This week" value={workoutsThisWeek(profile.week.days, profile.week.target)} />
-          {profile.streak.currentDays > 0 ? <Stat label="Streak" value={streakDaysValue(profile.streak.currentDays)} /> : null}
-          {profile.streak.bestDays > 0 ? <Stat label="Longest streak" value={streakDaysValue(profile.streak.bestDays)} /> : null}
-        </dl>
+        <Avatar displayName={member.displayName} avatarUrl={member.avatarUrl} userId={member.userId} size={48} />
+      </header>
+      <StreakHero streak={profile.streak} isYou={profile.isYou} />
+      <WeekRings profile={profile} />
+      <PrList prs={profile.prs} />
+      <div className="flex flex-col gap-4">
         {profile.weightLifted.thisWeek > 0 || profile.weightLifted.lastWeek > 0 ? (
           <div className="flex flex-col">
             <p className="flex items-center gap-0.5 text-xs text-muted">
@@ -112,39 +95,7 @@ export function MemberProfileView({ profile }: { profile: Profile }) {
             Edit sharing settings
           </Link>
         ) : null}
-      </header>
-
-      <section aria-labelledby="pr-heading" className="flex flex-col gap-2">
-        <div className="flex items-center gap-1">
-          <h2 id="pr-heading" className="text-xl font-semibold">
-            PRs (personal bests)
-          </h2>
-          <InfoTip title="Estimated max" text={INFO.estMax} />
-        </div>
-        {profile.prs.length === 0 ? (
-          <p className="text-sm text-muted">No lifts logged yet.</p>
-        ) : (
-          <ul className={`${cardClass} divide-y divide-line`}>
-            {profile.prs.map((p) => (
-              <li key={`${p.exerciseId}:${p.equipment ?? ""}:${p.oneArm ?? ""}`} className="flex flex-col gap-0.5 px-3 py-2.5 text-sm">
-                <span className="font-medium text-ink">{withVariant(p.exerciseName, p)}</span>
-                <span className="flex flex-col tabular-nums text-muted">
-                  {p.bestE1rm ? (
-                    <span>
-                      {estMax(p.bestE1rm.e1rm ?? 0)} · {shortDate(p.bestE1rm.date)}
-                    </span>
-                  ) : null}
-                  {p.best ? (
-                    <span>
-                      {heaviestLift(null, p.best.weightKg, p.best.reps)} · {shortDate(p.best.date)}
-                    </span>
-                  ) : null}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      </div>
 
       <section aria-labelledby="heat-heading" className="flex flex-col gap-2">
         <Heatmap cells={profile.heatmap.cells} headingId="heat-heading" title="Last 12 weeks" />

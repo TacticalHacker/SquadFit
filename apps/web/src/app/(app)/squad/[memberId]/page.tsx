@@ -32,6 +32,8 @@ async function MemberContent({ params }: { params: PageProps<"/squad/[memberId]"
   const [profile, timeline, weight] = loaded;
   return (
     <div className="flex flex-col gap-5">
+      {/* Feature 045: your own profile is the You tab, so it has no way back to Squad; a friend's does. */}
+      {isYou ? null : <BackToSquad />}
       <MemberProfileView profile={profile} />
       {weight ? <BodyweightSquadCard initialView={weight} timezone={own.timezone} /> : null}
       <section aria-labelledby="timeline-heading" className="flex flex-col gap-3">
@@ -47,13 +49,18 @@ async function MemberContent({ params }: { params: PageProps<"/squad/[memberId]"
 export default function MemberPage(props: PageProps<"/squad/[memberId]">) {
   return (
     <div className="flex flex-col gap-4">
-      <Link href="/squad" className={`${linkClass} inline-flex min-h-11 items-center gap-1.5 text-sm`}>
-        <ArrowLeft aria-hidden size={16} strokeWidth={1.75} />
-        Squad
-      </Link>
       <Suspense fallback={<BrandLoader />}>
         <MemberContent params={props.params} />
       </Suspense>
     </div>
+  );
+}
+
+function BackToSquad() {
+  return (
+    <Link href="/squad" className={`${linkClass} -mb-3 inline-flex min-h-11 items-center gap-1.5 self-start text-sm`}>
+      <ArrowLeft aria-hidden size={16} strokeWidth={1.75} />
+      Squad
+    </Link>
   );
 }
