@@ -405,9 +405,10 @@ export function GymDrawer({
           </div>
         ) : null}
       </div>
-      {/* Feature 036: ••• holds the removes and the rest timer; ✕ closes the same way Done did (ticks are saved). */}
+      {/* Feature 036: ••• holds the removes and the rest timer; ✕ closes the same way Done did (ticks are saved).
+          Feature 045: a gap between the two, since their filled boxes ran into one block in the chalk look. */}
       {strength && !locked ? (
-        <span className="-mr-1.5 flex shrink-0 items-center">
+        <span className="flex shrink-0 items-center gap-2">
           <button type="button" aria-label={LOGGER_MENU_COPY.open} aria-haspopup="dialog" onClick={() => setMenuOpen(true)} className={iconButtonClass}>
             <Ellipsis aria-hidden size={20} strokeWidth={1.75} />
           </button>

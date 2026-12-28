@@ -111,7 +111,8 @@ export function SquadStrip({ initial, username }: { initial: SquadPulse; usernam
             href="/wrapped"
             className="-ml-2 flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 transition-colors duration-150 hover:bg-press active:bg-press active:duration-0"
           >
-            {showMembers ? <MiniAvatars members={pulse.members} /> : null}
+            {/* Open, the faces are in the details below, so they show once (feature 045). */}
+            {showMembers && !open ? <MiniAvatars members={pulse.members} /> : null}
             <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
               {WRAPPED_COPY.ready}
               {gainFlash}
@@ -132,10 +133,12 @@ export function SquadStrip({ initial, username }: { initial: SquadPulse; usernam
           aria-controls={panelId}
           className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] min-w-0 items-center gap-2.5 rounded-md px-2 text-left transition-colors duration-150 hover:bg-press active:bg-press active:duration-0"
         >
-          {showMembers ? <MiniAvatars members={pulse.members} /> : null}
-          {liveNow ? <span aria-hidden className="training-ring size-2 shrink-0 rounded-full bg-accent-fill" /> : null}
-          <span className="min-w-0 flex-1 truncate text-sm text-ink-2 tabular-nums">
-            {summary || PULSE_COPY.squad}
+          {/* Feature 045: open, the faces, "N of M trained today" and the league line are all in the details below, so
+              the row shows only its title; folded, it keeps the faces and the summary. */}
+          {showMembers && !open ? <MiniAvatars members={pulse.members} /> : null}
+          {liveNow && !open ? <span aria-hidden className="training-ring size-2 shrink-0 rounded-full bg-accent-fill" /> : null}
+          <span className={`min-w-0 flex-1 truncate text-sm tabular-nums ${open ? "font-medium text-ink" : "text-ink-2"}`}>
+            {open ? PULSE_COPY.squad : summary || PULSE_COPY.squad}
             {gainFlash}
           </span>
           <span className="sr-only">{open ? PULSE_COPY.hide : PULSE_COPY.show}</span>

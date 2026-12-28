@@ -36,6 +36,34 @@ export function SheetClose({ label = "Close", text }: { label?: string; /** A wo
   );
 }
 
+/**
+ * Stops the page behind the sheets from scrolling, counted across every open sheet. Each sheet used to save and put
+ * back `<html>`'s own overflow; when two sheets closed in the same render (the logger and its ••• or "not ticked"
+ * sheet), the inner one could put back the outer one's "hidden" last, and the page stayed locked until a reload
+ * (feature 045 bug fix). Counting means only the last sheet to close unlocks the page.
+ */
+class PageScrollLock {
+  private holders = 0;
+  private saved = "";
+
+  hold(): void {
+    const html = document.documentElement;
+    if (this.holders === 0) {
+      this.saved = html.style.overflow === "hidden" ? "" : html.style.overflow;
+      html.style.overflow = "hidden";
+    }
+    this.holders += 1;
+  }
+
+  release(): void {
+    if (this.holders === 0) return;
+    this.holders -= 1;
+    if (this.holders === 0) document.documentElement.style.overflow = this.saved;
+  }
+}
+
+const PAGE_SCROLL_LOCK = new PageScrollLock();
+
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
@@ -169,15 +197,11 @@ export function BottomSheet({
     [],
   );
 
-  // Stop the page behind from scrolling while the sheet is open.
+  // Stop the page behind from scrolling while any sheet is open (shared lock, see `PageScrollLock`).
   useEffect(() => {
     if (!open) return;
-    const html = document.documentElement;
-    const prev = html.style.overflow;
-    html.style.overflow = "hidden";
-    return () => {
-      html.style.overflow = prev;
-    };
+    PAGE_SCROLL_LOCK.hold();
+    return () => PAGE_SCROLL_LOCK.release();
   }, [open]);
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
