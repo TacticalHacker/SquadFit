@@ -59,13 +59,14 @@ chalk lines, the lime Log button under the thumb.
 
 ### User Story 3 - Feel a PR (Priority: P2)
 
-When a set would be a PR, the badge is ember. When the member logs that set, the phone buzzes (as before) and a
-short chalk burst shows on the set.
+When a set would be a PR, the badge and ★ are ember and the phone buzzes, as before (feature 019: the buzz fires
+inside the tap that makes the PR, usually a stepper tap). When the member logs that set, a short chalk burst plays
+on its box.
 
 **Acceptance Scenarios**:
 
-1. **Given** a PR set is logged, **Then** `prHaptic` fires inside the tap and a burst of chalk marks plays once
-   on that set, under 700 ms.
+1. **Given** a PR set is logged, **Then** a burst of chalk marks plays once on that set's box, under 700 ms, and the
+   buzz and the announcement work as in feature 019.
 2. **Given** reduced motion is on, **Then** no burst plays; the buzz and the badge still show.
 
 ### User Story 4 - Know who's who at a glance (Priority: P2)
@@ -92,7 +93,7 @@ ember with the number in the condensed face, logged exercises with chalk ticks.
   points, privacy or any API. No new data is stored.
 - **FR-002**: Colours only through tokens in `globals.css`. The chalk tokens apply when the app shell is on the page
   (`:root:has(.theme-chalk)`), so `/wrapped` and the public pages keep the Training Log tokens.
-- **FR-003**: New tokens `--ember`, `--ember-soft` (streaks and PRs only) and member colours `--member-1..8`.
+- **FR-003**: New tokens `--ember`, `--ember-soft`, `--ember-fill`, `--on-ember-fill` (streaks and PRs only) and member colours `--member-1..8`.
   Lime (`--accent-fill`) marks only what is tappable or selected. `--success` is chalk.
 - **FR-004**: Barlow Condensed (600, 700, 800) is loaded only by the app shell; body text stays IBM Plex Sans.
 - **FR-005**: Tap targets at least 44 px; text at least 4.5:1 against its background in both modes.

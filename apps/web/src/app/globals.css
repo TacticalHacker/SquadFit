@@ -45,6 +45,8 @@
   /* Feature 045: streaks and PRs. In the Training Log look they stay the turmeric accent; the chalk look turns them ember. */
   --ember: var(--accent);
   --ember-soft: var(--accent-soft);
+  --ember-fill: var(--accent-fill); /* solid PR pill */
+  --on-ember-fill: var(--on-accent-fill);
 
   /* macros (feature 035): one hue each, on rings, bars, dots and their labels. Text-safe on surface (≥4.5:1). */
   --protein: #2d6e9e;
@@ -208,6 +210,8 @@
 
   --ember: #b93e0b; /* text-safe ember on paper and white */
   --ember-soft: #fbe7dc;
+  --ember-fill: #b93e0b; /* white text on it: 5.6:1 */
+  --on-ember-fill: #ffffff;
 
   --success: #24282c; /* chalk = graphite on paper */
   --on-success: #ffffff;
@@ -260,6 +264,8 @@
 
     --ember: #ff7a3d;
     --ember-soft: #2e211b;
+    --ember-fill: #ff6b2c;
+    --on-ember-fill: #111315;
 
     --success: #f2f0e9; /* chalk */
     --on-success: #111315;
@@ -311,6 +317,8 @@
   --color-danger: var(--danger);
   --color-ember: var(--ember);
   --color-ember-soft: var(--ember-soft);
+  --color-ember-fill: var(--ember-fill);
+  --color-on-ember-fill: var(--on-ember-fill);
   --color-protein: var(--protein);
   --color-carbs: var(--carbs);
   --color-fat: var(--fat);
@@ -432,6 +440,30 @@ dialog::backdrop {
 /* Feature 021: the "RAID CLEARED" stamp fades in once after a win (no scale). */
 .stamp-in {
   animation: sf-fade-in 700ms ease-out;
+}
+
+/*
+ * Feature 045: the chalk burst on a set that was logged as a PR. A few chalk marks fly out from the set's box and
+ * fade, once (about 600 ms). This is the one place a mark moves and grows; with reduced motion it isn't drawn at all
+ * (the buzz, the ember badge and the announcement still happen).
+ */
+@keyframes sf-chalk {
+  from {
+    opacity: 0.95;
+    transform: translate(0, 0) rotate(var(--r)) scaleX(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scaleX(1);
+  }
+}
+.chalk-burst > span {
+  animation: sf-chalk 600ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chalk-burst {
+    display: none;
+  }
 }
 
 /* Feature 023: a member training now has an accent ring that breathes (opacity only; static with reduced motion). */

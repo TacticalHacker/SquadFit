@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 import {
   GYM_DEFAULT_DISTANCE,
   GYM_DEFAULT_INCLINE,
@@ -179,9 +179,21 @@ export function GymDrawer({
   const [restFor, setRestFor] = useState<RestSeconds>(() => loadRest(browserStorage()));
   const [restEnd, setRestEnd] = useState<number | null>(null);
   const [lastLogged, setLastLogged] = useState<number | null>(null);
+  // Feature 045: logging the PR set plays the chalk burst once on it; `n` replays it for the next PR set.
+  const [burst, setBurst] = useState<{ index: number; n: number } | null>(null);
+  const burstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (burstTimer.current) clearTimeout(burstTimer.current);
+  }, []);
   const tick = (index: number) => {
     const logging = rows[index] !== undefined && !rows[index]!.completed;
     const othersOpen = rows.some((r, i) => i !== index && !r.completed);
+    if (logging && pr?.setIndex === index) {
+      setBurst((b) => ({ index, n: (b?.n ?? 0) + 1 }));
+      // Cleared after it has played, so the line doesn't replay it when it comes back from focus.
+      if (burstTimer.current) clearTimeout(burstTimer.current);
+      burstTimer.current = setTimeout(() => setBurst(null), 900);
+    }
     dispatch({ type: "toggleDone", index });
     if (index === focused) setPicked(null);
     setRestEnd(logging && othersOpen && restFor > 0 ? Date.now() + restFor * 1000 : null);
@@ -550,6 +562,7 @@ export function GymDrawer({
             dispatch={dispatch}
             onError={setError}
             prSet={pr?.setIndex ?? null}
+            burst={burst}
             focused={focused}
             nextOpen={nextOpen}
             onFocus={setPicked}
@@ -688,6 +701,7 @@ function StrengthBody({
   dispatch,
   onError,
   prSet,
+  burst,
   focused,
   nextOpen,
   onFocus,
@@ -702,6 +716,8 @@ function StrengthBody({
   onError: (m: string | null) => void;
   /** Feature 019: the set behind the PR badge (★ at the end of its row). */
   prSet: number | null;
+  /** Feature 045: the set that was just logged as a PR, for the chalk burst (`n` replays it). */
+  burst: { index: number; n: number } | null;
   /** Feature 033: the set shown large (-1: none, e.g. every set ticked or a locked day). */
   focused: number;
   /** The first set not ticked yet (-1: none). */
@@ -763,8 +779,8 @@ function StrengthBody({
                     {row.completed ? " · done" : i === nextOpen ? " · up next" : ""}
                   </p>
                   {prSet === i ? (
-                    <span className="fade-in inline-flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">
-                      <Star aria-hidden size={12} strokeWidth={1.75} className="fill-accent-fill" />
+                    <span className="fade-in inline-flex items-center gap-1 rounded-full bg-ember-soft px-2 py-0.5 text-xs font-semibold text-ember">
+                      <Star aria-hidden size={12} strokeWidth={1.75} className="fill-ember-fill" />
                       New best
                     </span>
                   ) : null}
@@ -861,7 +877,7 @@ function StrengthBody({
                 <span className="text-sm text-muted">×</span>
                 <span className={`num text-2xl ${row.completed ? "text-ink" : "text-ink-2"}`}>{row.reps}</span>
                 <span className="truncate text-xs text-muted">{note || repsUnit}</span>
-                {prSet === i ? <Star aria-hidden size={14} strokeWidth={1.75} className="fade-in shrink-0 self-center fill-accent-fill text-accent" /> : null}
+                {prSet === i ? <Star aria-hidden size={14} strokeWidth={1.75} className="fade-in shrink-0 self-center fill-ember-fill text-ember" /> : null}
                 {row.completed ? (
                   <span className="ml-auto shrink-0 self-center text-xs font-semibold text-success">{TICK_COPY.logged}</span>
                 ) : i === nextOpen ? (
@@ -869,7 +885,14 @@ function StrengthBody({
                 ) : null}
               </button>
               {/* Feature 037: sets still to do have no box (tap the line to bring it into focus); logged ones are chalk (feature 045). */}
-              {row.completed ? tickBox : <span aria-hidden className="w-2 shrink-0" />}
+              {row.completed ? (
+                <span className="relative shrink-0">
+                  {tickBox}
+                  {burst?.index === i ? <ChalkBurst key={burst.n} /> : null}
+                </span>
+              ) : (
+                <span aria-hidden className="w-2 shrink-0" />
+              )}
             </li>
           );
         })}
@@ -890,6 +913,45 @@ function StrengthBody({
         </div>
       ) : null}
     </>
+  );
+}
+
+/**
+ * Feature 045: chalk marks that fly out of a set's box when it is logged as a PR. Decorative (the PR is announced in
+ * text); hidden with reduced motion (`.chalk-burst` in globals.css). Fixed angles, so every burst looks the same.
+ */
+const CHALK_MARKS = [
+  { a: -90, d: 30 },
+  { a: -45, d: 34 },
+  { a: 0, d: 30 },
+  { a: 45, d: 32 },
+  { a: 90, d: 28 },
+  { a: 135, d: 34 },
+  { a: 180, d: 30 },
+  { a: -135, d: 32 },
+] as const;
+
+/** The CSS custom properties one mark's animation reads: where it flies to and how it's turned. */
+function chalkMarkStyle(angleDeg: number, distancePx: number): CSSProperties {
+  const rad = (angleDeg * Math.PI) / 180;
+  return {
+    "--dx": `${Math.round(Math.cos(rad) * distancePx)}px`,
+    "--dy": `${Math.round(Math.sin(rad) * distancePx)}px`,
+    "--r": `${angleDeg}deg`,
+  } as CSSProperties;
+}
+
+function ChalkBurst() {
+  return (
+    <span aria-hidden className="chalk-burst pointer-events-none absolute inset-0 grid place-items-center">
+      {CHALK_MARKS.map((m) => (
+        <span
+          key={m.a}
+          style={chalkMarkStyle(m.a, m.d)}
+          className="col-start-1 row-start-1 h-1 w-3 rounded-full bg-ember-fill"
+        />
+      ))}
+    </span>
   );
 }
 

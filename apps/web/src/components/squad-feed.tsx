@@ -21,7 +21,7 @@ function WorkoutPost({ w }: { w: FeedWorkout }) {
       ) : null}
       {top ? (
         // The session's best moment leads the card; every PR is still listed when it opens.
-        <p className="flex items-start gap-2 text-accent">
+        <p className="flex items-start gap-2 text-ember">
           <Trophy aria-hidden size={18} strokeWidth={1.75} className="mt-0.5 shrink-0" />
           <span className="min-w-0">
             <span className="block text-xs font-medium">{NEW_PB}</span>
@@ -49,7 +49,7 @@ function WorkoutPost({ w }: { w: FeedWorkout }) {
           {w.prs.length ? (
             <ul aria-label={NEW_PB} className="flex flex-col gap-1 text-sm">
               {w.prs.map((p) => (
-                <li key={p.exerciseId} className="flex items-center gap-1.5 text-accent">
+                <li key={p.exerciseId} className="flex items-center gap-1.5 text-ember">
                   <Trophy aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
                   <span className="min-w-0 truncate">
                     {NEW_PB} · {withVariant(p.name, p)} {sharePrValue(p)}
