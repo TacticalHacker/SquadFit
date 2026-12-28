@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronDown, Trophy } from "lucide-react";
 import type { FeedWorkout, SquadFeedItem } from "@calci/shared";
 import { NEW_PB, exercisesCount, feedLine, liftsImproved, minutes, moreRows, sharePrValue, shareRowValue, shortDate } from "@/lib/plain";
-import { Avatar } from "./avatar";
+import { MemberMark } from "./member-mark";
 import { Reactions } from "./reactions";
 
 /**
@@ -67,28 +67,34 @@ function WorkoutPost({ w }: { w: FeedWorkout }) {
 /** Squad activity in plain words, each with 🔥 💪 👑 reactions (feature 010; 013). */
 export function SquadFeed({ items }: { items: SquadFeedItem[] }) {
   if (items.length === 0) {
-    return <p className="rounded-lg border border-dashed border-line-strong px-4 py-6 text-center text-sm text-muted">Nothing yet. Log a workout to get things going.</p>;
+    return <p className="rounded-lg bg-surface px-4 py-6 text-center text-sm text-muted">Nothing yet. Log a workout to get things going.</p>;
   }
+  // Feature 045 (Squad mockup): each item is its own card with the friend's colour bar; a session with a PR says so.
   return (
-    <ul aria-label="Squad activity" className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface shadow-card">
+    <ul aria-label="Squad activity" className="flex flex-col gap-1.5">
       {items.map((i) => (
-        <li key={i.id} className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center">
-          <div className="flex min-w-0 flex-1 items-start gap-3">
-            <Link href={`/squad/${i.member.userId}`} aria-label={`${i.member.displayName}'s profile`} className="shrink-0">
-              <Avatar displayName={i.member.displayName} avatarUrl={i.member.avatarUrl} userId={i.member.userId} size={36} />
+        <li key={i.id} className="flex flex-col gap-2 rounded-lg bg-surface px-3 py-2.5">
+          <div className="flex min-w-0 items-start gap-2.5">
+            <Link href={`/squad/${i.member.userId}`} aria-label={`${i.member.displayName}'s profile`} className="flex min-h-11 shrink-0 items-center">
+              <MemberMark userId={i.member.userId} />
             </Link>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm text-ink">
-                <Link href={`/squad/${i.member.userId}`} className="font-medium underline-offset-4 hover:underline">
-                  {i.member.displayName}
-                </Link>
-                {feedLine(i)}
+            <div className="min-w-0 flex-1 pt-1">
+              <p className="flex items-start gap-2">
+                <span className="min-w-0 flex-1 text-sm text-ink">
+                  <Link href={`/squad/${i.member.userId}`} className="font-bold underline-offset-4 hover:underline">
+                    {i.member.displayName}
+                  </Link>
+                  {feedLine(i)}
+                </span>
+                {i.workout && i.workout.prs.length > 0 ? (
+                  <span className="shrink-0 rounded-sm bg-ember-fill px-1.5 py-0.5 text-[0.6875rem] font-extrabold tracking-wider text-on-ember-fill">PR</span>
+                ) : null}
+                <span className="shrink-0 text-xs text-muted">{shortDate(i.date)}</span>
               </p>
-              <p className="text-xs text-muted">{shortDate(i.date)}</p>
               {i.workout ? <WorkoutPost w={i.workout} /> : null}
             </div>
           </div>
-          <div className="flex justify-end pl-12 sm:pl-0">
+          <div className="flex justify-end">
             <Reactions id={i.id} reactions={i.reactions} canReact={i.canReact} />
           </div>
         </li>

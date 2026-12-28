@@ -445,6 +445,20 @@ export const raidDates = (startsAt: string, endsAt: string, timeZone: string) =>
 export const raidsClearedLabel = (n: number) => (n > 1 ? `${RAID_COPY.sticker} ×${n}` : RAID_COPY.sticker);
 export const raidStatusLabel = { draft: "Draft", scheduled: "Scheduled", live: "Live", won: "Cleared", ended: "Ended", cancelled: "Cancelled" } as const;
 
+/** Feature 045 (Squad mockup): the page header, the league switch and the squad goal card (the live raid). */
+export const SQUAD_PAGE_COPY = {
+  eyebrow: (members: number) => `Your squad · ${members} ${members === 1 ? "member" : "members"}`,
+  heading: "Squad",
+  thisWeek: "This week",
+  pastWeeks: "Past weeks",
+  goalNote: "Every colour is one person.",
+  goalLink: "See the raid",
+  leaderboard: "Leaderboard",
+  streak: "Streak",
+  points: "Points",
+  workoutDays: (n: number) => `${n} workout ${n === 1 ? "day" : "days"}`,
+} as const;
+
 // ---------------------------------------------------------------- squad on Workouts (feature 023)
 
 export const PULSE_COPY = {
@@ -470,6 +484,8 @@ export const SQUAD_TODAY_COPY = {
 } as const;
 
 const tonnes = (n: number) => nf.format(Math.round(n / 100) / 10);
+/** Feature 045: "4.2" (tonnes, one decimal) for the squad goal card's big number. */
+export const tonnesValue = tonnes;
 export const trainedTodayLine = (trained: number, total: number) => (trained >= total ? "Whole squad trained today" : `${nf.format(trained)} of ${nf.format(total)} trained today`);
 /** Never includes the viewer (the caller leaves them out). */
 export function trainingNowLine(names: readonly string[]): string | null {

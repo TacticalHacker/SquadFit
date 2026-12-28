@@ -127,6 +127,16 @@ ember with the number in the condensed face, logged exercises with chalk ticks.
   and the day's own gym figures fit this screen.
 - The Today muscle tab is gone: the card shows the same exercises.
 
+### Squad: kept from the app, not in the mockup
+
+- "Past weeks" stands where the mockup has "December": the league is weekly points, and there's no month view
+  (constitution VI). The Volume column shows points.
+- The squad goal is the live raid (the mockup's goal counts workouts, which the app doesn't have). It's hidden when no
+  raid is live. The full raid card, Program, who trained today, the weight card and the Title race follow the feed.
+- Movement since yesterday, title chips, the crown, Your week, the rival line, the breakdown sheet, "Not started"
+  and reactions on every feed item stay.
+- The per-row points bars are gone (the goal bar is the one bar in the mockup).
+
 ## Out of scope (in the mockups, not in the app)
 
 - Leaderboard volume (kg) column and a month view: constitution VI forbids per-member kg outside a raid, and the

@@ -31,11 +31,14 @@ export const chipClass = (selected: boolean, compact = false) =>
     selected ? "border-accent bg-accent-soft text-accent" : "border-line-strong bg-surface text-ink hover:bg-surface-2 active:bg-line active:duration-0"
   }`;
 
-/** Two-option segmented control (e.g. Gym | Activities). */
-export const segmentGroupClass = "grid gap-1 rounded-lg border border-line bg-surface-2 p-1";
+/**
+ * Two-option segmented control (e.g. Gym | Activities). Feature 045 (Squad mockup): a surface track with the chosen
+ * option filled lime, like the active bottom tab.
+ */
+export const segmentGroupClass = "grid gap-1 rounded-lg bg-surface p-1";
 export const segmentClass = (current: boolean) =>
   `flex min-h-10 items-center justify-center rounded-md text-sm font-medium ${motion} ${
-    current ? "border border-line bg-surface text-ink shadow-card" : "text-muted hover:text-ink"
+    current ? "bg-accent-fill font-bold text-on-accent-fill" : "text-muted hover:text-ink"
   }`;
 
 export const noticeWarnClass = "rounded-md border border-warning/40 bg-warning/10 px-4 py-2 text-sm text-ink";

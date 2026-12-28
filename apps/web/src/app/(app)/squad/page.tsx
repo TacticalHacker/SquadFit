@@ -12,6 +12,9 @@ import { RaidCard } from "@/components/raid-card";
 import { RivalCard } from "@/components/rival-card";
 import { SquadFeed } from "@/components/squad-feed";
 import { SquadToday } from "@/components/squad-today";
+import { SquadGoal } from "@/components/squad-goal";
+import { SegmentLinks } from "@/components/segment-links";
+import { SQUAD_PAGE_COPY } from "@/lib/plain";
 import { TargetsPrompt } from "@/components/targets-prompt";
 import { TitleRace } from "@/components/title-race";
 import { WrappedCard } from "@/components/wrapped/wrapped-card";
@@ -22,8 +25,10 @@ import { BrandLoader } from "@/components/brand";
 export const metadata = { title: "Squad · SquadFit" };
 
 /**
- * Today (who trained), the league with the rival line inside it, Program, Raid, Feed, Title race. One-time prompts and the hidden notice stay
- * above the league. Your own bodyweight card sits under the feed (only you see it).
+ * Feature 045 (Squad mockup): the heading, This week | Past weeks, the live raid as the squad goal, the leaderboard
+ * (with your week and the rival line), the latest feed; then who trained today, Program, the full Raid card, your
+ * own bodyweight card (only you see it) and the Title race. One-time prompts and the hidden notice stay above the
+ * league, and the Wrapped card stays first after the heading.
  */
 async function SquadContent() {
   const { username, profile } = await requireProfile();
@@ -43,8 +48,12 @@ async function SquadContent() {
   ]);
 
   return (
-    <div className="flex flex-col gap-5">
-      <h1 className="sr-only">Squad</h1>
+    <div className="flex flex-col gap-4">
+      {/* Feature 045 (Squad mockup): how many are in the squad over a big condensed heading. */}
+      <header className="flex flex-col gap-0.5">
+        {pulse ? <p className="text-[0.8125rem] font-semibold tracking-wider text-muted uppercase">{SQUAD_PAGE_COPY.eyebrow(pulse.members.length)}</p> : null}
+        <h1 className="font-display text-[2.625rem] leading-none font-extrabold uppercase">{SQUAD_PAGE_COPY.heading}</h1>
+      </header>
       {pulse?.wrappedOpen ? <WrappedCard username={username} /> : null}
       {/* Feature 045: each friend's colour on the rest of the page (avatar rings, league bars, raid bar). The roster is
           the pulse's members, who are all visible on the leaderboard; without it everything keeps the neutral shades. */}
@@ -61,16 +70,21 @@ async function SquadContent() {
           </p>
         ) : null}
 
-        {pulse ? <SquadToday members={pulse.members} /> : null}
-        <LeagueBoard data={league}>
+        <SegmentLinks
+          label="League week"
+          options={[
+            { label: SQUAD_PAGE_COPY.thisWeek, href: "/squad", current: true },
+            { label: SQUAD_PAGE_COPY.pastWeeks, href: "/squad/league", current: false },
+          ]}
+        />
+        {raid?.card?.status === "live" ? <SquadGoal card={raid.card} /> : null}
+        <LeagueBoard data={league} streaks={Object.fromEntries((pulse?.members ?? []).map((m) => [m.userId, m.streakDays]))}>
           <RivalCard data={league} embedded />
         </LeagueBoard>
-        {program ? <ProgramCard data={program} today={localDate(new Date(), profile.timezone)} /> : null}
-        {raid ? <RaidCard data={raid} timezone={profile.timezone} /> : null}
 
         <section aria-labelledby="activity-heading" className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 id="activity-heading" className="font-display text-2xl font-bold">
+            <h2 id="activity-heading" className="px-3 text-[0.6875rem] font-bold tracking-wider text-muted uppercase">
               Latest
             </h2>
             <Link href="/squad/feed" className={`${linkClass} text-sm`}>
@@ -83,6 +97,10 @@ async function SquadContent() {
             <ArrowRight aria-hidden size={16} strokeWidth={1.75} />
           </Link>
         </section>
+
+        {pulse ? <SquadToday members={pulse.members} /> : null}
+        {program ? <ProgramCard data={program} today={localDate(new Date(), profile.timezone)} /> : null}
+        {raid ? <RaidCard data={raid} timezone={profile.timezone} /> : null}
 
         {weight ? <BodyweightSquadCard initialView={weight} timezone={profile.timezone} /> : null}
 

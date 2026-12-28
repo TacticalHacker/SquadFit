@@ -19,4 +19,5 @@ Each part is its own PR, stacked on the one before. None is merged before Wrappe
 - [ ] T010 Match the mockup layouts, one PR per screen, each with a preview rendered from the app's own code:
   - [x] T010a Set logger: header, Last time / Best tiles, weight and reps cards, set tiles, 76 px Log button, PR hint and banner.
   - [x] T010b Workouts: date heading, streak pill, day tiles, Today card, resume button, stat tiles.
-  - [ ] T010c Squad. - [ ] T010d You. - [ ] T010e Food.
+  - [x] T010c Squad: heading, week switch, squad goal bar, leaderboard rows, feed cards.
+  - [ ] T010d You. - [ ] T010e Food.
