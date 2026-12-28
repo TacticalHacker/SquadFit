@@ -3,23 +3,42 @@ import { SQUAD_ID, WRAPPED_2026, WrappedResponseSchema, buildRace, isWrappedOpen
 import { getCaller } from "../lib/auth";
 import { getDeps, type Deps } from "../lib/deps";
 import { apiError, ok } from "../lib/http";
+import { consoleLineLogger, type LineLogger } from "../lib/lab-reports";
 import { avatarUrl } from "../lib/views";
+
+const TAG = "[squad-wrapped]";
 
 /**
  * GET /squad/wrapped (feature 038): the year-end story, computed on read from squad stats and the caller's own
- * entries. Runners are the members visible on the leaderboard, so a hidden caller is not in their own race. Never logs
- * names, workout days, roasts or entries (FR-052).
+ * entries. Runners are the members visible on the leaderboard, so a hidden caller is not in their own race.
+ *
+ * Log lines start with `[squad-wrapped]` and wrap every dynamic value in [ ]: counts, the outcome and timings only.
+ * Never names, user ids, workout days, roasts or entries (FR-052).
  */
-export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, deps: Deps) {
+export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, deps: Deps, log: LineLogger = consoleLineLogger) {
+  const started = Date.now();
+  try {
+    return await serve(event, deps, log, started);
+  } catch (err) {
+    log.error(`${TAG} failed with [${err instanceof Error ? err.name : "unknown"}] in [${Date.now() - started}]ms`);
+    throw err;
+  }
+}
+
+async function serve(event: APIGatewayProxyEventV2WithJWTAuthorizer, deps: Deps, log: LineLogger, started: number) {
   const caller = getCaller(event);
   const now = deps.now();
   const [profiles, settings] = await Promise.all([deps.profiles.listCommunity(), deps.squad.getSquadSettings(SQUAD_ID)]);
   const me = profiles.find((p) => p.userId === caller.userId);
-  if (!me) return apiError(409, "PROFILE_REQUIRED", "Complete your profile first");
+  if (!me) {
+    log.info(`${TAG} refused [no-profile] in [${Date.now() - started}]ms`);
+    return apiError(409, "PROFILE_REQUIRED", "Complete your profile first");
+  }
 
   const open = isWrappedOpen(localDate(now, settings.timezone), deps.wrappedOpensOn);
   // Admins may look outside the window. For anyone else the flag does nothing, so it isn't revealed.
   if (!open && !(caller.isAdmin && event.queryStringParameters?.preview === "1")) {
+    log.info(`${TAG} refused [not-open] in [${Date.now() - started}]ms`);
     return apiError(404, "NOT_OPEN", "Wrapped isn't open");
   }
 
@@ -78,7 +97,11 @@ export async function handle(event: APIGatewayProxyEventV2WithJWTAuthorizer, dep
     },
     roasts,
   };
-  return ok(WrappedResponseSchema.parse(body));
+  const parsed = WrappedResponseSchema.parse(body);
+  log.info(
+    `${TAG} served [${open ? "open" : "preview"}] with [${runners.length}] runners, [${period.weeks.length}] weeks, [${roasts.length}] roasts, in race [${mine !== undefined}] in [${Date.now() - started}]ms`,
+  );
+  return ok(parsed);
 }
 
 export const handler: APIGatewayProxyHandlerV2WithJWTAuthorizer = (event) => handle(event, getDeps());

@@ -357,7 +357,8 @@ AWS runs only in **ap-south-1** (`AWS_REGION` in `infra/lib/config.ts`): CDK sta
 - Privacy: runners are leaderboard-visible members only (never `visibleTo`), with name, avatar, weekly workout-day counts, place and total; never timezone, username, calories, body weight, kg or volume. A hidden caller sees the race but isn't in it. The share image spaces dots evenly by finishing place (`shareDots`), never at totals, so no other member's count leaves the app.
 - Early opening: `StageConfig.wrappedOpensOn` (`infra/lib/config.ts`) → `WRAPPED_OPENS_ON` on `squad-raids` → `Deps.wrappedOpensOn`. Only the opening date moves. Never set it on any stage: `dev` is the live app everyone uses (a stack test checks).
 - Always dark: `.theme-dark` in `globals.css` repeats the dark tokens. Keep it in step with the dark media block, `DARK` in `share-render.ts` and `themeColor` in `app/wrapped/page.tsx`. `Logo` / `BrandLoader` take `dark`. Plex 700 (`app/wrapped/fonts.ts`) loads only on `/wrapped`.
-- Phone-only choices (`lib/wrapped-flags.ts`, never sent): `sf:wrapped:seen:v2:<username>` (not written in preview) and `sf:wrapped:roast:v1:<username>` (off sticks; "Turn roasts on" at the end opts back in).
+- Phone-only choices (`lib/wrapped-flags.ts`, never sent): `sf:wrapped:seen:v2:<username>` and `sf:wrapped:roast:v2:<username>` (off sticks; "Turn roasts on" at the end opts back in). Neither is written in an admin preview: there the roast choice lasts for that visit only.
+- `GET /squad/wrapped` logs one line per request, tagged `[squad-wrapped]` (outcome, runner/week/roast counts, ms; errors by name only).
 - Share image: drawn in the browser (`drawWrapped` / `exportWrapped`), JPEG, prepared before the tap so the phone's share sheet opens. Wording in `plain.ts` (`WRAPPED_COPY`, `RACE_COPY`, `ROAST_COPY`, `WRAPPED_SHARE_COPY`).
 - Never log names, workout days, roasts or entries.
 

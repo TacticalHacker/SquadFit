@@ -8,7 +8,7 @@ import type { WrappedResponse } from "@calci/shared";
 import { Logo } from "@/components/brand";
 import { chromeButtonClass } from "@/components/form-bits";
 import { WRAPPED_COPY, wrappedProgress } from "@/lib/plain";
-import { markWrappedSeen, setRoastChoice, useRoastChoice } from "@/lib/wrapped-flags";
+import { markWrappedSeen, setRoastChoice, useRoastChoice, type RoastChoice } from "@/lib/wrapped-flags";
 import { CoverCard } from "./cover-card";
 import { RaceCard } from "./race-card";
 import { NothingToRoast, RoastCard, RoastOptIn } from "./roast-cards";
@@ -35,13 +35,17 @@ export function WrappedStory({ data, username }: { data: WrappedResponse; userna
   const [current, setCurrent] = useState<CardId>("cover");
   // Roasts and the share card need at least one workout day. The choice stays on this phone; "off" sticks.
   const trained = data.you.total >= 1;
-  const choice = useRoastChoice(username);
+  const saved = useRoastChoice(username);
+  // An admin's preview keeps the choice for this visit only, so testing never decides what launch day shows.
+  const [previewChoice, setPreviewChoice] = useState<RoastChoice | null>(null);
+  const choice = data.preview ? previewChoice : saved;
+  const choose = (next: RoastChoice) => (data.preview ? setPreviewChoice(next) : setRoastChoice(username, next));
   const roasts = trained && choice === "on";
   /** The roast on the share image: the one shared from, else the first. */
   const [picked, setPicked] = useState(0);
 
   const turnOff = () => {
-    setRoastChoice(username, "off");
+    choose("off");
     setCurrent("share");
   };
 
@@ -57,7 +61,7 @@ export function WrappedStory({ data, username }: { data: WrappedResponse; userna
       node: (
         <RoastOptIn
           onRoast={() => {
-            setRoastChoice(username, "on");
+            choose("on");
             setCurrent("roast-0");
           }}
           onSkip={turnOff}
@@ -101,7 +105,7 @@ export function WrappedStory({ data, username }: { data: WrappedResponse; userna
             choice === "on"
               ? null
               : () => {
-                  setRoastChoice(username, "on");
+                  choose("on");
                   setCurrent("roast-0");
                 }
           }
