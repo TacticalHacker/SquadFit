@@ -81,6 +81,9 @@
   --shadow-card: 0 1px 2px rgba(28, 27, 25, 0.04);
   --radius: 8px;
   --radius-sm: 6px;
+  /* Feature 045: the big cards of the set logger (weight, reps) and its main button. */
+  --card-radius: 8px;
+  --step-border: var(--border-strong); /* the set logger's big - and + buttons */
 
   color-scheme: light;
 }
@@ -250,6 +253,8 @@
   --shadow-card: 0 1px 2px rgba(17, 19, 21, 0.05);
   --radius: 14px;
   --radius-sm: 10px;
+  --card-radius: 24px;
+  --step-border: #a9cc52;
 
   color-scheme: light;
 }
@@ -281,6 +286,7 @@
     --ember-soft: #2e211b;
     --ember-fill: #ff6b2c;
     --on-ember-fill: #111315;
+    --step-border: rgba(198, 255, 61, 0.35);
 
     --success: #f2f0e9; /* chalk */
     --on-success: #111315;
@@ -360,10 +366,12 @@
   --color-member-4: var(--member-4);
   --color-member-5: var(--member-5);
   --color-member-6: var(--member-6);
+  --color-step: var(--step-border);
 
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-sm);
   --radius-lg: var(--radius);
+  --radius-card: var(--card-radius);
 
   --shadow-card: var(--shadow-card);
   --shadow-soft: var(--shadow-soft);

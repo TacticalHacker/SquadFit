@@ -383,6 +383,12 @@ export function prBadgeText(p: PrShown): string {
   return `★ e1RM PR · ~${kg(p.value)} (${signedKg(p.gain)})`;
 }
 
+/** Feature 045 (mockup): over the Log button before the PR set is logged. "82.5 kg × 8 would be a new PR". */
+export function prHintText(p: PrShown): string {
+  const set = `${kg(p.weightKg)} × ${nf.format(p.reps)}`;
+  return p.type === "e1rm" ? `${set} would be a new best estimate` : `${set} would be a new PR`;
+}
+
 /** Screen-reader sentence, read once per new PR. */
 export function prAnnounce(p: PrShown): string {
   if (p.type === "weight") return `New personal record, ${nf.format(p.weightKg)} kilograms`;
@@ -596,6 +602,18 @@ export const REST_COPY = {
   off: "Off",
   over: "Rest over",
   then: (n: number) => `then set ${n}`,
+  /** Feature 045: under the Log button, while a rest timer is set. */
+  note: (seconds: number) => `${restClock(seconds)} rest starts when you log`,
+} as const;
+
+/** Feature 045: the set logger's header and its Last time / Best tiles. */
+export const LOGGER_COPY = {
+  setOf: (n: number, total: number, group: string) => `Set ${n} of ${total} · ${group}`,
+  lastTime: "Last time",
+  best: "Best",
+  weightLabel: (unit: string) => `Weight · ${unit}`,
+  repsLabel: (perArm: boolean) => (perArm ? "Reps per arm" : "Reps"),
+  sets: "Sets",
 } as const;
 
 /** Feature 036: the set logger's ••• menu. */

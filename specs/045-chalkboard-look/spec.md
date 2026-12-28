@@ -103,6 +103,19 @@ ember with the number in the condensed face, logged exercises with chalk ticks.
   also uses).
 - **FR-007**: Every feature on a touched screen stays reachable (Roshan's ask). A PR that moves one says where.
 
+- **FR-008** (Roshan, Dec 28: "Site looks nothing like the mockUI"): each screen follows the mockup's layout, not
+  only its colours: card shapes, spacing and order. Each layout PR lists what it kept from the real app that the
+  mockup doesn't show, and what it dropped and why.
+
+### Set logger: kept from the app, not in the mockup
+
+- Equipment chips and the one-arm chip (feature 029), the unit in the weight card's label ("kg total").
+- A tick box on the set in focus (log it in place, untick a logged set opened to fix it), Add set, ••• (rest timer,
+  removes) and ✕, the rest timer pill, the save status, drafts, "Unusual jump" and the past-logs question.
+- Plate chips −2.5 / +2.5 / +5 / +10 that set the weight (the mockup's ± 1.25 / 2.5 / 5 picked the step size).
+- Sets still to do as tiles in the grid (the mockup lists logged sets only), so any set can be opened.
+- "Finish exercise" when all sets are logged (the mockup's "Next: <exercise>" needs a workout plan, which doesn't exist).
+
 ## Out of scope (in the mockups, not in the app)
 
 - Leaderboard volume (kg) column and a month view: constitution VI forbids per-member kg outside a raid, and the

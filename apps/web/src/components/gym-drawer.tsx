@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import {
   GYM_DEFAULT_DISTANCE,
   GYM_DEFAULT_INCLINE,
@@ -20,6 +20,7 @@ import {
   drawerToBody,
   drawerTotals,
   formatLast,
+  formatSetShort,
   formatWeight,
   initDrawer,
   pendingCount,
@@ -36,11 +37,12 @@ import {
   type GymSaveResult,
   type PastAnswer,
   type Preset,
+  type PrBests,
   type PrPreview,
   type UntickedChoice,
 } from "@calci/shared";
 import { prHaptic } from "@/lib/haptics";
-import { EQUIPMENT_COPY, EQUIPMENT_UNIT, LOGGER_MENU_COPY, OFFLINE_COPY, PAST_COPY, REST_COPY, SYNC_COPY, TICK_COPY, UNTICKED_COPY, kg, prAnnounce, restClock, untickedTitle } from "@/lib/plain";
+import { EQUIPMENT_COPY, EQUIPMENT_UNIT, LOGGER_COPY, LOGGER_MENU_COPY, OFFLINE_COPY, PAST_COPY, REST_COPY, SYNC_COPY, TICK_COPY, UNTICKED_COPY, kg, prAnnounce, restClock, untickedTitle } from "@/lib/plain";
 import { REST_CHOICES, loadRest, restLeft, saveRest, type RestSeconds } from "@/lib/rest-timer";
 import { useGymSync } from "@/lib/gym-sync";
 import { send } from "@/lib/send";
@@ -79,7 +81,8 @@ function freshState(exercise: GymExerciseView, editable: boolean, preset: Preset
  */
 
 /** Feature 045: the logger's big footer buttons (Log set N of M, Back to set N, Finish exercise) in the condensed face. */
-const bigButtonText = "font-display text-2xl uppercase tracking-wide";
+/** Feature 045: the logger's main buttons read like the mockup's (condensed capitals, 30 px). */
+const bigButtonText = "font-display text-[1.875rem] font-extrabold uppercase tracking-wide";
 
 export function GymDrawer({
   exercise,
@@ -376,14 +379,19 @@ export function GymDrawer({
   const variant = variantOf(state);
   const baseline = state.mode === "strength" && variant !== null && exercise.bests != null && variantBests(exercise.bests, variant)?.sessions === 0;
 
+  // Feature 045 (mockup): the header names the exercise in big condensed capitals, with where you are under it.
+  const subtitle =
+    strength && !locked && rows.length > 0
+      ? nextOpen >= 0
+        ? LOGGER_COPY.setOf(nextOpen + 1, rows.length, MUSCLE_GROUP_LABELS[exercise.group])
+        : TICK_COPY.allDone(rows.length)
+      : MUSCLE_GROUP_LABELS[exercise.group];
   const header = (
-    <div className="flex items-start gap-3">
+    <div className="flex items-center gap-3">
       <div className="min-w-0 flex-1">
-        {/* Feature 045: the condensed face fits longer names on a 360 px phone and reads at arm's length. */}
-        <h2 className="truncate font-display text-[1.625rem] leading-8 font-bold tracking-normal">{exercise.name}</h2>
-        <p className="text-xs text-muted">
-          {MUSCLE_GROUP_LABELS[exercise.group]}
-          {lastTop ? <span className="ml-2">{formatLast(lastTop)}</span> : null}
+        <h2 className="truncate font-display text-[1.875rem] leading-8 font-extrabold uppercase">{exercise.name}</h2>
+        <p className="truncate text-[0.8125rem] text-muted">
+          {subtitle}
           {exercise.kind === "cardio" && exercise.last ? (
             <span className="ml-2">
               Last: {exercise.last.minutes} min
@@ -392,18 +400,8 @@ export function GymDrawer({
               {exercise.last.distanceKm != null ? ` · ${km.format(exercise.last.distanceKm)} km` : ""}
             </span>
           ) : null}
+          {exercise.kind !== "cardio" && locked && lastTop ? <span className="ml-2">{formatLast(lastTop)}</span> : null}
         </p>
-        {state.mode === "strength" && state.rows.length > 1 ? (
-          // Feature 033: how far through the exercise you are, at a glance (logged chalk, in focus lime; feature 045).
-          <div aria-hidden className="mt-1.5 flex gap-1">
-            {state.rows.map((r, i) => (
-              <span
-                key={i}
-                className={`h-1.5 flex-1 rounded-sm transition-colors duration-150 ${r.completed ? "bg-success" : i === focused ? "bg-accent-fill" : "bg-surface-2"}`}
-              />
-            ))}
-          </div>
-        ) : null}
       </div>
       {/* Feature 036: ••• holds the removes and the rest timer; ✕ closes the same way Done did (ticks are saved).
           Feature 045: a gap between the two, since their filled boxes ran into one block in the chalk look. */}
@@ -448,7 +446,7 @@ export function GymDrawer({
     strength && !locked ? (
       <div className="flex flex-col gap-2">
         <div className="flex min-h-5 items-center gap-2">
-          <PrSummaryLine compact preview={pr} baseline={baseline} volumeKg={totals.volumeKg}>
+          <PrSummaryLine compact preview={pr} logged={pr !== null && rows[pr.setIndex]?.completed === true} baseline={baseline} volumeKg={totals.volumeKg}>
             {totalsLine}
           </PrSummaryLine>
           <span aria-live="polite" className={`shrink-0 text-xs ${unsent ? "font-medium text-warning" : "text-muted"}`}>
@@ -472,14 +470,14 @@ export function GymDrawer({
           <button
             type="button"
             onClick={() => tick(focused)}
-            className={`${bigButtonText} flex min-h-14 w-full touch-manipulation items-center justify-center gap-2 rounded-lg bg-accent-fill px-4 font-bold text-on-accent-fill transition-colors duration-150 active:bg-accent-fill-hover active:duration-0`}
+            className={`${bigButtonText} flex min-h-19 w-full touch-manipulation items-center justify-center gap-2.5 rounded-card bg-accent-fill px-4 text-on-accent-fill transition-colors duration-150 active:bg-accent-fill-hover active:duration-0`}
           >
-            <Check aria-hidden size={22} strokeWidth={2.25} />
+            <Check aria-hidden size={28} strokeWidth={2.75} />
             {TICK_COPY.button(focused + 1, rows.length)}
           </button>
         ) : focusedRow && nextOpen >= 0 ? (
           // Feature 037: a done set opened to change it (its edits save on their own); this goes back to the next one.
-          <button type="button" onClick={() => setPicked(null)} className={`min-h-14 w-full touch-manipulation ${bigButtonText} ${secondaryButtonClass}`}>
+          <button type="button" onClick={() => setPicked(null)} className={`min-h-19 w-full touch-manipulation rounded-card ${secondaryButtonClass} ${bigButtonText}`}>
             {TICK_COPY.back(nextOpen + 1)}
           </button>
         ) : (
@@ -491,11 +489,15 @@ export function GymDrawer({
                 {TICK_COPY.allDone(rows.length)}
               </p>
             ) : null}
-            <button type="button" onClick={save} disabled={pending} className={`min-h-14 w-full touch-manipulation ${buttonClass} ${bigButtonText}`}>
+            <button type="button" onClick={save} disabled={pending} className={`min-h-19 w-full touch-manipulation rounded-card ${buttonClass} ${bigButtonText}`}>
               {TICK_COPY.finish}
             </button>
           </>
         )}
+        {/* Feature 045 (mockup): say once, under the button, that logging starts the rest timer. */}
+        {focusedRow && !focusedRow.completed && restFor > 0 && restEnd === null && rows.some((r, i) => i !== focused && !r.completed) ? (
+          <p className="text-center text-xs text-muted">{REST_COPY.note(restFor)}</p>
+        ) : null}
       </div>
     ) : (
       <div className="flex flex-col gap-2">
@@ -569,6 +571,8 @@ export function GymDrawer({
             onFocus={setPicked}
             onTick={tick}
             lastSets={exercise.last?.sets ?? null}
+            lastTop={lastTop ?? null}
+            bests={variant !== null && exercise.bests != null ? variantBests(exercise.bests, variant) : null}
           />
         )}
       </div>
@@ -708,6 +712,8 @@ function StrengthBody({
   onFocus,
   onTick,
   lastSets,
+  lastTop,
+  bests,
 }: {
   state: DrawerState;
   /** Feature 029: the chips this exercise offers. */
@@ -715,7 +721,7 @@ function StrengthBody({
   disabled: boolean;
   dispatch: (a: DrawerAction) => void;
   onError: (m: string | null) => void;
-  /** Feature 019: the set behind the PR badge (★ at the end of its row). */
+  /** Feature 019: the set behind the PR badge (★ on its line). */
   prSet: number | null;
   /** Feature 045: the set that was just logged as a PR, for the chalk burst (`n` replays it). */
   burst: { index: number; n: number } | null;
@@ -725,20 +731,39 @@ function StrengthBody({
   nextOpen: number;
   onFocus: (index: number) => void;
   onTick: (index: number) => void;
-  /** Feature 036: last session's sets, shown as "Last: 80 kg × 10" on the set in focus. */
+  /** Feature 036: last session's sets; the set in focus shows its own one in the Last time tile. */
   lastSets: NonNullable<GymExerciseView["last"]>["sets"];
+  /** Last session's top set, when there's no matching set. */
+  lastTop: NonNullable<GymExerciseView["last"]>["top"] | null;
+  /** Feature 019: the bests of the chosen equipment, for the Best tile (null: unknown or never logged). */
+  bests: PrBests | null;
 }) {
   const chip = state.equipment;
   const copy = chip ? EQUIPMENT_COPY[chip] : null;
-  // Feature 034: after a tick the next set comes into focus; with five or more sets on a small phone it may sit
-  // below the fold, so bring it into view (only as far as needed).
-  const focusedRef = useRef<HTMLLIElement>(null);
+  const row = focused >= 0 ? state.rows[focused] : undefined;
+  // Feature 034: after a tick the next set comes into focus; bring its cards back into view (only as far as needed).
+  const focusedRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     focusedRef.current?.scrollIntoView?.({ block: "nearest", behavior: still ? "auto" : "smooth" });
   }, [focused]);
+  const last = (focused >= 0 ? lastSets?.[focused] : undefined) ?? lastTop ?? null;
+  const best = bests?.bestWeight ?? null;
+  const unit = chip ? EQUIPMENT_UNIT[chip] : "kg";
   return (
     <>
+      {/* Feature 045 (mockup): what to beat, side by side. Best is ember, the PR colour. */}
+      {last || best ? (
+        <div className="grid grid-cols-2 gap-2 text-[0.8125rem]">
+          <p className="min-w-0 truncate rounded-lg bg-surface px-3 py-2.5">
+            <span className="text-muted">{LOGGER_COPY.lastTime} </span>
+            <b className="font-semibold">{last ? formatSetShort(last) : "–"}</b>
+          </p>
+          <p className="min-w-0 truncate rounded-lg bg-ember-soft px-3 py-2.5 text-ember">
+            {LOGGER_COPY.best} <b className="font-semibold">{best ? formatSetShort({ ...best, equipment: chip ?? undefined, oneArm: state.oneArm ?? undefined }) : "–"}</b>
+          </p>
+        </div>
+      ) : null}
       {chip ? (
         <div className="flex items-center gap-2">
           <div role="group" aria-label="Equipment" className="no-scrollbar -my-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1">
@@ -753,167 +778,159 @@ function StrengthBody({
               {state.oneArm ? EQUIPMENT_COPY.oneArm : EQUIPMENT_COPY.bothArms}
             </button>
           ) : null}
-          {/* Feature 034: what the kg means sits behind this tip; the set in focus shows the short unit ("kg total"). */}
+          {/* Feature 034: what the kg means sits behind this tip; the weight card's label has the short unit. */}
           {copy ? <span className="-my-1 -mr-2"><InfoTip title={copy.header} text={copy.tip} /></span> : null}
         </div>
       ) : null}
-      {/*
-        Feature 033: one set is in focus (the next one to do, or one tapped to edit) with big steppers; the others are
-        one line each. The focused set is ticked with the big button in the footer or its own box; logged sets keep a box to untick.
-      */}
-      <ol aria-label="Sets" className="flex flex-col gap-2">
-        {state.rows.map((row, i) => {
-          const n = i + 1;
-          const suffix = row.equipment === "dumbbell" ? (row.oneArm ? "×1" : "×2") : row.equipment === "bodyweight" ? "+BW" : null;
-          // A ticked set keeps its own equipment when the chip changes: say which it was.
-          const other = row.equipment && (row.equipment !== chip || Boolean(row.oneArm) !== Boolean(state.oneArm)) ? variantLabel(row) : null;
-          const note = [other ?? suffix].filter(Boolean).join(" ");
-          const weight = row.equipment ? String(row.weightKg) : formatWeight(row.weightKg);
-          const repsUnit = state.oneArm ? "reps per arm" : "reps";
-          const tickBox = <TickBox n={n} done={row.completed} current={i === focused} disabled={disabled} onToggle={() => onTick(i)} />;
-          if (i === focused) {
-            return (
-              <li key={i} ref={focusedRef} className="flex flex-col gap-1.5 rounded-lg border-2 border-accent-fill bg-surface px-2.5 pt-1 pb-2.5">
-                <div className="-mr-1.5 flex items-center gap-2">
-                  <p className="eyebrow min-w-0 flex-1 text-accent">
-                    Set {n}
-                    {row.completed ? " · done" : i === nextOpen ? " · up next" : ""}
-                  </p>
-                  {prSet === i ? (
-                    <span className="fade-in inline-flex items-center gap-1 rounded-full bg-ember-soft px-2 py-0.5 text-xs font-semibold text-ember">
-                      <Star aria-hidden size={12} strokeWidth={1.75} className="fill-ember-fill" />
-                      New best
-                    </span>
-                  ) : null}
-                  {lastSets?.[i] && !row.completed ? <span className="shrink-0 text-xs text-muted tabular-nums">{formatLast(lastSets[i]!)}</span> : null}
-                  {/* Feature 037: the set being logged has its own tick box (same as the footer's Log button); only
-                      this set and logged sets have one, so it's clear which set a tick logs. */}
-                  {tickBox}
-                </div>
-                <div className="rounded-md bg-surface-2 p-1">
-                  <Stepper
-                    size="lg"
-                    label={`set ${n} weight`}
-                    onDec={() => dispatch({ type: "weight", index: i, delta: -1 })}
-                    onInc={() => dispatch({ type: "weight", index: i, delta: 1 })}
-                    decDisabled={disabled || row.weightKg <= 0}
-                    incDisabled={disabled || row.weightKg >= GYM_MAX_WEIGHT}
-                  >
-                    <NumberField
-                      big
-                      unit={weight === "BW" ? undefined : chip ? EQUIPMENT_UNIT[chip] : "kg"}
-                      value={row.weightKg}
-                      display={weight}
-                      field="weight"
-                      label={`Set ${n} weight in kg`}
-                      widthClass="min-w-0 flex-1"
-                      disabled={disabled}
-                      onCommit={(value) => dispatch({ type: "setWeight", index: i, value })}
-                      onError={onError}
-                    />
-                  </Stepper>
-                  {/* Feature 036: one tap for the usual plate jumps (2.5 / 5 / 10, in this set's unit). */}
-                  <div role="group" aria-label={`Set ${n} weight steps`} className="mt-1 grid grid-cols-4 gap-1">
-                    {WEIGHT_STEPS.map((d) => {
-                      const next = Math.round((row.weightKg + d) * 100) / 100;
-                      return (
-                        <button
-                          key={d}
-                          type="button"
-                          disabled={disabled || next < 0 || next > GYM_MAX_WEIGHT}
-                          aria-label={`${d < 0 ? "Take" : "Add"} ${Math.abs(d)} kg ${d < 0 ? "from" : "to"} set ${n}`}
-                          onClick={() => dispatch({ type: "setWeight", index: i, value: next })}
-                          className="num min-h-11 touch-manipulation rounded-md bg-surface text-lg text-ink-2 transition-colors duration-150 active:bg-press active:duration-0 disabled:opacity-40"
-                        >
-                          {d < 0 ? `−${Math.abs(d)}` : `+${d}`}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div className="rounded-md bg-surface-2 p-1">
-                  <Stepper
-                    size="lg"
-                    label={`set ${n} reps`}
-                    onDec={() => dispatch({ type: "reps", index: i, delta: -1 })}
-                    onInc={() => dispatch({ type: "reps", index: i, delta: 1 })}
-                    decDisabled={disabled || row.reps <= 1}
-                    incDisabled={disabled || row.reps >= GYM_MAX_REPS}
-                  >
-                    <NumberField
-                      big
-                      unit={repsUnit}
-                      value={row.reps}
-                      display={String(row.reps)}
-                      field="reps"
-                      label={`Set ${n} reps`}
-                      widthClass="min-w-0 flex-1"
-                      disabled={disabled}
-                      onCommit={(value) => dispatch({ type: "setReps", index: i, value })}
-                      onError={onError}
-                    />
-                  </Stepper>
-                </div>
-                {note ? <span className="text-center text-xs text-muted">{note}</span> : null}
-              </li>
-            );
-          }
-          return (
-            <li
-              key={i}
-              className={`flex min-h-12 items-center gap-1 rounded-lg pl-1 ${
-                row.completed ? "bg-success/10" : row.touched === false ? "border border-dashed border-line-strong" : "border border-line"
-              }`}
+      {row ? (
+        // Feature 045 (mockup): the set in focus is two big cards, weight then reps. Its line above keeps the
+        // tick box (log it in place, or untick a logged set that was opened to fix it).
+        <div ref={focusedRef} className="flex flex-col gap-2">
+          <div className="-my-1 -mr-1.5 flex items-center gap-2">
+            <p className="eyebrow min-w-0 flex-1 text-accent">
+              Set {focused + 1}
+              {row.completed ? " · done" : focused === nextOpen ? " · up next" : ""}
+            </p>
+            {prSet === focused ? (
+              <span className="fade-in inline-flex items-center gap-1 rounded-full bg-ember-soft px-2 py-0.5 text-xs font-semibold text-ember">
+                <Star aria-hidden size={12} strokeWidth={1.75} className="fill-ember-fill" />
+                New best
+              </span>
+            ) : null}
+            <span className="relative shrink-0">
+              <TickBox n={focused + 1} done={row.completed} current disabled={disabled} onToggle={() => onTick(focused)} />
+              {burst?.index === focused ? <ChalkBurst key={burst.n} /> : null}
+            </span>
+          </div>
+          <BigCard label={LOGGER_COPY.weightLabel(unit)}>
+            <Stepper
+              size="xl"
+              label={`set ${focused + 1} weight`}
+              onDec={() => dispatch({ type: "weight", index: focused, delta: -1 })}
+              onInc={() => dispatch({ type: "weight", index: focused, delta: 1 })}
+              decDisabled={disabled || row.weightKg <= 0}
+              incDisabled={disabled || row.weightKg >= GYM_MAX_WEIGHT}
             >
+              <NumberField
+                huge
+                value={row.weightKg}
+                display={row.equipment ? String(row.weightKg) : formatWeight(row.weightKg)}
+                field="weight"
+                label={`Set ${focused + 1} weight in kg`}
+                widthClass="min-w-0 flex-1"
+                disabled={disabled}
+                onCommit={(value) => dispatch({ type: "setWeight", index: focused, value })}
+                onError={onError}
+              />
+            </Stepper>
+            {/* Feature 036: one tap for the usual plate jumps (same fill-down as typing). */}
+            <div role="group" aria-label={`Set ${focused + 1} weight steps`} className="flex justify-center gap-2 pt-1">
+              {WEIGHT_STEPS.map((d) => {
+                const next = Math.round((row.weightKg + d) * 100) / 100;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    disabled={disabled || next < 0 || next > GYM_MAX_WEIGHT}
+                    aria-label={`${d < 0 ? "Take" : "Add"} ${Math.abs(d)} kg ${d < 0 ? "from" : "to"} set ${focused + 1}`}
+                    onClick={() => dispatch({ type: "setWeight", index: focused, value: next })}
+                    className="num h-11 min-w-16 flex-1 touch-manipulation rounded-full bg-surface-2 px-3 text-lg text-ink transition-colors duration-150 active:bg-press active:duration-0 disabled:opacity-40"
+                  >
+                    {d < 0 ? `−${Math.abs(d)}` : `+${d}`}
+                  </button>
+                );
+              })}
+            </div>
+          </BigCard>
+          <BigCard label={LOGGER_COPY.repsLabel(state.oneArm === true)}>
+            <Stepper
+              size="xl"
+              label={`set ${focused + 1} reps`}
+              onDec={() => dispatch({ type: "reps", index: focused, delta: -1 })}
+              onInc={() => dispatch({ type: "reps", index: focused, delta: 1 })}
+              decDisabled={disabled || row.reps <= 1}
+              incDisabled={disabled || row.reps >= GYM_MAX_REPS}
+            >
+              <NumberField
+                huge
+                value={row.reps}
+                display={String(row.reps)}
+                field="reps"
+                label={`Set ${focused + 1} reps`}
+                widthClass="min-w-0 flex-1"
+                disabled={disabled}
+                onCommit={(value) => dispatch({ type: "setReps", index: focused, value })}
+                onError={onError}
+              />
+            </Stepper>
+          </BigCard>
+        </div>
+      ) : null}
+      {/*
+        Feature 045 (mockup): every other set is a small tile, two to a row: "#1 70 × 8 ✓". Logged tiles carry the
+        tick; sets still to do have none (dashed when the app filled them in). Tap a tile to bring it into focus.
+      */}
+      <ol aria-label={LOGGER_COPY.sets} className="grid grid-cols-2 gap-1.5">
+        {state.rows.map((r, i) => {
+          if (i === focused) return null;
+          const n = i + 1;
+          const weight = r.equipment ? String(r.weightKg) : formatWeight(r.weightKg);
+          // A ticked set keeps its own equipment when the chip changes: say which it was.
+          const other = r.equipment && (r.equipment !== chip || Boolean(r.oneArm) !== Boolean(state.oneArm)) ? variantLabel(r) : null;
+          const tone = r.completed ? "bg-surface" : r.touched === false ? "border border-dashed border-line-strong" : "border border-line";
+          return (
+            <li key={i} className="relative min-w-0">
               <button
                 type="button"
                 disabled={disabled}
                 onClick={() => onFocus(i)}
-                aria-label={`Set ${n}: ${weight}${weight === "BW" ? "" : " kg"} × ${row.reps}. Tap to change`}
-                className="flex min-h-12 min-w-0 flex-1 touch-manipulation items-baseline gap-1.5 rounded-md px-2 text-left transition-colors duration-150 active:bg-press active:duration-0 disabled:active:bg-transparent"
+                aria-label={`Set ${n}: ${weight}${weight === "BW" ? "" : " kg"} × ${r.reps}${r.completed ? ", logged" : ""}${other ? `, ${other}` : ""}. Tap to change`}
+                className={`flex h-11 w-full touch-manipulation items-center gap-2 rounded-md px-2.5 text-left text-sm transition-colors duration-150 active:bg-press active:duration-0 disabled:active:bg-transparent ${tone}`}
               >
-                <span className={`w-4 shrink-0 text-sm tabular-nums ${row.completed ? "font-semibold text-success" : "text-muted"}`}>{n}</span>
-                <span className={`num text-2xl ${row.completed ? "text-ink" : "text-ink-2"}`}>{weight}</span>
-                {weight === "BW" ? null : <span className="text-xs text-muted">kg</span>}
-                <span className="text-sm text-muted">×</span>
-                <span className={`num text-2xl ${row.completed ? "text-ink" : "text-ink-2"}`}>{row.reps}</span>
-                <span className="truncate text-xs text-muted">{note || repsUnit}</span>
-                {prSet === i ? <Star aria-hidden size={14} strokeWidth={1.75} className="fade-in shrink-0 self-center fill-ember-fill text-ember" /> : null}
-                {row.completed ? (
-                  <span className="ml-auto shrink-0 self-center text-xs font-semibold text-success">{TICK_COPY.logged}</span>
+                <span className="shrink-0 font-semibold text-muted">#{n}</span>
+                <span className={`num min-w-0 flex-1 truncate text-lg ${r.completed ? "text-ink" : "text-ink-2"}`}>
+                  {weight} × {r.reps}
+                </span>
+                {prSet === i ? (
+                  <span className="fade-in shrink-0 rounded-sm bg-ember-fill px-1.5 py-0.5 text-[0.6875rem] font-extrabold tracking-wider text-on-ember-fill">PR</span>
+                ) : null}
+                {r.completed ? (
+                  <Check aria-hidden size={16} strokeWidth={2.5} className="shrink-0 text-success" />
                 ) : i === nextOpen ? (
-                  <span className="ml-auto shrink-0 self-center text-xs font-medium text-accent">{TICK_COPY.upNext}</span>
+                  <span className="shrink-0 text-xs font-medium text-accent">{TICK_COPY.upNext}</span>
                 ) : null}
               </button>
-              {/* Feature 037: sets still to do have no box (tap the line to bring it into focus); logged ones are chalk (feature 045). */}
-              {row.completed ? (
-                <span className="relative shrink-0">
-                  {tickBox}
-                  {burst?.index === i ? <ChalkBurst key={burst.n} /> : null}
+              {burst?.index === i ? (
+                <span aria-hidden className="pointer-events-none absolute top-0 right-0 bottom-0 w-10">
+                  <ChalkBurst key={burst.n} />
                 </span>
-              ) : (
-                <span aria-hidden className="w-2 shrink-0" />
-              )}
+              ) : null}
             </li>
           );
         })}
       </ol>
-      {!disabled ? (
-        <div className="-mt-2 flex">
-          {state.rows.length < GYM_MAX_SETS ? (
-            // The next set where the thumb already is; it copies the last set.
-            <button
-              type="button"
-              onClick={() => dispatch({ type: "addSet" })}
-              className="flex min-h-11 flex-1 touch-manipulation items-center justify-center gap-1.5 rounded-md text-sm font-medium text-ink-2 transition-colors duration-150 hover:bg-press active:bg-press active:duration-0"
-            >
-              <Plus aria-hidden size={16} strokeWidth={1.75} />
-              Add set
-            </button>
-          ) : null}
-        </div>
+      {!disabled && state.rows.length < GYM_MAX_SETS ? (
+        // The next set where the thumb already is; it copies the last set.
+        <button
+          type="button"
+          onClick={() => dispatch({ type: "addSet" })}
+          className="-mt-1 flex min-h-11 touch-manipulation items-center justify-center gap-1.5 rounded-md text-sm font-medium text-ink-2 transition-colors duration-150 hover:bg-press active:bg-press active:duration-0"
+        >
+          <Plus aria-hidden size={16} strokeWidth={1.75} />
+          Add set
+        </button>
       ) : null}
     </>
+  );
+}
+
+/** Feature 045 (mockup): one of the set logger's big cards, a centred capital label over its stepper. */
+function BigCard({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section aria-label={label} className="flex flex-col gap-1.5 rounded-card bg-surface p-3.5">
+      <p className="text-center text-xs font-bold tracking-wider text-muted uppercase">{label}</p>
+      {children}
+    </section>
   );
 }
 
