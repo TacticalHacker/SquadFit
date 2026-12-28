@@ -8,7 +8,8 @@ import { useSyncExternalStore } from "react";
  */
 /** v2: Wrapped was live by mistake from 18 Dec, so a v1 "seen" must not hide the launch on 30 Dec. */
 const seenKey = (username: string) => `sf:wrapped:seen:v2:${username}`;
-const roastKey = (username: string) => `sf:wrapped:roast:v1:${username}`;
+/** v2 for the same reason: a v1 roast choice was made while Wrapped was live by mistake, before the launch. */
+const roastKey = (username: string) => `sf:wrapped:roast:v2:${username}`;
 const CHANGE = "sf:wrapped-change";
 
 export type RoastChoice = "on" | "off";

@@ -1,12 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { handle as getWrapped } from "../src/handlers/squad-wrapped-get";
 import { handle as squadPut } from "../src/handlers/me-squad-put";
+import type { LineLogger } from "../src/lib/lab-reports";
 import { makeDeps, makeEvent, parse, seedProfile, validProfile } from "./fakes";
 import { gymPut, sets } from "./gym-helpers";
 
 type D = Parameters<typeof getWrapped>[1];
 
-const wrapped = (deps: D, opts: Parameters<typeof makeEvent>[0] = {}) => getWrapped(makeEvent({ sub: "user-1", ...opts }), deps).then(parse);
+class RecordingLogger implements LineLogger {
+  readonly lines: string[] = [];
+  info(line: string) {
+    this.lines.push(line);
+  }
+  error(line: string) {
+    this.lines.push(line);
+  }
+}
+
+const wrapped = (deps: D, opts: Parameters<typeof makeEvent>[0] = {}, log: LineLogger = new RecordingLogger()) =>
+  getWrapped(makeEvent({ sub: "user-1", ...opts }), deps, log).then(parse);
 const asAdmin = { groups: "[admin]", queryStringParameters: { preview: "1" } };
 
 /** The last minute of 29 Dec and the first of 30 Dec, squad time (Asia/Kolkata). */
@@ -129,5 +141,35 @@ describe("GET /squad/wrapped: roasts", () => {
     expect(mine).toEqual([expect.objectContaining({ id: "one-love", days: 8, gymDays: 8, next: null })]);
     const theirs = (await wrapped(ctx.deps, { sub: "user-2" })).body.roasts;
     expect(theirs.map((r: { id: string }) => r.id)).toContain("leg-day");
+  });
+});
+
+describe("GET /squad/wrapped: log lines", () => {
+  it("logs the outcome with counts and timings in [ ], never names or days", async () => {
+    const ctx = await squad();
+    await join(ctx, "user-2", "Swathi");
+    await train(ctx, "user-1", "2026-12-07", "2026-12-08");
+    await train(ctx, "user-2", "2026-12-07");
+    const log = new RecordingLogger();
+
+    await wrapped(ctx.deps, {}, log);
+    ctx.setNow(OPEN);
+    await wrapped(ctx.deps, {}, log);
+
+    expect(log.lines).toHaveLength(2);
+    expect(log.lines[0]).toMatch(/^\[squad-wrapped\] refused \[not-open\] in \[\d+\]ms$/);
+    expect(log.lines[1]).toMatch(
+      /^\[squad-wrapped\] served \[open\] with \[2\] runners, \[\d+\] weeks, \[\d+\] roasts, in race \[true\] in \[\d+\]ms$/,
+    );
+    for (const line of log.lines) expect(line).not.toMatch(/Swathi|alice|user-/);
+  });
+
+  it("logs the error name and rethrows when a read fails", async () => {
+    const { deps } = await squad(OPEN);
+    deps.squad.getSquadSettings = () => Promise.reject(new TypeError("boom"));
+    const log = new RecordingLogger();
+
+    await expect(getWrapped(makeEvent({ sub: "user-1" }), deps, log)).rejects.toThrow("boom");
+    expect(log.lines).toEqual([expect.stringMatching(/^\[squad-wrapped\] failed with \[TypeError\] in \[\d+\]ms$/)]);
   });
 });

@@ -44,7 +44,9 @@ export function WrappedShare({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [fonts, setFonts] = useState<Awaited<ReturnType<typeof loadWrappedFonts>> | null>(null);
   const [show, setShow] = useState({ place: true, days: true, roast: true });
-  const [file, setFile] = useState<File | null>(null);
+  // The image remembers which chip choice it was drawn for, so Share waits for the redraw after a chip tap.
+  const [made, setMade] = useState<{ file: File; show: typeof show } | null>(null);
+  const file = made?.show === show ? made.file : null;
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -80,7 +82,7 @@ export function WrappedShare({
     let live = true;
     const id = setTimeout(() => {
       exportWrapped(target).then(
-        (made) => live && setFile(made),
+        (image) => live && setMade({ file: image, show }),
         () => live && setMessage(WRAPPED_SHARE_COPY.imageError),
       );
     }, 100);
