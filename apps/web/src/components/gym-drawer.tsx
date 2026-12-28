@@ -77,6 +77,10 @@ function freshState(exercise: GymExerciseView, editable: boolean, preset: Preset
  * Done closes; cardio still saves with Save. Unsaved changes are kept as an on-device draft (FR-023). Totals in the
  * footer use the same shared functions the server uses to store them (FR-013, FR-014).
  */
+
+/** Feature 045: the logger's big footer buttons (Log set N of M, Back to set N, Finish exercise) in the condensed face. */
+const bigButtonText = "font-display text-2xl uppercase tracking-wide";
+
 export function GymDrawer({
   exercise,
   date,
@@ -363,7 +367,8 @@ export function GymDrawer({
   const header = (
     <div className="flex items-start gap-3">
       <div className="min-w-0 flex-1">
-        <h2 className="truncate text-xl leading-7 font-bold tracking-tight">{exercise.name}</h2>
+        {/* Feature 045: the condensed face fits longer names on a 360 px phone and reads at arm's length. */}
+        <h2 className="truncate font-display text-[1.625rem] leading-8 font-bold tracking-normal">{exercise.name}</h2>
         <p className="text-xs text-muted">
           {MUSCLE_GROUP_LABELS[exercise.group]}
           {lastTop ? <span className="ml-2">{formatLast(lastTop)}</span> : null}
@@ -377,7 +382,7 @@ export function GymDrawer({
           ) : null}
         </p>
         {state.mode === "strength" && state.rows.length > 1 ? (
-          // Feature 033: how far through the exercise you are, at a glance (ticked green, in focus turmeric).
+          // Feature 033: how far through the exercise you are, at a glance (logged chalk, in focus lime; feature 045).
           <div aria-hidden className="mt-1.5 flex gap-1">
             {state.rows.map((r, i) => (
               <span
@@ -449,18 +454,19 @@ export function GymDrawer({
         ) : null}
         {focusedRow && !focusedRow.completed ? (
           // Feature 033: the set in focus is logged here, where the thumb rests. Feature 037: logging it ticks it
-          // (it turns into a green "Logged" line) and the next set comes into focus.
+          // (it turns into a chalk "Logged" line) and the next set comes into focus. Feature 045: lime, because it is
+          // the one thing to tap, in the condensed face.
           <button
             type="button"
             onClick={() => tick(focused)}
-            className="flex min-h-14 w-full touch-manipulation items-center justify-center gap-2 rounded-lg bg-success px-4 text-lg font-bold text-on-success transition-opacity duration-150 active:opacity-85 active:duration-0"
+            className={`${bigButtonText} flex min-h-14 w-full touch-manipulation items-center justify-center gap-2 rounded-lg bg-accent-fill px-4 font-bold text-on-accent-fill transition-colors duration-150 active:bg-accent-fill-hover active:duration-0`}
           >
             <Check aria-hidden size={22} strokeWidth={2.25} />
             {TICK_COPY.button(focused + 1, rows.length)}
           </button>
         ) : focusedRow && nextOpen >= 0 ? (
           // Feature 037: a done set opened to change it (its edits save on their own); this goes back to the next one.
-          <button type="button" onClick={() => setPicked(null)} className={`min-h-14 w-full touch-manipulation text-lg ${secondaryButtonClass}`}>
+          <button type="button" onClick={() => setPicked(null)} className={`min-h-14 w-full touch-manipulation ${bigButtonText} ${secondaryButtonClass}`}>
             {TICK_COPY.back(nextOpen + 1)}
           </button>
         ) : (
@@ -472,7 +478,7 @@ export function GymDrawer({
                 {TICK_COPY.allDone(rows.length)}
               </p>
             ) : null}
-            <button type="button" onClick={save} disabled={pending} className={`min-h-14 w-full touch-manipulation text-lg font-bold ${buttonClass}`}>
+            <button type="button" onClick={save} disabled={pending} className={`min-h-14 w-full touch-manipulation ${buttonClass} ${bigButtonText}`}>
               {TICK_COPY.finish}
             </button>
           </>
@@ -800,7 +806,7 @@ function StrengthBody({
                           disabled={disabled || next < 0 || next > GYM_MAX_WEIGHT}
                           aria-label={`${d < 0 ? "Take" : "Add"} ${Math.abs(d)} kg ${d < 0 ? "from" : "to"} set ${n}`}
                           onClick={() => dispatch({ type: "setWeight", index: i, value: next })}
-                          className="min-h-11 touch-manipulation rounded-md bg-surface font-mono text-sm font-semibold text-ink-2 tabular-nums transition-colors duration-150 active:bg-press active:duration-0 disabled:opacity-40"
+                          className="num min-h-11 touch-manipulation rounded-md bg-surface text-lg text-ink-2 transition-colors duration-150 active:bg-press active:duration-0 disabled:opacity-40"
                         >
                           {d < 0 ? `−${Math.abs(d)}` : `+${d}`}
                         </button>
@@ -850,10 +856,10 @@ function StrengthBody({
                 className="flex min-h-12 min-w-0 flex-1 touch-manipulation items-baseline gap-1.5 rounded-md px-2 text-left transition-colors duration-150 active:bg-press active:duration-0 disabled:active:bg-transparent"
               >
                 <span className={`w-4 shrink-0 text-sm tabular-nums ${row.completed ? "font-semibold text-success" : "text-muted"}`}>{n}</span>
-                <span className={`font-mono text-xl font-semibold tabular-nums ${row.completed ? "text-ink" : "text-ink-2"}`}>{weight}</span>
+                <span className={`num text-2xl ${row.completed ? "text-ink" : "text-ink-2"}`}>{weight}</span>
                 {weight === "BW" ? null : <span className="text-xs text-muted">kg</span>}
                 <span className="text-sm text-muted">×</span>
-                <span className={`font-mono text-xl font-semibold tabular-nums ${row.completed ? "text-ink" : "text-ink-2"}`}>{row.reps}</span>
+                <span className={`num text-2xl ${row.completed ? "text-ink" : "text-ink-2"}`}>{row.reps}</span>
                 <span className="truncate text-xs text-muted">{note || repsUnit}</span>
                 {prSet === i ? <Star aria-hidden size={14} strokeWidth={1.75} className="fade-in shrink-0 self-center fill-accent-fill text-accent" /> : null}
                 {row.completed ? (
@@ -862,7 +868,7 @@ function StrengthBody({
                   <span className="ml-auto shrink-0 self-center text-xs font-medium text-accent">{TICK_COPY.upNext}</span>
                 ) : null}
               </button>
-              {/* Feature 037: sets still to do have no box (tap the line to bring it into focus); logged ones are green. */}
+              {/* Feature 037: sets still to do have no box (tap the line to bring it into focus); logged ones are chalk (feature 045). */}
               {row.completed ? tickBox : <span aria-hidden className="w-2 shrink-0" />}
             </li>
           );
@@ -887,7 +893,7 @@ function StrengthBody({
   );
 }
 
-/** A set's box: empty until done, solid green when done (feature 033), in a 44 px target. */
+/** A set's box: empty until done, solid chalk when done (feature 033; chalk since feature 045), in a 44 px target. */
 function TickBox({ n, done, current = false, disabled, onToggle }: { n: number; done: boolean; current?: boolean; disabled: boolean; onToggle: () => void }) {
   return (
     <button
