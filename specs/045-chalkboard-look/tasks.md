@@ -2,8 +2,8 @@
 
 Each part is its own PR, stacked on the one before. None is merged before Wrapped's Dec 30 deploy.
 
-- [ ] T001 PR 1, this spec.
-- [ ] T002 PR 2, colours and number font: chalk tokens (light and dark) under `:root:has(.theme-chalk)` in
+- [x] T001 PR 1, this spec.
+- [x] T002 PR 2, colours and number font: chalk tokens (light and dark) under `:root:has(.theme-chalk)` in
   `globals.css`; `--ember`, `--ember-soft`; `--success` chalk; larger radii; Barlow Condensed in the `(app)` layout
   (`font-display`); `theme-chalk` on the app shell; `themeColor` for the app shell. Docs: root `CLAUDE.md` Theme,
   `apps/web/PRODUCT.md`.

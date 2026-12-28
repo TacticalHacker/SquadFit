@@ -1,3 +1,5 @@
+import type { Viewport } from "next";
+import { Barlow_Condensed } from "next/font/google";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { Bell, Settings } from "lucide-react";
@@ -9,6 +11,24 @@ import { BottomNav, NavLinks } from "@/components/nav-links";
 import { NOTIFY_COPY, badgeCount } from "@/lib/plain";
 import { getMe, requireProfile } from "@/server/session";
 import type { OwnProfile } from "@calci/shared";
+
+/**
+ * Feature 045: the condensed face for big numbers (`num` / `font-display`). Loaded here, not in the root layout, so
+ * /wrapped and the public pages don't download it.
+ */
+const barlow = Barlow_Condensed({
+  variable: "--font-barlow",
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+});
+
+/** The browser bar matches the chalk page; keep equal to `--bg` under `:root:has(.theme-chalk)` in globals.css. */
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f3f0e8" },
+    { media: "(prefers-color-scheme: dark)", color: "#111315" },
+  ],
+};
 
 /** Header avatar: opens the member's own squad profile (history, PRs, timeline). */
 function ProfileLink({ userId, profile }: { userId: string; profile: OwnProfile }) {
@@ -127,10 +147,16 @@ async function Shell({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Feature 045: `.theme-chalk` switches every app page (and its sheets) to the chalkboard tokens in globals.css;
+ * pages outside this layout, /wrapped among them, keep their own look.
+ */
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<ShellSkeleton />}>
-      <Shell>{children}</Shell>
-    </Suspense>
+    <div className={`theme-chalk ${barlow.variable} flex flex-1 flex-col`}>
+      <Suspense fallback={<ShellSkeleton />}>
+        <Shell>{children}</Shell>
+      </Suspense>
+    </div>
   );
 }

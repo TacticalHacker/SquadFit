@@ -9,7 +9,7 @@ const motion = "transition-colors duration-150";
 
 export const inputClass = `w-full min-h-11 rounded-md border border-line-strong bg-surface px-3 py-2 text-base text-ink placeholder:text-faint ${motion} focus:border-accent aria-[invalid=true]:border-danger disabled:text-faint`;
 
-/** Solid turmeric: the only solid accent fill, at most one per screen section. */
+/** Solid accent fill (lime in the chalk look, feature 045): the only solid accent fill, at most one per screen section. */
 export const buttonClass = `inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-accent-fill px-4 py-2 font-semibold text-on-accent-fill ${motion} hover:bg-accent-fill-hover active:bg-accent-fill-hover active:duration-0 disabled:opacity-50`;
 
 export const secondaryButtonClass = `inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-line-strong bg-surface px-4 py-2 font-medium text-ink ${motion} hover:bg-surface-2 active:bg-line active:duration-0 disabled:opacity-50`;

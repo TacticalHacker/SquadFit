@@ -42,6 +42,9 @@
   --on-success: #ffffff; /* text and icons on a solid --success fill (5.2:1) */
   --warning: #b84718; /* "adjusted" calorie values: copper, kept apart from the accent */
   --danger: #b23a2e; /* errors, delete */
+  /* Feature 045: streaks and PRs. In the Training Log look they stay the turmeric accent; the chalk look turns them ember. */
+  --ember: var(--accent);
+  --ember-soft: var(--accent-soft);
 
   /* macros (feature 035): one hue each, on rings, bars, dots and their labels. Text-safe on surface (≥4.5:1). */
   --protein: #2d6e9e;
@@ -168,6 +171,116 @@
   color-scheme: dark;
 }
 
+/*
+ * Feature 045: "Chalkboard" look for the app shell. The (app) layout puts `.theme-chalk` on its wrapper, so these
+ * tokens apply only while an app page is on screen: /wrapped, the landing page, sign-in and setup have no
+ * `.theme-chalk` and keep the Training Log tokens above (and /wrapped its own `.theme-dark`). `:root:has()` rather
+ * than the wrapper itself, so <body>, the overscroll area and every <dialog> pick them up too.
+ *
+ * Roles:
+ *   --accent-fill (lime)       anything tappable or selected: primary buttons, active tab, selected chip, focus ring
+ *   --accent                   the same lime as text (deep olive in light mode, readable on paper)
+ *   --ember / --ember-soft     streaks and PRs only
+ *   --success                  chalk: logged sets and "done" marks (white on charcoal, graphite on paper)
+ * Light = paper and graphite, dark = charcoal and chalk; still chosen by the phone setting.
+ */
+:root:has(.theme-chalk) {
+  --bg: #f3f0e8; /* paper */
+  --surface: #ffffff;
+  --surface-2: #e9e5db; /* stepper buttons, nested fills */
+  --surface-1: #ebe7dd; /* raised: a little darker than the page */
+  --press: #e1dcd0;
+  --hairline: rgba(36, 40, 44, 0.09);
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 6%);
+  --border: #dcd6ca;
+  --border-strong: #c6bfb1;
+  --text: #24282c; /* graphite */
+  --text-2: #454a50;
+  --muted: #5d6166;
+  --faint: #8c9095;
+
+  --accent: #3d5c00; /* lime as text on paper: deep olive, 6.8:1 */
+  --accent-hover: #2e4600;
+  --accent-soft: #eef9d6;
+  --accent-fill: #c6ff3d; /* electric lime */
+  --accent-fill-hover: #b5f022;
+  --on-accent-fill: #1c1f22;
+
+  --ember: #b93e0b; /* text-safe ember on paper and white */
+  --ember-soft: #fbe7dc;
+
+  --success: #24282c; /* chalk = graphite on paper */
+  --on-success: #ffffff;
+  --warning: #8a6400; /* kept apart from ember and lime */
+  --danger: #b3261e;
+
+  --protein: #1f6fd1;
+  --carbs: #8a6400;
+  --fat: #b4493a;
+
+  --raid-1: #c6ff3d;
+  --raid-2: #9fd62a;
+  --raid-3: #dfff8a;
+  --raid-others-1: #c9c3b6;
+  --raid-others-2: #b3ac9e;
+  --raid-others-3: #9d9689;
+
+  --scrim: rgba(17, 19, 21, 0.45);
+  --backdrop: #1a1d20;
+  --focus-ring: 0 0 0 3px rgba(61, 92, 0, 0.45);
+  --shadow-card: 0 1px 2px rgba(17, 19, 21, 0.05);
+  --radius: 14px;
+  --radius-sm: 10px;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:has(.theme-chalk) {
+    --bg: #111315; /* charcoal */
+    --surface: #1a1d20;
+    --surface-2: #23272b;
+    --surface-1: #1a1d20; /* raised: a little lighter than the page */
+    --press: #23272b;
+    --hairline: rgba(255, 255, 255, 0.08);
+    --shadow-soft: none;
+    --border: #2c3136;
+    --border-strong: #3a4046;
+    --text: #f2f0e9; /* chalk */
+    --text-2: #c3c9ce;
+    --muted: #9aa2a9;
+    --faint: #6e767d;
+
+    --accent: #c6ff3d;
+    --accent-hover: #d6ff6e;
+    --accent-soft: #2e3a1e;
+    --accent-fill: #c6ff3d;
+    --accent-fill-hover: #d6ff6e;
+    --on-accent-fill: #111315;
+
+    --ember: #ff7a3d;
+    --ember-soft: #2e211b;
+
+    --success: #f2f0e9; /* chalk */
+    --on-success: #111315;
+    --warning: #f2c94c;
+    --danger: #ff8a80;
+
+    --protein: #5aa9ff;
+    --carbs: #f2c94c;
+    --fat: #f08a7a;
+
+    --raid-others-1: #4a5157;
+    --raid-others-2: #5c646b;
+    --raid-others-3: #70787f;
+
+    --scrim: rgba(0, 0, 0, 0.6);
+    --focus-ring: 0 0 0 3px rgba(198, 255, 61, 0.5);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+
+    color-scheme: dark;
+  }
+}
 
 @theme inline {
   /* Drop Tailwind's default palette so only the tokens exist as colour utilities. */
@@ -196,6 +309,8 @@
   --color-on-success: var(--on-success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
+  --color-ember: var(--ember);
+  --color-ember-soft: var(--ember-soft);
   --color-protein: var(--protein);
   --color-carbs: var(--carbs);
   --color-fat: var(--fat);
@@ -219,6 +334,8 @@
 
   --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  /* Feature 045: big numbers (weights, reps, streaks, totals). Loaded only by the app shell; elsewhere it falls back to Plex. */
+  --font-display: var(--font-barlow, var(--font-plex-sans)), ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
@@ -273,6 +390,15 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+/* Feature 045: a big number in the condensed face, e.g. "72.5" in the set logger or "12" in the streak pill. */
+@utility num {
+  font-family: var(--font-barlow, var(--font-plex-sans)), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Unlayered so it wins over any utility: one visible focus style for every interactive element. */

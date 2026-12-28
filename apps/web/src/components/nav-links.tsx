@@ -73,10 +73,17 @@ function BottomTabs({ pathname }: { pathname: string }) {
                 href={href}
                 {...(active ? { "aria-current": "page" as const } : {})}
                 className={`flex h-16 flex-col items-center justify-center gap-1 text-xs transition-colors duration-150 active:bg-press active:duration-0 ${
-                  active ? "font-semibold text-accent" : "font-medium text-muted"
+                  active ? "font-semibold text-ink" : "font-medium text-muted"
                 }`}
               >
-                <Icon aria-hidden size={20} strokeWidth={1.75} />
+                {/* Feature 045: the active tab's icon sits on a lime pill (lime = "you are here / tap"). */}
+                <span
+                  className={`grid h-8 w-14 place-items-center rounded-full transition-colors duration-150 ${
+                    active ? "bg-accent-fill text-on-accent-fill" : ""
+                  }`}
+                >
+                  <Icon aria-hidden size={20} strokeWidth={1.75} />
+                </span>
                 {label}
               </Link>
             </li>
