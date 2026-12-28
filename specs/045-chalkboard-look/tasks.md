@@ -18,4 +18,5 @@ Each part is its own PR, stacked on the one before. None is merged before Wrappe
 - [x] T009 Fix the three phone bugs (jammed ••• and ✕, double avatars on the squad strip, page stuck after nested sheets): PR 49.
 - [ ] T010 Match the mockup layouts, one PR per screen, each with a preview rendered from the app's own code:
   - [x] T010a Set logger: header, Last time / Best tiles, weight and reps cards, set tiles, 76 px Log button, PR hint and banner.
-  - [ ] T010b Workouts. - [ ] T010c Squad. - [ ] T010d You. - [ ] T010e Food.
+  - [x] T010b Workouts: date heading, streak pill, day tiles, Today card, resume button, stat tiles.
+  - [ ] T010c Squad. - [ ] T010d You. - [ ] T010e Food.

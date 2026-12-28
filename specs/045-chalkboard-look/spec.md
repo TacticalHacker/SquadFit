@@ -116,6 +116,17 @@ ember with the number in the condensed face, logged exercises with chalk ticks.
 - Sets still to do as tiles in the grid (the mockup lists logged sets only), so any set can be opened.
 - "Finish exercise" when all sets are logged (the mockup's "Next: <exercise>" needs a workout plan, which doesn't exist).
 
+### Workouts: kept from the app, not in the mockup
+
+- The previous and next day arrows and "Back to today" (the mockup only shows today), the Gym | Activities tabs, Repeat,
+  Share, the squad strip, the muscle map, search, the muscle tabs and the full exercise list (the mockup has no way to
+  add an exercise), the draft review line and the coach card.
+- The heading is "Today", "Yesterday" or the weekday (the mockup's "Push day" needs workout plans).
+- The card lists what was logged or drafted today (the mockup's "Today's plan" with planned sets needs plans).
+- Tiles show time, sets and calories burned. The mockup's protein and steps tiles belong to Food and Health sync,
+  and the day's own gym figures fit this screen.
+- The Today muscle tab is gone: the card shows the same exercises.
+
 ## Out of scope (in the mockups, not in the app)
 
 - Leaderboard volume (kg) column and a month view: constitution VI forbids per-member kg outside a raid, and the

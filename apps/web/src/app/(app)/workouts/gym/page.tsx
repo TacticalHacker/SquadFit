@@ -41,7 +41,7 @@ async function GymContent({ searchParams }: { searchParams: PageProps<"/workouts
   return (
     <div className="flex flex-col gap-4">
       <DayNav date={view.date} today={view.today} basePath="/workouts/gym" streak={streak} />
-      {strip ? <DayStrip days={strip.days} current={view.date} today={view.today} basePath="/workouts/gym" /> : null}
+      {strip ? <DayStrip days={strip.days} current={view.date} today={view.today} basePath="/workouts/gym" streak={streak} /> : null}
       {squad ? <SquadStrip initial={squad} username={username} /> : null}
       <GymScreen
         initialView={view}
@@ -70,13 +70,13 @@ function GymSkeleton() {
   const block = "rounded-md bg-surface-1";
   return (
     <div aria-busy="true" aria-label="Loading" className="flex flex-col gap-4">
-      <div className="flex h-11 items-center justify-between">
-        <div className={`h-6 w-48 ${block}`} />
-        <div className={`h-6 w-28 rounded-full ${block}`} />
+      <div className="flex h-[4.5rem] items-start justify-between">
+        <div className={`mt-3 h-11 w-40 ${block}`} />
+        <div className={`mt-2 h-11 w-24 rounded-full ${block}`} />
       </div>
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-1.5 pt-6">
         {Array.from({ length: 7 }, (_, i) => (
-          <div key={i} className={`mx-auto h-14 w-12 ${block}`} />
+          <div key={i} className={`h-13 rounded-lg ${block}`} />
         ))}
       </div>
       <div className={`h-11 ${block}`} />

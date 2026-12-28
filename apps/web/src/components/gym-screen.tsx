@@ -33,6 +33,8 @@ import { BottomSheet, SheetClose } from "./bottom-sheet";
 import { buttonClass, chipClass, noticeWarnClass } from "./form-bits";
 import { MuscleHeatmap } from "./muscle-heatmap";
 import { MusclePills, type GymTab } from "./muscle-pills";
+import { DayStats, ResumeButton, TodayCard } from "./workouts-today";
+import { TodayPlan } from "@/lib/today-plan";
 import { ShareButton } from "./share-button";
 import { Toast } from "./toast";
 import { UNTICKED_COPY, draftReviewLine, leagueToast, programToast, prToast, repeatLabel } from "@/lib/plain";
@@ -93,12 +95,9 @@ export function GymScreen({
   const router = useRouter();
   const [view, setView] = useState(initialView);
   const [seen, setSeen] = useState(initialView);
-  // Opens on "Today" once anything is logged, so a reload mid-session shows what was just done.
-  const [group, setGroup] = useState<GymTab>(() => {
-    const target = initialView.exercises.find((e) => e.exerciseId === initialOpenId);
-    if (target && !target.entry) return target.group;
-    return initialView.exercises.some((e) => e.entry) ? "today" : (target?.group ?? "chest");
-  });
+  // Feature 045: the day's exercises are on the Today card above the list, so the list opens on a muscle group: the
+  // one asked for, else the group of the first exercise logged that day, else chest.
+  const [group, setGroup] = useState<GymTab>(() => startGroup(initialView, initialOpenId));
   const [query, setQuery] = useState("");
   // Feature 036: search folds into a round button beside the muscle tabs until it's tapped.
   const [searchOpen, setSearchOpen] = useState(false);
@@ -118,9 +117,7 @@ export function GymScreen({
     // Saves also deliver a new view (router.refresh); only a different day drops the muscle filter.
     if (initialView.date !== seen.date) {
       setRegion(null);
-      const logged = initialView.exercises.some((e) => e.entry !== null);
-      if (logged) setGroup("today");
-      else if (group === "today") setGroup("chest");
+      setGroup(startGroup(initialView, null));
     }
     setSeen(initialView);
     setView(initialView);
@@ -143,6 +140,19 @@ export function GymScreen({
     () => "",
   );
   const unsent = useMemo<ReadonlySet<string>>(() => new Set(unsentIds ? unsentIds.split("|") : []), [unsentIds]);
+  // Feature 045: the Today card reads the drafts' contents too, so it follows ticks made in the drawer.
+  const draftStamp = useSyncExternalStore(
+    subscribeDrafts,
+    () => (draftIds ? draftIds.split("|").map((id) => loadDraft(browserStorage(), username, date, id)?.savedAt ?? "").join("|") : ""),
+    () => "",
+  );
+  const plan = useMemo(
+    () => new TodayPlan(view.exercises, drafts, unsent, (id) => loadDraft(browserStorage(), username, date, id)),
+    // draftStamp: a draft's content changed without its id list changing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [view.exercises, drafts, unsent, username, date, draftStamp],
+  );
+  const resume = editable ? plan.resume() : null;
 
   // Follow local midnight like the Activities tab; an open drawer keeps saving to its own date.
   useEffect(() => {
@@ -170,7 +180,6 @@ export function GymScreen({
         : filterExercises(view.exercises, group === "today" ? "chest" : group, query);
     return [...list].sort((a, b) => Number(b.entry !== null) - Number(a.entry !== null));
   }, [view.exercises, group, query, region, drafts]);
-  const hasToday = drafts.size > 0 || view.exercises.some((e) => e.entry !== null);
   const muscleLoad = useMemo(() => dayMuscleLoad(view.exercises.flatMap((e) => (e.entry ? [e.entry] : []))), [view.exercises]);
   const showMap = hasMuscleLoad(muscleLoad);
   // Hidden until a set is logged, then a chip row; the figures open only on request, remembered for that day.
@@ -212,6 +221,11 @@ export function GymScreen({
     setRegion(null);
   };
   const open = hydrated && openId ? (view.exercises.find((e) => e.exerciseId === openId) ?? null) : null;
+  /** Feature 045: the Today card and the resume button open an exercise as it is (no search preset). */
+  const openExercise = (id: string) => {
+    setPreset(null);
+    setOpenId(id);
+  };
 
   const [toast, setToast] = useState<string | null>(null);
   const clearToast = useCallback(() => setToast(null), []);
@@ -268,11 +282,7 @@ export function GymScreen({
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
           {tabs}
-          <p className="ml-auto min-w-0 truncate text-xs text-muted">
-            {/* Feature 045: the day's totals in the condensed face. */}
-            {isToday ? "Today" : "This day"} <span className="num text-lg text-ink">{view.summary.totalMinutes}m</span> ·{" "}
-            <span className="num text-lg text-ink">{view.summary.totalCalories}</span> kcal
-          </p>
+          <span className="ml-auto" />
           {repeat && !repeatPending ? (
             <button
               type="button"
@@ -285,6 +295,15 @@ export function GymScreen({
           ) : null}
           {trained ? <ShareButton key={date} date={date} iconOnly className="-mr-3" /> : null}
         </div>
+
+        {/* Feature 045 (Workouts mockup): the day's card, the button that carries on, and the day's figures. */}
+        {plan.rows().length > 0 ? (
+          <div className="flex flex-col gap-3 pt-1">
+            <TodayCard plan={plan} isToday={isToday} minutes={view.summary.totalMinutes} onOpen={openExercise} />
+            {resume ? <ResumeButton row={resume} onOpen={openExercise} /> : null}
+            <DayStats minutes={view.summary.totalMinutes} calories={view.summary.totalCalories} sets={plan.sets()} />
+          </div>
+        ) : null}
 
         {showMap ? (
           <div className="flex items-center">
@@ -352,7 +371,7 @@ export function GymScreen({
         <MusclePills
           value={group}
           dimmed={query.trim() !== "" || region !== null}
-          showToday={hasToday || group === "today"}
+          showToday={false}
           lead={
             searchOpen || query !== "" ? undefined : (
               <button
@@ -497,4 +516,11 @@ export function GymScreen({
       ) : null}
     </div>
   );
+}
+
+/** Feature 045: the muscle tab the list opens on (the day's own exercises are on the Today card above it). */
+function startGroup(view: GymView, openId: string | null): GymTab {
+  const target = view.exercises.find((e) => e.exerciseId === openId);
+  if (target) return target.group;
+  return view.exercises.find((e) => e.entry !== null)?.group ?? "chest";
 }

@@ -42,7 +42,7 @@ async function WorkoutsContent({ searchParams }: { searchParams: PageProps<"/wor
   return (
     <div className="flex flex-col gap-6">
       <DayNav date={view.date} today={view.today} basePath="/workouts" streak={streak} />
-      {strip ? <DayStrip days={strip.days} current={view.date} today={view.today} /> : null}
+      {strip ? <DayStrip days={strip.days} current={view.date} today={view.today} streak={streak} /> : null}
       {squad ? <SquadStrip initial={squad} username={username} /> : null}
       <WorkoutsTabs active="activities" date={view.date} today={view.today} />
       <WorkoutChecklist initialView={view} />

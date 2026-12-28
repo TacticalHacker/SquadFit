@@ -35,6 +35,8 @@ export const streakDaysValue = (n: number) => plural(n, "day");
 /** Workouts header pill (compact): "2/4", "2 more by Sun". */
 export const weekFraction = (days: number, target: number) => `${days}/${target}`;
 export const moreBySun = (n: number) => `${n} more by Sun`;
+/** Feature 045: over the day strip, "2 of 4 days this week". */
+export const weekDaysLine = (days: number, target: number) => `${days} of ${target} days this week`;
 /** Gym tab: "Repeat Back day (Mon 30) · 5 exercises". */
 export const repeatLabel = (group: string, day: string, n: number) => `Repeat ${group} day (${day}) · ${plural(n, "exercise")}`;
 export const workoutsThisWeek = (days: number, target: number) => `${days} of ${target} workouts this week`;
@@ -605,6 +607,37 @@ export const REST_COPY = {
   /** Feature 045: under the Log button, while a rest timer is set. */
   note: (seconds: number) => `${restClock(seconds)} rest starts when you log`,
 } as const;
+
+/** Feature 045 (Workouts mockup): the day's card, the big resume button and the three stat tiles. */
+export const TODAY_COPY = {
+  title: (isToday: boolean) => (isToday ? "Today" : "This day"),
+  count: (exercises: number, minutes: number) => `${exercises} ${exercises === 1 ? "exercise" : "exercises"} · ${minutes} min`,
+  resume: (n: number, name: string) => `Log set ${n} · ${name}`,
+  lastTime: (weightKg: number, reps: number) => `Last time ${kg(weightKg)} × ${nf.format(reps)}`,
+  upNext: (weightKg: number, reps: number) => `Up next ${kg(weightKg)} × ${nf.format(reps)}`,
+  time: "Time",
+  sets: "Sets",
+  burned: "Burned",
+  draft: "Draft on this phone",
+} as const;
+
+/** One exercise's line on the Today card: where it stands. */
+export function todayRowDetail(r: {
+  kind: "strength" | "cardio";
+  done: number;
+  total: number;
+  minutes: number | null;
+  nextSet: number | null;
+  last: { weightKg: number } | null;
+  volumeKg: number | null;
+  draft: boolean;
+}): string {
+  if (r.kind === "cardio") return r.minutes !== null ? `${nf.format(r.minutes)} min` : TODAY_COPY.draft;
+  if (r.nextSet === null) return `${r.done} ${r.done === 1 ? "set" : "sets"}${r.volumeKg ? ` · ${kg(r.volumeKg)}` : ""}`;
+  const last = r.last ? ` · last ${kg(r.last.weightKg)}` : "";
+  if (r.done === 0) return `${r.total} ${r.total === 1 ? "set" : "sets"}${last}`;
+  return `Now on set ${r.nextSet}${last}`;
+}
 
 /** Feature 045: the set logger's header and its Last time / Best tiles. */
 export const LOGGER_COPY = {
