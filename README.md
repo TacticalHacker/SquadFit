@@ -1,10 +1,32 @@
 # SquadFit (Tactical Calories)
 
-Social fitness & nutrition tracker for friend groups: check off workouts, log meals, compete on
-a global leaderboard, keep streaks alive, and nudge friends who slack off.
+Social fitness & nutrition tracker for friend groups: log gym sets between sets, track meals, compete in a weekly
+squad league, keep workout-day streaks alive and clear squad raids together.
 
 - **Product requirements:** [docs/prd.md](docs/prd.md)
 - **Engineering principles:** [.specify/memory/constitution.md](.specify/memory/constitution.md)
+
+## Screens
+
+The "gym chalkboard" look (feature 045): charcoal and chalk in dark mode, paper and graphite in light mode, lime for
+anything you tap, ember orange for streaks and PRs, a colour per friend, and big condensed numbers (Barlow Condensed)
+you can read at arm's length. Built phone first, for one hand between sets.
+
+| Workouts | Set logger | Squad | You | Food |
+|:-:|:-:|:-:|:-:|:-:|
+| <img src="docs/screenshots/workouts.png" alt="Workouts: today's exercises, day tiles and streak" width="160"> | <img src="docs/screenshots/set-logger.png" alt="Set logger: big weight and reps steppers and the Log button" width="160"> | <img src="docs/screenshots/squad.png" alt="Squad: weekly leaderboard with streaks and points" width="160"> | <img src="docs/screenshots/you.png" alt="You: streak card, this week's rings and PRs" width="160"> | <img src="docs/screenshots/food.png" alt="Food: calories left, macro tiles and meals" width="160"> |
+
+- **Workouts:** today's exercises with set counts, a lime button that carries on where you left off, the last 7 days
+  and your workout-day streak.
+- **Set logger:** one set in focus with 76 px steppers, plate chips, last time and your best, a rest timer, and an
+  ember New PR banner (with a buzz and chalk burst) when you beat it.
+- **Squad:** the weekly league (points for showing up and beating your own numbers, never kg), the squad raid,
+  the feed with reactions, programs and monthly titles.
+- **You:** your streak, this week's rings and every PR.
+- **Food:** calories left against your target, macros, meals by photo or typed, and an optional fasting tracker.
+
+Screenshots are from the live app in dark mode on a phone-sized window. Other members' names and photos are
+blurred, and food numbers are hidden.
 
 ## Stack
 
