@@ -9,6 +9,7 @@ import { Avatar } from "./avatar";
 import { BottomSheet, SheetClose } from "./bottom-sheet";
 import { badgeClass, cardClass, linkClass } from "./form-bits";
 import { InfoTip } from "./info-tip";
+import { useMemberColors } from "./member-colors";
 
 const OTHER_BARS = ["bg-raid-others-2", "bg-raid-others-1", "bg-raid-others-3"] as const;
 
@@ -21,17 +22,20 @@ type Picked = { member: SquadMember; points: number; breakdown: LeagueRow["break
 export function LeagueBoard({ data, children }: { data: LeagueResponse; /** The rival line, shown under the ranking. */ children?: ReactNode }) {
   const [picked, setPicked] = useState<Picked | null>(null);
   const you = data.you;
-  // Points bars: lengths relative to this week's leader. You in turmeric, everyone else neutral (as on the Workouts strip).
+  // Points bars: lengths relative to this week's leader. You in lime; everyone else in their own colour (feature 045),
+  // or the neutral shades when the page has no roster.
   const top = Math.max(1, ...data.rows.map((r) => r.points));
+  const colors = useMemberColors();
   let other = 0;
-  const barClass = (isYou: boolean) => (isYou ? "bg-accent-fill" : OTHER_BARS[other++ % OTHER_BARS.length]);
+  const barClass = (m: SquadMember) =>
+    m.isYou ? "bg-accent-fill" : (colors.fillClass(m.userId) ?? OTHER_BARS[other++ % OTHER_BARS.length]);
   // Feature 033: your rank and points first, large, with the rival line right under them.
   const hero = !data.viewer.hidden && data.rows.length > 0 ? you.rank : null;
   return (
     <section id="league" aria-labelledby="league-heading" className={`${cardClass} flex flex-col px-3 pt-1 pb-2`}>
       <header className="flex items-center gap-1">
         <div className="flex min-w-0 flex-1 flex-col py-2">
-          <h2 id="league-heading" className="text-lg font-semibold">
+          <h2 id="league-heading" className="font-display text-2xl font-bold">
             {LEAGUE_COPY.heading}
           </h2>
           <p className="text-xs text-muted" suppressHydrationWarning>
@@ -78,16 +82,16 @@ export function LeagueBoard({ data, children }: { data: LeagueResponse; /** The 
                       <span className={`min-w-0 truncate text-base ${r.member.isYou ? "font-semibold" : "font-medium"} text-ink`}>
                         {r.member.isYou ? `${r.member.displayName} (you)` : r.member.displayName}
                       </span>
-                      {r.rank === 1 ? <Crown aria-label="Leading this week" size={16} strokeWidth={1.75} className="shrink-0 text-accent" /> : null}
+                      {r.rank === 1 ? <Crown aria-label="Leading this week" size={16} strokeWidth={1.75} className="shrink-0 text-ember" /> : null}
                       <TitleChips titles={r.titles} />
                     </span>
                     <span aria-hidden className="mt-1 block h-2 overflow-hidden rounded-sm bg-surface-2">
-                      <span className={`block h-full rounded-sm ${barClass(r.member.isYou)}`} style={{ width: `${Math.max(4, (r.points / top) * 100)}%` }} />
+                      <span className={`block h-full rounded-sm ${barClass(r.member)}`} style={{ width: `${Math.max(4, (r.points / top) * 100)}%` }} />
                     </span>
                     {r.member.isYou && you.gap && !hero ? <span className="truncate pt-0.5 text-xs text-muted">{gapLine(you.gap)}</span> : null}
                   </span>
                 </span>
-                <span className="shrink-0 text-right text-lg font-bold tabular-nums text-ink">{pts(r.points)}</span>
+                <span className="num shrink-0 text-right text-2xl text-ink">{pts(r.points)}</span>
                 <Movement value={r.movement} />
               </button>
             </li>
@@ -160,8 +164,8 @@ function YourWeek({ rank, points, gap }: { rank: number; points: number; gap: Le
     <div className="mb-2 flex flex-col gap-2 rounded-lg bg-surface-2 px-3 py-3">
       <p className="eyebrow text-accent">{LEAGUE_COPY.yourWeek}</p>
       <p className="flex items-baseline gap-2">
-        <span className="text-4xl leading-none font-bold tracking-tight tabular-nums text-ink">#{rank}</span>
-        <span className="text-lg font-semibold tabular-nums text-ink">{pts(points)}</span>
+        <span className="num text-5xl text-ink">#{rank}</span>
+        <span className="num text-2xl text-ink">{pts(points)}</span>
       </p>
       {gap ? (
         <>
@@ -178,7 +182,8 @@ function YourWeek({ rank, points, gap }: { rank: number; points: number; gap: Le
 }
 
 function Rank({ rank }: { rank: number }) {
-  return <span className={`w-6 shrink-0 text-center text-lg font-bold tabular-nums ${rank === 1 ? "text-accent" : "text-muted"}`}>{rank}</span>;
+  // Feature 045: the leader's rank is ember (a win, like a PR); the others stay muted.
+  return <span className={`num w-6 shrink-0 text-center text-2xl ${rank === 1 ? "text-ember" : "text-muted"}`}>{rank}</span>;
 }
 
 function Name({ member }: { member: SquadMember }) {

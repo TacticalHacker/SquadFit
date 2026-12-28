@@ -72,7 +72,7 @@ export function ProgramCard({ data, today }: { data: ProgramCardResponse; today:
     <section id="program" aria-labelledby="program-heading" className={`${cardClass} flex scroll-mt-20 flex-col gap-3 p-4`}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h2 id="program-heading" className="flex items-center gap-2 text-lg font-semibold">
+          <h2 id="program-heading" className="flex items-center gap-2 font-display text-2xl font-bold">
             <CalendarCheck aria-hidden size={18} strokeWidth={1.75} className="shrink-0 text-accent" />
             <span className="truncate">{program.status === "upcoming" && !joined ? programStartLine(program.name, program.startDate) : program.name}</span>
           </h2>

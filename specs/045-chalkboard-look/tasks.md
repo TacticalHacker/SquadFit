@@ -13,4 +13,5 @@ Each part is its own PR, stacked on the one before. None is merged before Wrappe
   strip; hidden members stay "Others".
 - [x] T006 PR 6, Workouts list: ember streak pill, condensed totals, chalk ticks on logged rows.
 - [ ] T007 Check on a phone at 360 and 402 px, light and dark (Roshan, on `pnpm dev`).
-- [ ] T008 Later: Squad page (part 7) and tabs (part 8), after Wrapped.
+- [x] T008a PR 7, Squad page: friend colours (`RosterColorsProvider`), condensed headings, ranks and points, ember leader. The Wrapped card stays first and unchanged.
+- [ ] T008b PR 8, tabs (waiting on Roshan's choice).

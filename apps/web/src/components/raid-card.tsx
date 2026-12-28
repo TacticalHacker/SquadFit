@@ -81,7 +81,7 @@ export function RaidCardBody({ card, timezone, headingId, preview = false }: { c
     <div className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id={headingId} className="flex items-center gap-2 text-lg font-semibold">
+          <h2 id={headingId} className="flex items-center gap-2 font-display text-2xl font-bold">
             <Swords aria-hidden size={18} strokeWidth={1.75} className="shrink-0 text-ink-2" />
             <span className="truncate">{card.name}</span>
             <InfoTip title="How a raid works" text={RAID_COPY.info} />

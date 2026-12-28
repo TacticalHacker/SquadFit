@@ -5,6 +5,7 @@ import { LeagueResponseSchema, ProgramCardResponseSchema, RaidCardResponseSchema
 import { BodyweightSquadCard } from "@/components/bodyweight-squad-card";
 import { linkClass, noticeWarnClass } from "@/components/form-bits";
 import { LeagueBoard } from "@/components/league-board";
+import { RosterColorsProvider } from "@/components/member-colors";
 import { NutritionCard } from "@/components/nutrition-card";
 import { ProgramCard } from "@/components/program-card";
 import { RaidCard } from "@/components/raid-card";
@@ -45,44 +46,48 @@ async function SquadContent() {
     <div className="flex flex-col gap-5">
       <h1 className="sr-only">Squad</h1>
       {pulse?.wrappedOpen ? <WrappedCard username={username} /> : null}
-      {league.viewer.targetsPrompt ? <TargetsPrompt calories={profile.dailyCalorieTarget} protein={profile.dailyProteinTarget} /> : null}
-      {league.viewer.nutritionPrompt ? <NutritionCard /> : null}
-      {league.viewer.hidden ? (
-        <p className={noticeWarnClass}>
-          You&apos;re hidden from the squad, so others can&apos;t see you. Change it in{" "}
-          <Link href="/settings#squad" className={linkClass}>
-            Settings
+      {/* Feature 045: each friend's colour on the rest of the page (avatar rings, league bars, raid bar). The roster is
+          the pulse's members, who are all visible on the leaderboard; without it everything keeps the neutral shades. */}
+      <RosterColorsProvider roster={pulse?.members.map((m) => m.userId) ?? []}>
+        {league.viewer.targetsPrompt ? <TargetsPrompt calories={profile.dailyCalorieTarget} protein={profile.dailyProteinTarget} /> : null}
+        {league.viewer.nutritionPrompt ? <NutritionCard /> : null}
+        {league.viewer.hidden ? (
+          <p className={noticeWarnClass}>
+            You&apos;re hidden from the squad, so others can&apos;t see you. Change it in{" "}
+            <Link href="/settings#squad" className={linkClass}>
+              Settings
+            </Link>
+            .
+          </p>
+        ) : null}
+
+        {pulse ? <SquadToday members={pulse.members} /> : null}
+        <LeagueBoard data={league}>
+          <RivalCard data={league} embedded />
+        </LeagueBoard>
+        {program ? <ProgramCard data={program} today={localDate(new Date(), profile.timezone)} /> : null}
+        {raid ? <RaidCard data={raid} timezone={profile.timezone} /> : null}
+
+        <section aria-labelledby="activity-heading" className="flex flex-col gap-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="activity-heading" className="font-display text-2xl font-bold">
+              Latest
+            </h2>
+            <Link href="/squad/feed" className={`${linkClass} text-sm`}>
+              See all
+            </Link>
+          </div>
+          {feed ? <SquadFeed items={feed.items} /> : <p className="text-sm text-muted">Activity is unavailable right now.</p>}
+          <Link href="/squad/today" className={`${linkClass} inline-flex min-h-11 items-center gap-1.5 self-start text-sm`}>
+            See today&apos;s workouts
+            <ArrowRight aria-hidden size={16} strokeWidth={1.75} />
           </Link>
-          .
-        </p>
-      ) : null}
+        </section>
 
-      {pulse ? <SquadToday members={pulse.members} /> : null}
-      <LeagueBoard data={league}>
-        <RivalCard data={league} embedded />
-      </LeagueBoard>
-      {program ? <ProgramCard data={program} today={localDate(new Date(), profile.timezone)} /> : null}
-      {raid ? <RaidCard data={raid} timezone={profile.timezone} /> : null}
+        {weight ? <BodyweightSquadCard initialView={weight} timezone={profile.timezone} /> : null}
 
-      <section aria-labelledby="activity-heading" className="flex flex-col gap-2">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 id="activity-heading" className="text-xl font-semibold">
-            Latest
-          </h2>
-          <Link href="/squad/feed" className={`${linkClass} text-sm`}>
-            See all
-          </Link>
-        </div>
-        {feed ? <SquadFeed items={feed.items} /> : <p className="text-sm text-muted">Activity is unavailable right now.</p>}
-        <Link href="/squad/today" className={`${linkClass} inline-flex min-h-11 items-center gap-1.5 self-start text-sm`}>
-          See today&apos;s workouts
-          <ArrowRight aria-hidden size={16} strokeWidth={1.75} />
-        </Link>
-      </section>
-
-      {weight ? <BodyweightSquadCard initialView={weight} timezone={profile.timezone} /> : null}
-
-      <TitleRace data={league} />
+        <TitleRace data={league} />
+      </RosterColorsProvider>
     </div>
   );
 }

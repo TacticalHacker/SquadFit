@@ -73,7 +73,7 @@ on its box.
 
 Each squad friend has their own colour, the same everywhere they appear (avatar ring, raid bar segment, squad
 strip). It is worked out on the phone from the members the page already has (sorted by id, six colours), so nothing
-new is stored or sent. Part 5 colours the open Workouts squad strip; the Squad page follows in part 7.
+new is stored or sent. Part 5 colours the open Workouts squad strip; part 7 colours the Squad page (who trained today, league bars, raid barbell).
 
 **Acceptance Scenarios**:
 

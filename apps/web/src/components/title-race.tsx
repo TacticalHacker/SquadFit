@@ -9,7 +9,7 @@ export function TitleRace({ data }: { data: LeagueResponse }) {
   return (
     <section aria-labelledby="titles-heading" className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="titles-heading" className="text-xl font-semibold">
+        <h2 id="titles-heading" className="font-display text-2xl font-bold">
           {LEAGUE_COPY.titleRace}
         </h2>
         <span className="text-sm text-muted">{monthName(data.month)}</span>
