@@ -113,7 +113,11 @@ describe("GET /squad/wrapped: who is in the race", () => {
     expect(r.body.you).toEqual({ inRace: true, hidden: false, total: 1, place: 2 });
     // Only what may be shown about another member (FR-051).
     expect(Object.keys(r.body.race.runners[0]).sort()).toEqual(["avatarUrl", "displayName", "isYou", "place", "total", "userId", "weekly"]);
-    expect(JSON.stringify(r.body)).not.toMatch(/Asia\/Kolkata|name-user|weightKg|calories/);
+    // Feature 046: only the caller's own chapter may carry kg; the squad cards name runners only, never the hidden member.
+    const { chapter, ...shared } = r.body;
+    expect(JSON.stringify(shared)).not.toMatch(/Asia\/Kolkata|name-user|weightKg|calories|user-4/);
+    expect(r.body.roles.map((x: { userId: string }) => x.userId)).toEqual(["user-2", "user-1"]);
+    expect(chapter.biggestLift).toMatchObject({ name: "Bench Press" });
   });
 
   it("has no race with a single runner", async () => {
@@ -159,7 +163,7 @@ describe("GET /squad/wrapped: log lines", () => {
     expect(log.lines).toHaveLength(2);
     expect(log.lines[0]).toMatch(/^\[squad-wrapped\] refused \[not-open\] in \[\d+\]ms$/);
     expect(log.lines[1]).toMatch(
-      /^\[squad-wrapped\] served \[open\] with \[2\] runners, \[\d+\] weeks, \[\d+\] roasts, in race \[true\] in \[\d+\]ms$/,
+      /^\[squad-wrapped\] served \[open\] with \[2\] runners, \[\d+\] weeks, \[\d+\] roasts, \[\d+\] roles, in race \[true\] in \[\d+\]ms$/,
     );
     for (const line of log.lines) expect(line).not.toMatch(/Swathi|alice|user-/);
   });

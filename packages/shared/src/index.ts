@@ -63,6 +63,7 @@ export * from "./domain/notifications";
 export * from "./contracts/notifications";
 export * from "./domain/program";
 export * from "./domain/wrapped";
+export * from "./domain/wrapped-extras";
 export * from "./domain/fasting";
 export * from "./contracts/program";
 export * from "./contracts/wrapped";

@@ -4,13 +4,18 @@ import { getCaller } from "../lib/auth";
 import { getDeps, type Deps } from "../lib/deps";
 import { apiError, ok } from "../lib/http";
 import { consoleLineLogger, type LineLogger } from "../lib/lab-reports";
+import { squadSettingsOf } from "../lib/profile-repo";
 import { avatarUrl } from "../lib/views";
+import { WrappedExtrasBuilder } from "../lib/wrapped-extras";
 
 const TAG = "[squad-wrapped]";
 
 /**
  * GET /squad/wrapped (feature 038): the year-end story, computed on read from squad stats and the caller's own
  * entries. Runners are the members visible on the leaderboard, so a hidden caller is not in their own race.
+ *
+ * Feature 046 adds the squad opener, closest rivalry, squad roles, the caller's own chapter and the next raid
+ * (`WrappedExtrasBuilder`): runners only, no member's kg, and the chapter is the caller's alone.
  *
  * Log lines start with `[squad-wrapped]` and wrap every dynamic value in [ ]: counts, the outcome and timings only.
  * Never names, user ids, workout days, roasts or entries (FR-052).
@@ -79,10 +84,23 @@ async function serve(event: APIGatewayProxyEventV2WithJWTAuthorizer, deps: Deps,
   const total = sum(weeklyOf(me.userId));
   // Roasts are about the caller only, from their own partition.
   let roasts: WrappedResponse["roasts"] = [];
-  if (total >= 1 && period.weeks.length > 0) {
-    const entries = await deps.workouts.listEntriesInRange(me.userId, period.start, period.end);
-    roasts = pickRoasts(roastFacts({ entries, timezone: me.timezone, today: localDate(now, me.timezone), weeks: period.weeks }));
-  }
+  const trained = total >= 1 && period.weeks.length > 0;
+  const entries = trained ? await deps.workouts.listEntriesInRange(me.userId, period.start, period.end) : [];
+  if (trained) roasts = pickRoasts(roastFacts({ entries, timezone: me.timezone, today: localDate(now, me.timezone), weeks: period.weeks }));
+
+  const profileOf = new Map(profiles.map((p) => [p.userId, p]));
+  const extras = await new WrappedExtrasBuilder(deps.raids).build({
+    period,
+    race,
+    stats,
+    weeklyTargetOf: (userId) => squadSettingsOf(profileOf.get(userId) ?? {}).weeklyTarget,
+    callerId: me.userId,
+    callerEntries: entries,
+    callerTrained: trained,
+    isAdmin: caller.isAdmin,
+    now,
+    squadId: SQUAD_ID,
+  });
 
   const body: WrappedResponse = {
     year: WRAPPED_2026.year,
@@ -96,10 +114,11 @@ async function serve(event: APIGatewayProxyEventV2WithJWTAuthorizer, deps: Deps,
       place: mine?.place ?? null,
     },
     roasts,
+    ...extras,
   };
   const parsed = WrappedResponseSchema.parse(body);
   log.info(
-    `${TAG} served [${open ? "open" : "preview"}] with [${runners.length}] runners, [${period.weeks.length}] weeks, [${roasts.length}] roasts, in race [${mine !== undefined}] in [${Date.now() - started}]ms`,
+    `${TAG} served [${open ? "open" : "preview"}] with [${runners.length}] runners, [${period.weeks.length}] weeks, [${roasts.length}] roasts, [${extras.roles?.length ?? 0}] roles, in race [${mine !== undefined}] in [${Date.now() - started}]ms`,
   );
   return ok(parsed);
 }

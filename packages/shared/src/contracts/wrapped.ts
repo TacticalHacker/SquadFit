@@ -1,5 +1,8 @@
 import { z } from "zod";
 import { DateSchema } from "../domain/day";
+import { SetEquipmentSchema } from "../domain/equipment";
+import { MUSCLE_REGIONS } from "../domain/muscle-map";
+import { SQUAD_ROLE_IDS } from "../domain/wrapped-extras";
 
 /**
  * GET /squad/wrapped (feature 038): the year-end story, computed on read. Members other than the caller carry only
@@ -43,6 +46,53 @@ export const WrappedRoastSchema = z.discriminatedUnion("id", [
 ]);
 export type WrappedRoast = z.infer<typeof WrappedRoastSchema>;
 
+/**
+ * Feature 046: the squad opener. Counts across the runners only (workout days), plus the biggest raid of the period
+ * with the squad's counted total, exactly as the raid card already shows it (constitution VI). No member's own kg.
+ */
+export const WrappedSquadSchema = z.strictObject({
+  runners: count,
+  workoutDays: count,
+  busiestWeek: z.strictObject({ index: count, days: count }).nullable(),
+  busiestMonth: z.strictObject({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), workoutDays: count }).nullable(),
+  biggestRaid: z.strictObject({ name: z.string(), totalKg: z.number().nonnegative(), targetKg: z.number().positive(), cleared: z.boolean() }).nullable(),
+});
+export type WrappedSquad = z.infer<typeof WrappedSquadSchema>;
+
+/** Feature 046: the two runners in the tightest race (ids of runners in `race`). */
+export const WrappedRivalrySchema = z.strictObject({ a: z.string(), b: z.string(), gap: count, swaps: count });
+export type WrappedRivalry = z.infer<typeof WrappedRivalrySchema>;
+
+/** Feature 046: one role per runner. `value` is days, percent, sessions, PRs, weeks or places; `lift` only for "climber". */
+export const WrappedRoleSchema = z.strictObject({
+  userId: z.string(),
+  role: z.enum(SQUAD_ROLE_IDS),
+  value: count,
+  lift: z.string().nullable(),
+});
+export type WrappedRole = z.infer<typeof WrappedRoleSchema>;
+
+/** Feature 046: the caller's own chapter. Never shown to anyone else, never on the share image. */
+export const WrappedChapterSchema = z.strictObject({
+  prs: count,
+  liftsImproved: count,
+  biggestLift: z
+    .strictObject({ name: z.string(), weightKg: z.number().positive(), reps: z.number().int().min(1), equipment: SetEquipmentSchema.nullable(), oneArm: z.boolean() })
+    .nullable(),
+  muscles: z.array(z.strictObject({ region: z.enum(MUSCLE_REGIONS), score: z.number().positive() })),
+});
+export type WrappedChapter = z.infer<typeof WrappedChapterSchema>;
+
+/** Feature 046: the raid live now, else the next scheduled one. */
+export const WrappedNextRaidSchema = z.strictObject({
+  name: z.string(),
+  startsAt: z.string(),
+  endsAt: z.string(),
+  targetKg: z.number().positive(),
+  live: z.boolean(),
+});
+export type WrappedNextRaid = z.infer<typeof WrappedNextRaidSchema>;
+
 export const WrappedResponseSchema = z.strictObject({
   year: z.literal(2026),
   /** Served to an admin outside the open window (`?preview=1`). */
@@ -53,5 +103,16 @@ export const WrappedResponseSchema = z.strictObject({
   race: z.strictObject({ runners: z.array(WrappedRunnerSchema).min(2), leadChanges: count }).nullable(),
   you: z.strictObject({ inRace: z.boolean(), hidden: z.boolean(), total: count, place: z.number().int().min(1).nullable() }),
   roasts: z.array(WrappedRoastSchema).max(3),
+  // Feature 046. Optional, so a web build that knows these cards still reads an older API, and the other way round.
+  squad: WrappedSquadSchema.optional(),
+  /** Null with fewer than 2 runners. */
+  rivalry: WrappedRivalrySchema.nullable().optional(),
+  /** One per runner, in finishing order; empty without a race. */
+  roles: z.array(WrappedRoleSchema).optional(),
+  /** Null before the caller's first workout. */
+  chapter: WrappedChapterSchema.nullable().optional(),
+  nextRaid: WrappedNextRaidSchema.nullable().optional(),
+  /** Admins see "Plan a January raid" when no raid is coming up. */
+  canPlanRaid: z.boolean().optional(),
 });
 export type WrappedResponse = z.infer<typeof WrappedResponseSchema>;
