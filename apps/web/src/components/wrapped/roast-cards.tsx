@@ -5,9 +5,10 @@ import type { WrappedResponse, WrappedRoast } from "@calci/shared";
 import { buttonClass, linkClass, secondaryButtonClass } from "@/components/form-bits";
 import { ROAST_COPY, roastProgress, roastText } from "@/lib/plain";
 
-const big = "font-[family-name:var(--font-plex-sans-display)] font-bold";
-/** Display numbers at 64–112 px: smaller for "14 of 18" or "11:48 PM" so they fit a 360 px screen. */
-const bigSize = (value: string) => (value.length <= 3 ? "text-[7rem]" : value.length <= 5 ? "text-[5.5rem]" : "text-[4rem]");
+/** Feature 045: big numbers and lines in the chalkboard display face. */
+const big = "font-display font-extrabold";
+/** Display numbers at 72–144 px: smaller for "14 of 18" or "11:48 PM" so they fit a 360 px screen (Barlow is narrow). */
+const bigSize = (value: string) => (value.length <= 3 ? "text-[9rem]" : value.length <= 5 ? "text-[6.5rem]" : "text-[4.5rem]");
 
 const turnOffClass = `${linkClass} inline-flex min-h-11 items-center self-center text-sm`;
 
@@ -15,10 +16,10 @@ export function RoastOptIn({ onRoast, onSkip }: { onRoast: () => void; onSkip: (
   return (
     <div className="flex h-full flex-col gap-4 px-6 pb-4">
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-4">
-        <span aria-hidden className="self-start rounded-lg rounded-bl-none border-2 border-accent px-3 py-1 text-2xl font-bold text-accent">
+        <span aria-hidden className="self-start rounded-lg rounded-bl-none border-2 border-accent px-3 py-1 font-display text-3xl font-extrabold text-accent uppercase">
           {ROAST_COPY.bubble}
         </span>
-        <h2 className={`${big} text-3xl leading-tight`}>{ROAST_COPY.optInTitle}</h2>
+        <h2 className={`${big} text-[2.5rem] leading-[0.95] uppercase`}>{ROAST_COPY.optInTitle}</h2>
         <p className="text-ink-2">{ROAST_COPY.optInBody}</p>
         <ul className="flex flex-col gap-2 text-sm">
           {ROAST_COPY.promises.map((promise) => (
@@ -65,11 +66,11 @@ export function RoastCard({
         {roastProgress(number, total)}
       </p>
       <div className="flex min-h-0 flex-1 flex-col justify-center gap-2">
-        <p className={`${big} ${bigSize(text.big)} leading-none text-accent`}>{text.big}</p>
+        <p className={`num ${bigSize(text.big)} text-accent`}>{text.big}</p>
         <p className="text-xl font-semibold">{text.unit}</p>
         {text.sub ? <p className="text-muted">{text.sub}</p> : null}
         <hr className="my-1 border-line" />
-        <p className={`${big} text-2xl leading-snug`}>{text.line}</p>
+        <p className={`${big} text-[1.75rem] leading-[1.05] uppercase`}>{text.line}</p>
         <p className="text-xs text-muted">{text.basedOn}</p>
       </div>
       <div className="flex flex-col gap-1">
@@ -91,7 +92,7 @@ export function NothingToRoast({ onNext, onTurnOff }: { onNext: () => void; onTu
   return (
     <div className="flex h-full flex-col gap-3 px-6 pb-2">
       <div className="flex min-h-0 flex-1 flex-col justify-center">
-        <p className={`${big} text-3xl leading-snug`}>{ROAST_COPY.nothing}</p>
+        <p className={`${big} text-[2.25rem] leading-[1.05] uppercase`}>{ROAST_COPY.nothing}</p>
       </div>
       <div className="flex flex-col gap-1">
         <button type="button" onClick={onTurnOff} className={turnOffClass}>

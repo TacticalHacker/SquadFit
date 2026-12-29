@@ -53,10 +53,10 @@ export function RaceCard({ period, race }: { period: WrappedResponse["period"]; 
   return (
     <div className="flex h-full flex-col gap-2 px-4 pb-2">
       <div>
-        <h2 className="font-[family-name:var(--font-plex-sans-display)] text-2xl font-bold">
+        <h2 className="font-display text-[2rem] leading-none font-extrabold uppercase">
           {final ? RACE_COPY.finalTitle : RACE_COPY.title}
         </h2>
-        <p className="text-sm text-muted">{RACE_COPY.subtitle}</p>
+        <p className="mt-1 text-sm text-muted">{RACE_COPY.subtitle}</p>
         <p className="mt-2 inline-block rounded-full border border-accent bg-accent-soft px-3 py-0.5 text-xs font-semibold text-accent">
           {weekChipLine(shown, period.weeks[shown]!)}
         </p>
@@ -100,12 +100,12 @@ export function RaceCard({ period, race }: { period: WrappedResponse["period"]; 
                   ) : null}
                   <span className={`absolute top-0 left-0 ${MOVE}`} style={{ transform: offset(total) }}>
                     {leads ? (
-                      <Crown size={14} strokeWidth={1.75} className="absolute top-1/2 left-full ml-px -translate-y-1/2 text-accent" />
+                      <Crown size={14} strokeWidth={1.75} className="absolute top-1/2 left-full ml-px -translate-y-1/2 text-ember" />
                     ) : null}
                     <RunnerAvatar name={runner.displayName} avatarUrl={runner.avatarUrl} isYou={runner.isYou} size={size} />
                     {compact ? null : (
                       <span
-                        className={`absolute top-full left-1/2 -translate-x-1/2 bg-paper px-0.5 text-[11px] leading-3 font-semibold ${runner.isYou ? "text-accent" : "text-ink-2"}`}
+                        className={`num absolute top-full left-1/2 -translate-x-1/2 bg-paper px-0.5 text-[13px] leading-3 ${runner.isYou ? "text-accent" : "text-ink-2"}`}
                       >
                         {total}
                       </span>
@@ -133,7 +133,7 @@ export function RaceCard({ period, race }: { period: WrappedResponse["period"]; 
         ))}
       </ol>
 
-      <p aria-live="polite" className="min-h-[3.25rem] rounded-lg bg-surface px-3 py-2 text-sm font-semibold">
+      <p aria-live="polite" className="min-h-[3.25rem] rounded-card bg-surface px-4 py-2.5 text-sm font-semibold">
         {captions[shown] ? raceCaptionLine(captions[shown]!, name, viewerId, youTied) : null}
       </p>
       <p className={`text-[11px] text-muted ${final ? "invisible" : ""}`}>{RACE_COPY.ringLegend}</p>

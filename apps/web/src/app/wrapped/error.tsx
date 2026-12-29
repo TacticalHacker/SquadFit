@@ -8,7 +8,7 @@ import { ERROR_COPY, WRAPPED_COPY } from "@/lib/plain";
 /** /wrapped is outside the app layout, so it needs its own error screen (dark, like the story). */
 export default function WrappedError({ retry }: { error: unknown; retry: () => void }) {
   return (
-    <main className="theme-dark fixed inset-0 flex flex-col bg-paper px-4 pt-[env(safe-area-inset-top)] text-ink">
+    <main className="theme-chalk-dark fixed inset-0 flex flex-col bg-paper px-4 pt-[env(safe-area-inset-top)] text-ink">
       <div className="flex justify-end pt-3">
         <Link href="/squad" aria-label={WRAPPED_COPY.close} className={`-mr-3 ${chromeButtonClass}`}>
           <X aria-hidden size={20} strokeWidth={1.75} />

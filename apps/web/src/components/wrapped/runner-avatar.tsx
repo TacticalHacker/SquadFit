@@ -1,6 +1,6 @@
 import { initials } from "@calci/shared";
 
-/** A runner on the Wrapped screens: you in turmeric, everyone else neutral grey (FR-032). */
+/** A runner on the Wrapped screens: you in lime, everyone else neutral grey (FR-032). */
 export function RunnerAvatar({
   name,
   avatarUrl,

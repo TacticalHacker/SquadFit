@@ -432,12 +432,21 @@ export function exportProgramFinale(canvas: HTMLCanvasElement, programId: string
 
 // ---------------------------------------------------------------- Feature 038: SquadFit Wrapped
 
-/** Wrapped also draws its big numbers in the 700 display face, whose CSS variable is set on the Wrapped root. */
+/**
+ * Feature 045: Wrapped's colours, the chalkboard dark tokens (`.theme-chalk-dark` in globals.css). Canvas can't read
+ * CSS variables per theme, so keep these in step with that block. The day and program cards keep `DARK` above.
+ */
+const CHALK = { bg: "#111315", border: "#2c3136", text: "#f2f0e9", muted: "#9aa2a9", accent: "#c6ff3d" };
+
+/**
+ * Wrapped also draws its big numbers in the display face (Barlow Condensed 800, feature 045), whose CSS variable
+ * `--font-barlow` is set on the Wrapped root, not on <body>.
+ */
 export async function loadWrappedFonts(root: Element): Promise<ShareFonts & { display: string }> {
   const fonts = await loadShareFonts();
-  const display = getComputedStyle(root).getPropertyValue("--font-plex-sans-display").trim() || fonts.sans;
+  const display = getComputedStyle(root).getPropertyValue("--font-barlow").trim() || fonts.sans;
   try {
-    await document.fonts.load(`700 40px ${display}`);
+    await document.fonts.load(`800 40px ${display}`);
   } catch {
     // Draw with whatever is available.
   }
@@ -469,19 +478,19 @@ function twoLines(ctx: Ctx, text: string, maxW: number, weight: number, size: nu
 }
 
 /**
- * The 9:16 Wrapped card, always dark, everything between the top 250 px and the bottom 340 px. Only the member's own
+ * The 9:16 Wrapped card, always chalkboard dark, everything between the top 250 px and the bottom 340 px. Only the member's own
  * figures: other runners are unnamed grey dots (SC-005). The blocks that are switched on are centred as a stack.
  */
 export function drawWrapped(ctx: Ctx, input: WrappedShareInput) {
   const { fonts, show } = input;
   ctx.clearRect(0, 0, SHARE_W, SHARE_H);
-  ctx.fillStyle = DARK.bg;
+  ctx.fillStyle = CHALK.bg;
   ctx.fillRect(0, 0, SHARE_W, SHARE_H);
 
   const x = 72;
   const w = SHARE_W - 2 * x;
-  drawText(ctx, WRAPPED_SHARE_COPY.imageTitle, SHARE_W / 2, SAFE_TOP + 60, 600, 34, fonts.sans, DARK.accent, "center");
-  drawText(ctx, SHARE_SITE, SHARE_W / 2, SAFE_BOTTOM - 10, 500, 34, fonts.sans, DARK.muted, "center");
+  drawText(ctx, WRAPPED_SHARE_COPY.imageTitle, SHARE_W / 2, SAFE_TOP + 60, 600, 34, fonts.sans, CHALK.accent, "center");
+  drawText(ctx, SHARE_SITE, SHARE_W / 2, SAFE_BOTTOM - 10, 500, 34, fonts.sans, CHALK.muted, "center");
 
   const blocks: { height: number; draw: (top: number) => void }[] = [];
   const place = input.place;
@@ -490,8 +499,8 @@ export function drawWrapped(ctx: Ctx, input: WrappedShareInput) {
     blocks.push({
       height: 280,
       draw: (top) => {
-        drawText(ctx, ordinal(place), SHARE_W / 2, top + 200, 700, 240, fonts.display, DARK.accent, "center");
-        drawText(ctx, squadPlaceLine(input.of), SHARE_W / 2, top + 268, 600, 48, fonts.sans, DARK.text, "center");
+        drawText(ctx, ordinal(place), SHARE_W / 2, top + 200, 800, 260, fonts.display, CHALK.accent, "center");
+        drawText(ctx, squadPlaceLine(input.of), SHARE_W / 2, top + 268, 600, 48, fonts.sans, CHALK.text, "center");
       },
     });
     // The race line: last on the left, first at the finish on the right.
@@ -501,15 +510,15 @@ export function drawWrapped(ctx: Ctx, input: WrappedShareInput) {
         const lineY = top + 40;
         const start = x + 40;
         const length = w - 80;
-        ctx.fillStyle = DARK.border;
+        ctx.fillStyle = CHALK.border;
         ctx.fillRect(start, lineY - 4, length, 8);
         for (const dot of [...input.dots].sort((a, b) => Number(a.isYou) - Number(b.isYou))) {
           ctx.beginPath();
           ctx.arc(start + dot.x * length, lineY, dot.isYou ? 28 : 18, 0, Math.PI * 2);
-          ctx.fillStyle = dot.isYou ? DARK.accent : DARK.muted;
+          ctx.fillStyle = dot.isYou ? CHALK.accent : CHALK.muted;
           ctx.fill();
         }
-        drawText(ctx, weeksLeadLine(input.weeks, input.leadChanges), SHARE_W / 2, top + 115, 400, 38, fonts.sans, DARK.muted, "center");
+        drawText(ctx, weeksLeadLine(input.weeks, input.leadChanges), SHARE_W / 2, top + 115, 400, 38, fonts.sans, CHALK.muted, "center");
       },
     });
   }
@@ -518,8 +527,8 @@ export function drawWrapped(ctx: Ctx, input: WrappedShareInput) {
     blocks.push({
       height: 220,
       draw: (top) => {
-        drawText(ctx, String(input.totalDays), SHARE_W / 2, top + 145, 700, 170, fonts.display, DARK.text, "center");
-        drawText(ctx, workoutDaysUnit(input.totalDays), SHARE_W / 2, top + 208, 400, 44, fonts.sans, DARK.muted, "center");
+        drawText(ctx, String(input.totalDays), SHARE_W / 2, top + 145, 800, 190, fonts.display, CHALK.text, "center");
+        drawText(ctx, workoutDaysUnit(input.totalDays), SHARE_W / 2, top + 208, 400, 44, fonts.sans, CHALK.muted, "center");
       },
     });
   }
@@ -529,13 +538,13 @@ export function drawWrapped(ctx: Ctx, input: WrappedShareInput) {
     blocks.push({
       height: 370,
       draw: (top) => {
-        ctx.fillStyle = DARK.border;
+        ctx.fillStyle = CHALK.border;
         ctx.fillRect(x + 40, top + 10, w - 80, 2);
-        drawText(ctx, roast.big, SHARE_W / 2, top + 155, 700, 120, fonts.display, DARK.accent, "center");
+        drawText(ctx, roast.big, SHARE_W / 2, top + 155, 800, 140, fonts.display, CHALK.accent, "center");
         const unit = fitText(ctx, roast.unit, w, 400, 40, fonts.sans);
-        drawText(ctx, unit.text, SHARE_W / 2, top + 215, 400, unit.size, fonts.sans, DARK.muted, "center");
-        twoLines(ctx, roast.line, w, 700, 48, fonts.display).forEach((line, i) => {
-          drawText(ctx, line, SHARE_W / 2, top + 295 + i * 62, 700, 48, fonts.display, DARK.text, "center");
+        drawText(ctx, unit.text, SHARE_W / 2, top + 215, 400, unit.size, fonts.sans, CHALK.muted, "center");
+        twoLines(ctx, roast.line, w, 700, 56, fonts.display).forEach((line, i) => {
+          drawText(ctx, line, SHARE_W / 2, top + 295 + i * 64, 700, 56, fonts.display, CHALK.text, "center");
         });
       },
     });

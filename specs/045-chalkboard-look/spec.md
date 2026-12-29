@@ -20,7 +20,8 @@ on the new UI".
 - Q: Wrapped (feature 038) opens on 30 Dec. → A: Nothing here touches Wrapped: `/wrapped`, `components/wrapped/`,
   the `.theme-dark` block, `share-render.ts` and `app/wrapped/fonts.ts` stay as they are. The Wrapped card on Squad
   and the Wrapped line in the Workouts squad strip keep their code. None of these PRs is merged before Wrapped's
-  Dec 30 deploy, because deploys run from `main`.
+  Dec 30 deploy, because deploys run from `main`. Update Dec 29: Roshan asked for Wrapped to follow the new theme too,
+  so T011 restyles it (colours, fonts and corners only; same cards, rules and data).
 - Q: Logged sets were green; lime is now the tap colour. → A (default, Roshan didn't pick): logged sets are **chalk**
   (white on dark, graphite on light), so lime only ever means "tap this".
 - Q: Tabs? → A: Roshan, Dec 28: "Add You tab". Part 8 makes them **Workouts, Food, Squad, You**; You opens your own

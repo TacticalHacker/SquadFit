@@ -12,18 +12,18 @@ import {
   workoutDays,
   workoutDaysUnit,
 } from "@/lib/plain";
-import { cardClass } from "@/components/form-bits";
 import { RunnerAvatar } from "./runner-avatar";
 
-const big = "font-[family-name:var(--font-plex-sans-display)] font-bold";
+/** Feature 045: big numbers and lines in the chalkboard display face. */
+const big = "font-display font-extrabold";
 
 /** A single big number with what it counts, for the variants without a race place. */
 function Headline({ title, value, caption, note }: { title: string; value: string; caption: string; note?: string | undefined }) {
   return (
     <div className="flex h-full flex-col justify-center gap-4 px-6">
-      <h2 className="text-sm font-semibold text-muted">{title}</h2>
+      <h2 className="eyebrow">{title}</h2>
       <div>
-        <p className={`${big} text-[6rem] leading-none text-accent`}>{value}</p>
+        <p className={`num text-[7rem] text-accent`}>{value}</p>
         <p className="mt-2 text-lg font-semibold">{caption}</p>
       </div>
       {note ? <p className="text-sm text-muted">{note}</p> : null}
@@ -71,15 +71,15 @@ export function YourRaceCard({ data, roastNext }: { data: WrappedResponse; roast
   if (you.total === 0) {
     return (
       <div className="flex h-full flex-col justify-center gap-3 px-6">
-        <p className={`${big} text-3xl leading-tight`}>{RACE_COPY.noRuns}</p>
+        <p className={`${big} text-[2.25rem] leading-none uppercase`}>{RACE_COPY.noRuns}</p>
       </div>
     );
   }
   if (you.hidden) {
     return (
       <div className="flex h-full flex-col justify-center gap-3 px-6">
-        <h2 className="text-sm font-semibold text-muted">{RACE_COPY.yourRace}</h2>
-        <p className={`${big} text-2xl leading-tight`}>{hiddenRaceLine(you.total)}</p>
+        <h2 className="eyebrow">{RACE_COPY.yourRace}</h2>
+        <p className={`${big} text-[2rem] leading-none uppercase`}>{hiddenRaceLine(you.total)}</p>
       </div>
     );
   }
@@ -110,9 +110,9 @@ export function YourRaceCard({ data, roastNext }: { data: WrappedResponse; roast
   return (
     <div className="flex h-full flex-col justify-center gap-3 px-5 pb-2">
       <div>
-        <h2 className="text-sm font-semibold text-muted">{RACE_COPY.yourRace}</h2>
+        <h2 className="eyebrow">{RACE_COPY.yourRace}</h2>
         <p className="flex items-end gap-3">
-          <span className={`${big} text-[5rem] leading-none text-accent`}>{ordinal(mine.place)}</span>
+          <span className="num text-[6.5rem] text-accent">{ordinal(mine.place)}</span>
           <span className="pb-1 text-base leading-tight font-semibold">
             <span className="block text-ink-2">{outOfLine(mine.of, tied(mine.place))}</span>
             <span className="block">{workoutDays(mine.total)}</span>
@@ -121,16 +121,16 @@ export function YourRaceCard({ data, roastNext }: { data: WrappedResponse; roast
         <p className="mt-1 text-sm text-muted">{raceGapLine(mine.gap, name)}</p>
       </div>
 
-      <section className={`${cardClass} p-3`} aria-label={RACE_COPY.placeChart}>
-        <h3 className="mb-1 text-xs font-semibold text-muted">{RACE_COPY.placeChart}</h3>
+      <section className="rounded-card border border-line bg-surface p-4" aria-label={RACE_COPY.placeChart}>
+        <h3 className="eyebrow mb-1">{RACE_COPY.placeChart}</h3>
         <PlaceChart places={mine.placeByWeek} runners={mine.of} />
       </section>
 
       <section aria-label={RACE_COPY.whoLed}>
-        <h3 className="mb-1.5 text-xs font-semibold text-muted">{RACE_COPY.whoLed}</h3>
+        <h3 className="eyebrow mb-1.5">{RACE_COPY.whoLed}</h3>
         <ol className="grid gap-1" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
           {mine.leadersByWeek.map((leaders, i) => (
-            <li key={i} className="flex min-w-0 flex-col items-center gap-0.5 rounded-md bg-surface py-1">
+            <li key={i} className="flex min-w-0 flex-col items-center gap-0.5 rounded-lg bg-surface py-1.5">
               <span className="sr-only">
                 W{i + 1}: {leaders.map(name).join(", ") || "—"}
               </span>
@@ -155,8 +155,8 @@ export function YourRaceCard({ data, roastNext }: { data: WrappedResponse; roast
       </section>
 
       {comeback ? (
-        <section className={`${cardClass} p-3`}>
-          <h3 className="text-xs font-semibold text-muted">{RACE_COPY.comeback}</h3>
+        <section className="rounded-card border border-line bg-surface p-4">
+          <h3 className="eyebrow">{RACE_COPY.comeback}</h3>
           <p className="mt-1 text-sm font-semibold">
             {comebackLine(
               comeback.id === viewerId ? RACE_COPY.you : name(comeback.id),
