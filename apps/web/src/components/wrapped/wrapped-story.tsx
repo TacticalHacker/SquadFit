@@ -9,13 +9,31 @@ import { Logo } from "@/components/brand";
 import { chromeButtonClass } from "@/components/form-bits";
 import { WRAPPED_COPY, wrappedProgress } from "@/lib/plain";
 import { markWrappedSeen, setRoastChoice, useRoastChoice, type RoastChoice } from "@/lib/wrapped-flags";
+import { ChapterCard } from "./chapter-card";
 import { CoverCard } from "./cover-card";
+import { LogbookCard } from "./logbook-card";
+import { NextRaidCard } from "./next-raid-card";
 import { RaceCard } from "./race-card";
+import { RivalryCard } from "./rivalry-card";
 import { NothingToRoast, RoastCard, RoastOptIn } from "./roast-cards";
+import { RolesCard } from "./roles-card";
+import { TogetherCard } from "./together-card";
 import { WrappedShare } from "./wrapped-share";
 import { YourRaceCard } from "./your-race-card";
 
-type CardId = "cover" | "race" | "your-race" | "roast-intro" | `roast-${number}` | "share";
+type CardId =
+  | "cover"
+  | "together"
+  | "race"
+  | "rivalry"
+  | "roles"
+  | "logbook"
+  | "your-race"
+  | "chapter"
+  | "roast-intro"
+  | `roast-${number}`
+  | "share"
+  | "next-raid";
 interface Card {
   id: CardId;
   node: ReactNode;
@@ -49,11 +67,20 @@ export function WrappedStory({ data, username }: { data: WrappedResponse; userna
     setCurrent("share");
   };
 
+  // Feature 046 cards are optional in the response, so each shows only when the API sent what it needs.
+  const runners = data.race?.runners ?? [];
   const cards: Card[] = [
     { id: "cover", node: <CoverCard period={data.period} /> },
+    ...(data.squad && data.squad.workoutDays > 0 ? [{ id: "together" as const, node: <TogetherCard period={data.period} squad={data.squad} /> }] : []),
     // No race with fewer than two runners: "Your race" then shows your own totals.
     ...(data.race ? [{ id: "race" as const, node: <RaceCard period={data.period} race={data.race} /> }] : []),
-    { id: "your-race", node: <YourRaceCard data={data} roastNext={trained && choice === null} /> },
+    ...(data.rivalry && data.race ? [{ id: "rivalry" as const, node: <RivalryCard rivalry={data.rivalry} runners={runners} /> }] : []),
+    ...(data.roles && data.roles.length >= 2 ? [{ id: "roles" as const, node: <RolesCard roles={data.roles} runners={runners} /> }] : []),
+    ...(data.logbook && data.logbook.total > 0 && data.race
+      ? [{ id: "logbook" as const, node: <LogbookCard period={data.period} logbook={data.logbook} runners={runners} /> }]
+      : []),
+    { id: "your-race", node: <YourRaceCard data={data} roastNext={trained && choice === null && !data.chapter} /> },
+    ...(data.chapter ? [{ id: "chapter" as const, node: <ChapterCard chapter={data.chapter} /> }] : []),
   ];
   if (trained && choice === null) {
     cards.push({
@@ -112,6 +139,10 @@ export function WrappedStory({ data, username }: { data: WrappedResponse; userna
         />
       ),
     });
+  }
+  // The last card: the raid live or coming up next, or (admins, none planned) a way to plan one.
+  if (data.nextRaid || data.canPlanRaid) {
+    cards.push({ id: "next-raid", node: <NextRaidCard raid={data.nextRaid ?? null} canPlan={data.canPlanRaid ?? false} /> });
   }
   const index = Math.max(0, cards.findIndex((c) => c.id === current));
   const go = (to: number) => {

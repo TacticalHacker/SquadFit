@@ -1,5 +1,5 @@
 import { formatSetShort, isOneArm, variantOf, type SetVariant } from "@calci/shared";
-import type { BiomarkerKey, Club, NotificationView, PointType, RaceCaption, RaceGap, ReactionType, ShareRowDto, SquadFeedItem, TitleId, WrappedRoast, WrappedWeek } from "@calci/shared";
+import type { BiomarkerKey, Club, NotificationView, PointType, RaceCaption, RaceGap, ReactionType, ShareRowDto, SquadFeedItem, TitleId, WrappedRoast, WrappedWeek, SquadRoleId } from "@calci/shared";
 import type { ClassType, Focus, Intensity } from "@calci/shared";
 
 /**
@@ -1098,6 +1098,127 @@ export const soloRaceLine = (weeks: number) => `in ${plural(weeks, "week")}`;
 
 // Roasts: about the viewer's own habits only. Nothing about body, weight, appearance, food, calories, steps, health or
 // other members (FR-023). New roasts are a new id, rule and wording: no free text.
+
+// ---------------------------------------------------------------- Feature 046: more Wrapped cards
+
+export const TOGETHER_COPY = {
+  eyebrow: "Together",
+  daysUnit: "workout days as a squad",
+  busiestWeek: "Busiest week",
+  busiestMonth: "Busiest month",
+  biggestRaid: "Biggest raid",
+  cleared: "Cleared",
+  notCleared: "Not cleared",
+} as const;
+/** "5 of you trained, Nov 16 to Dec 27." */
+export const togetherLine = (runners: number, start: string, end: string) => `${nf.format(runners)} of you trained, ${monthDay(start)} to ${monthDay(end)}.`;
+/** "Week 4 · Dec 7–13". */
+export const busiestWeekLine = (index: number, week: WrappedWeek) => weekChipLine(index, week);
+/** "December". */
+export const wrappedMonthName = (month: string) =>
+  new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
+/** "48.2 t of 40 t". The squad's counted raid total, as the raid card shows it. */
+export const raidOfYearLine = (totalKg: number, targetKg: number) => `${tonnes(totalKg)} t of ${tonnes(targetKg)} t`;
+
+export const RIVALRY_COPY = {
+  eyebrow: "Closest rivalry",
+  title: "Neck and neck",
+} as const;
+/** "1 day apart at the finish", "Level at the finish". */
+export const rivalryGapLine = (gap: number) => (gap === 0 ? "Level at the finish" : `${plural(gap, "workout day")} apart at the finish`);
+/** "The lead between them changed 3 times", or the steadier line. */
+export const rivalrySwapsLine = (swaps: number, aheadName: string) =>
+  swaps === 0 ? `${aheadName} stayed in front all season` : `The lead between them changed ${swaps === 1 ? "once" : `${nf.format(swaps)} times`}`;
+
+export const ROLES_COPY = {
+  eyebrow: "Squad roles",
+  title: "Everyone gets a crown",
+  you: "You",
+} as const;
+/** Role titles, in plain words. */
+export const ROLE_TITLE: Record<SquadRoleId, string> = {
+  anchor: "The Anchor",
+  climber: "The Climber",
+  improver: "The Improver",
+  "pr-hunter": "PR Hunter",
+  workhorse: "The Workhorse",
+  "front-runner": "Front Runner",
+  comeback: "The Comeback",
+  regular: "The Regular",
+};
+/** The figure behind a role, e.g. "28-day streak", "+18% est. max on Bench Press". */
+export function roleFactLine(role: SquadRoleId, value: number, lift: string | null): string {
+  switch (role) {
+    case "anchor":
+      return `Longest streak: ${plural(value, "day")}`;
+    case "climber":
+      return `+${nf.format(value)}% estimated max on ${lift ?? "a lift"}`;
+    case "improver":
+      return `${plural(value, "session")} beat the last one`;
+    case "pr-hunter":
+      return `${plural(value, "PR day")}`;
+    case "front-runner":
+      return `Led the race ${plural(value, "week")}`;
+    case "comeback":
+      return `Climbed ${plural(value, "place")} since week 1`;
+    case "workhorse":
+    case "regular":
+      return workoutDays(value);
+  }
+}
+
+export const LOGBOOK_COPY = {
+  eyebrow: "The logbook",
+  unit: "exercises and activities logged",
+  you: "You",
+  favourite: "Squad favourite",
+} as const;
+/** "That's one every 2 h 11 min, day and night." Spread over the whole period, so it says nothing about anyone alone. */
+export function logbookPaceLine(total: number, start: string, end: string): string | null {
+  if (total < 2) return null;
+  const minutes = Math.round(((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 60_000 + 24 * 60) / total);
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  const every = h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`;
+  return `That's one every ${every}, day and night.`;
+}
+/** "131 logged". Never ranked or compared: the wall shows the rest. */
+export const loggedLine = (n: number) => `${nf.format(n)} logged`;
+/** "Signature: Bench Press ×31". */
+export const signatureLine = (name: string, count: number) => `Signature: ${name} ×${nf.format(count)}`;
+/** "Barbell Squat · logged 88 times". */
+export const favouriteLine = (name: string, count: number) => `${name} · logged ${count === 1 ? "once" : `${nf.format(count)} times`}`;
+/** Shown when one square stands for more than one entry. */
+export const squareKeyLine = (per: number) => `1 square = ${nf.format(per)} logged`;
+
+export const CHAPTER_COPY = {
+  eyebrow: "Your chapter",
+  private: "Only you see this card",
+  prsUnit: "PR days",
+  improved: "Sessions that beat the last one",
+  biggestLift: "Heaviest set",
+  muscles: "What you trained most",
+  front: "Front",
+  back: "Back",
+} as const;
+/** "Quads · 42 sets". */
+export const muscleLine = (label: string, score: number) => `${label} · ${plural(Math.round(score), "set")}`;
+
+export const NEXT_RAID_COPY = {
+  eyebrow: "Next up",
+  live: "Live now",
+  scheduled: "Starts soon",
+  open: "See the raid",
+  planTitle: "No raid planned yet",
+  planBody: "Start 2027 with a squad goal.",
+  plan: "Plan a January raid",
+} as const;
+/** "Jan 5 to Jan 11 · target 40 t", in the phone's own time zone. `endsAt` is exclusive, so the last day is the day before. */
+export function nextRaidLine(startsAt: string, endsAt: string, targetKg: number): string {
+  const day = (iso: string) => new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(new Date(iso));
+  const last = new Date(Date.parse(endsAt) - 1);
+  return `${day(startsAt)} to ${day(last.toISOString())} · target ${tonnes(targetKg)} t`;
+}
 
 export const ROAST_COPY = {
   /** The little speech bubble on the opt-in card (decorative). */
