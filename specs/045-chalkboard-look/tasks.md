@@ -22,3 +22,4 @@ Each part is its own PR, stacked on the one before. None is merged before Wrappe
   - [x] T010c Squad: heading, week switch, squad goal bar, leaderboard rows, feed cards.
   - [x] T010d You: heading, streak card, week rings, PR list.
   - [x] T010e Food: calories-left card, tiles, Add food button, one card per meal.
+- [x] T011 Wrapped in the chalkboard look (Roshan, Dec 29: the Wrapped pages don't follow the new theme): `.theme-chalk-dark` (charcoal and lime, always dark) replaces `.theme-dark`, Barlow Condensed for headings and big numbers (`app/wrapped/fonts.ts`), 24 px cards, ember crown for the week's leader, and the share image in the same colours (`CHALK` in `share-render.ts`). Every card, rule and privacy limit is unchanged.

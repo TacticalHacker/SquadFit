@@ -116,7 +116,7 @@ export function WrappedShare({
 
   return (
     <div ref={card} className="flex h-full flex-col gap-2 px-4 pb-2">
-      <h2 className="font-[family-name:var(--font-plex-sans-display)] text-2xl font-bold">{WRAPPED_SHARE_COPY.title}</h2>
+      <h2 className="font-display text-[2rem] leading-none font-extrabold uppercase">{WRAPPED_SHARE_COPY.title}</h2>
       <div className="relative min-h-0 flex-1">
         <canvas
           ref={canvas}
@@ -124,7 +124,7 @@ export function WrappedShare({
           height={SHARE_H}
           role="img"
           aria-label={WRAPPED_SHARE_COPY.preview}
-          className="absolute inset-0 m-auto aspect-[9/16] h-full max-w-full rounded-lg border border-line object-contain"
+          className="absolute inset-0 m-auto aspect-[9/16] h-full max-w-full rounded-card border border-line object-contain"
         />
       </div>
       <div role="group" aria-label={WRAPPED_SHARE_COPY.show} className="flex flex-wrap justify-center gap-2">

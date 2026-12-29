@@ -1,11 +1,12 @@
-import { IBM_Plex_Sans } from "next/font/google";
+import { Barlow_Condensed } from "next/font/google";
 
 /**
- * Feature 038: the bold face for Wrapped's big numbers and share image. Declared here, not in the root layout, so
- * only /wrapped loads the extra font file (the rest of the app stays at 400/500/600).
+ * Feature 038 / 045: Wrapped's big numbers and headings use the app's chalkboard display face, Barlow Condensed, set
+ * as `--font-barlow` on the Wrapped root so the `num` and `font-display` utilities pick it up. Declared here as well
+ * as in `app/(app)/layout.tsx` because /wrapped sits outside that layout; body text stays IBM Plex Sans.
  */
-export const plexDisplay = IBM_Plex_Sans({
-  variable: "--font-plex-sans-display",
+export const barlowDisplay = Barlow_Condensed({
+  variable: "--font-barlow",
   subsets: ["latin"],
-  weight: "700",
+  weight: ["700", "800"],
 });
