@@ -14,7 +14,7 @@ const TAG = "[squad-wrapped]";
  * GET /squad/wrapped (feature 038): the year-end story, computed on read from squad stats and the caller's own
  * entries. Runners are the members visible on the leaderboard, so a hidden caller is not in their own race.
  *
- * Feature 046 adds the squad opener, closest rivalry, squad roles, the caller's own chapter and the next raid
+ * Feature 046 adds the squad opener, closest rivalry, squad roles, the logbook, the caller's own chapter and the next raid
  * (`WrappedExtrasBuilder`): runners only, no member's kg, and the chapter is the caller's alone.
  *
  * Log lines start with `[squad-wrapped]` and wrap every dynamic value in [ ]: counts, the outcome and timings only.
@@ -89,7 +89,7 @@ async function serve(event: APIGatewayProxyEventV2WithJWTAuthorizer, deps: Deps,
   if (trained) roasts = pickRoasts(roastFacts({ entries, timezone: me.timezone, today: localDate(now, me.timezone), weeks: period.weeks }));
 
   const profileOf = new Map(profiles.map((p) => [p.userId, p]));
-  const extras = await new WrappedExtrasBuilder(deps.raids).build({
+  const extras = await new WrappedExtrasBuilder(deps.raids, deps.workouts).build({
     period,
     race,
     stats,

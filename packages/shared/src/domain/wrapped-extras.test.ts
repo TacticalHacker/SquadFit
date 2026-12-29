@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Raid } from "./raid";
 import type { LiftStats, SquadStats } from "./squad";
 import { buildRace } from "./wrapped";
-import { ClosestRivalry, MemberYear, SquadRoles, SquadTogether, WrappedRaids, YourChapter, type RoleFacts } from "./wrapped-extras";
+import { ClosestRivalry, MemberYear, SquadLogbook, SquadRoles, SquadTogether, WrappedRaids, YourChapter, type RoleFacts } from "./wrapped-extras";
 
 // Made-up figures only.
 const period = { start: "2026-11-16", end: "2026-12-27" };
@@ -177,5 +177,37 @@ describe("YourChapter", () => {
     ], period).build();
     expect(chapter.biggestLift).toEqual({ name: "Barbell Squat", weightKg: 100, reps: 5, equipment: null, oneArm: false });
     expect(chapter.muscles[0]?.region).toBe("quads");
+  });
+});
+
+describe("SquadLogbook", () => {
+  it("counts logged exercises and activities, and names only built-in exercises", () => {
+    const done = [{ weightKg: 40, reps: 8, completed: true }];
+    const gym = (date: string, workoutId: string, name: string, sets = done) => ({ date, workoutId, name, kind: "gym" as const, exerciseKind: "strength" as const, sets });
+    const book = new SquadLogbook(
+      [
+        {
+          userId: "a",
+          entries: [
+            gym("2026-12-01", "gx-bench-press", "Bench Press"),
+            gym("2026-12-03", "gx-bench-press", "Bench Press"),
+            gym("2026-12-03", "gc-1", "My Secret Press"),
+            gym("2026-12-03", "gc-1", "My Secret Press"),
+            gym("2026-12-04", "gc-1", "My Secret Press"),
+            gym("2026-12-05", "gx-deadlift", "Deadlift", [{ weightKg: 80, reps: 5, completed: false }]),
+            { date: "2026-12-06", workoutId: "w-1", name: "Badminton" },
+            gym("2026-11-01", "gx-bench-press", "Bench Press"),
+          ],
+        },
+        { userId: "b", entries: [gym("2026-12-02", "gx-deadlift", "Deadlift")] },
+      ],
+      period,
+    ).build();
+    expect(book.runners).toEqual([
+      { userId: "a", entries: 6, signature: { name: "Bench Press", count: 2 } },
+      { userId: "b", entries: 1, signature: { name: "Deadlift", count: 1 } },
+    ]);
+    expect(book.total).toBe(7);
+    expect(book.top).toEqual({ name: "Bench Press", count: 2 });
   });
 });

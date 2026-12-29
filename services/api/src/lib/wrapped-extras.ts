@@ -1,6 +1,7 @@
 import {
   ClosestRivalry,
   MemberYear,
+  SquadLogbook,
   SquadRoles,
   SquadTogether,
   WrappedRaids,
@@ -13,6 +14,11 @@ import {
   type WrappedResponse,
 } from "@calci/shared";
 import type { RaidRepo } from "./raid-repo";
+
+/** Reads one member's entries in a date range (their own partition); `WorkoutRepo.listEntriesInRange` in production. */
+export interface EntryReader {
+  listEntriesInRange(userId: string, from: string, to: string): Promise<readonly ChapterEntry[]>;
+}
 
 export interface WrappedExtrasInput {
   period: WrappedPeriod;
@@ -29,15 +35,19 @@ export interface WrappedExtrasInput {
   squadId: string;
 }
 
-export type WrappedExtras = Pick<WrappedResponse, "squad" | "rivalry" | "roles" | "chapter" | "nextRaid" | "canPlanRaid">;
+export type WrappedExtras = Pick<WrappedResponse, "squad" | "rivalry" | "roles" | "chapter" | "nextRaid" | "canPlanRaid" | "logbook">;
 
 /**
  * Feature 046: the extra Wrapped cards, built from what GET /squad/wrapped already read plus the squad's raids.
  * Squad cards carry runners only (members visible on the leaderboard) and no member's kg (constitution VI); the
- * chapter is the caller's own. The raid repo comes in through the constructor so tests can pass a fake.
+ * chapter is the caller's own. The logbook reads each runner's entries (one query per runner, the caller's reused).
+ * The repos come in through the constructor so tests can pass fakes.
  */
 export class WrappedExtrasBuilder {
-  constructor(private readonly raids: RaidRepo) {}
+  constructor(
+    private readonly raids: RaidRepo,
+    private readonly workouts: EntryReader,
+  ) {}
 
   async build(input: WrappedExtrasInput): Promise<WrappedExtras> {
     const { period, race, stats, callerId } = input;
@@ -71,6 +81,16 @@ export class WrappedExtrasBuilder {
           ).assign()
         : [];
 
+    const logbook = new SquadLogbook(
+      await Promise.all(
+        runners.map(async (r) => ({
+          userId: r.userId,
+          entries: r.userId === callerId && input.callerTrained ? input.callerEntries : await this.workouts.listEntriesInRange(r.userId, period.start, period.end),
+        })),
+      ),
+      period,
+    ).build();
+
     const together = new SquadTogether({ period, race, stats: runners.map((r) => stats.get(r.userId)) });
     const nextRaid = raids.next();
     return {
@@ -88,6 +108,7 @@ export class WrappedExtrasBuilder {
         : null,
       nextRaid,
       canPlanRaid: input.isAdmin && nextRaid === null,
+      logbook,
     };
   }
 }

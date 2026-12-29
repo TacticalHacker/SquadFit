@@ -93,6 +93,18 @@ export const WrappedNextRaidSchema = z.strictObject({
 });
 export type WrappedNextRaid = z.infer<typeof WrappedNextRaidSchema>;
 
+/**
+ * Feature 046: the squad logbook. Each runner's count of logged exercises and activities in the period and their
+ * most-logged built-in exercise: activity, never kg or sets (constitution VI).
+ */
+const NamedCountSchema = z.strictObject({ name: z.string(), count: z.number().int().min(1) });
+export const WrappedLogbookSchema = z.strictObject({
+  total: count,
+  runners: z.array(z.strictObject({ userId: z.string(), entries: count, signature: NamedCountSchema.nullable() })),
+  top: NamedCountSchema.nullable(),
+});
+export type WrappedLogbook = z.infer<typeof WrappedLogbookSchema>;
+
 export const WrappedResponseSchema = z.strictObject({
   year: z.literal(2026),
   /** Served to an admin outside the open window (`?preview=1`). */
@@ -112,6 +124,8 @@ export const WrappedResponseSchema = z.strictObject({
   /** Null before the caller's first workout. */
   chapter: WrappedChapterSchema.nullable().optional(),
   nextRaid: WrappedNextRaidSchema.nullable().optional(),
+  /** Runners only, in finishing order. */
+  logbook: WrappedLogbookSchema.optional(),
   /** Admins see "Plan a January raid" when no raid is coming up. */
   canPlanRaid: z.boolean().optional(),
 });

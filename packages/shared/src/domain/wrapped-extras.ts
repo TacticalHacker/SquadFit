@@ -2,7 +2,7 @@ import { e1rm } from "./pr";
 import type { MuscleGroup } from "./gym";
 import { MUSCLE_MAP, MUSCLE_REGIONS, dayMuscleLoad, type MuscleRegion } from "./muscle-map";
 import { isInProgress, raidStatus, type Raid } from "./raid";
-import { longestStreak, type SquadEntry, type SquadStats } from "./squad";
+import { isWorkoutEntry, longestStreak, type SquadEntry, type SquadStats } from "./squad";
 import type { SetEquipment } from "./equipment";
 import type { Race, WrappedPeriod } from "./wrapped";
 
@@ -385,5 +385,68 @@ export class YourChapter {
 
   private strength(): ChapterEntry[] {
     return this.entries.filter((e) => e.kind === "gym" && e.exerciseKind === "strength" && this.dates.has(e.date));
+  }
+}
+
+// ---------------------------------------------------------------- the squad logbook
+
+export interface LogbookRunner {
+  userId: string;
+  /** Workout entries in the period: each exercise or activity logged on a day (a strength exercise needs a ticked set). */
+  entries: number;
+  /** Their most-logged built-in exercise, or null (members' own exercise names are never shown to others). */
+  signature: { name: string; count: number } | null;
+}
+
+export interface LogbookView {
+  total: number;
+  runners: LogbookRunner[];
+  /** The squad's most-logged built-in exercise. */
+  top: { name: string; count: number } | null;
+}
+
+/**
+ * Every exercise and activity each runner logged in the period, for the logbook card. Counts and built-in exercise
+ * names only: activity the squad can already see on profiles and the feed (constitution VI), never kg or sets.
+ */
+export class SquadLogbook {
+  /** `entriesOf` in finishing order: each runner's own entries (read from their partition). */
+  constructor(
+    private readonly runners: readonly { userId: string; entries: readonly SquadEntry[] }[],
+    period: Pick<WrappedPeriod, "start" | "end">,
+  ) {
+    this.dates = new PeriodDates(period);
+  }
+
+  private readonly dates: PeriodDates;
+
+  build(): LogbookView {
+    const squad = new Map<string, { name: string; count: number }>();
+    const runners = this.runners.map(({ userId, entries }) => {
+      const logged = entries.filter((e) => this.dates.has(e.date) && isWorkoutEntry(e));
+      const mine = new Map<string, { name: string; count: number }>();
+      for (const e of logged) {
+        if (!SquadLogbook.builtIn(e)) continue;
+        for (const tally of [mine, squad]) {
+          const t = tally.get(e.workoutId) ?? { name: e.name, count: 0 };
+          t.count++;
+          tally.set(e.workoutId, t);
+        }
+      }
+      return { userId, entries: logged.length, signature: SquadLogbook.most(mine) };
+    });
+    return { total: runners.reduce((n, r) => n + r.entries, 0), runners, top: SquadLogbook.most(squad) };
+  }
+
+  /** Built-in and admin catalog exercises (`gx-` ids); never a member's own exercise or activity. */
+  private static builtIn(e: SquadEntry): boolean {
+    return e.kind === "gym" && e.workoutId.startsWith("gx-");
+  }
+
+  /** The highest count; a tie goes to the name first in the alphabet. */
+  private static most(tally: ReadonlyMap<string, { name: string; count: number }>): { name: string; count: number } | null {
+    let best: { name: string; count: number } | null = null;
+    for (const t of tally.values()) if (!best || t.count > best.count || (t.count === best.count && t.name < best.name)) best = { ...t };
+    return best;
   }
 }
